@@ -12,10 +12,12 @@ use nsh_core::prelude::*;
 
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
 fn native(registry: &mut Registry) {
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
+    registry.register::<Sankey>();
 }
