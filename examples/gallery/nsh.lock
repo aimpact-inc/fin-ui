@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "fin-ui",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "path": "../..",
       "module": "fin-ui"
     }
