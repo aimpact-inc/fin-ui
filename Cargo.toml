@@ -1,0 +1,20 @@
+[package]
+name = "fin-ui"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+description = "Finance components for Native Shell (NSH) apps: research, asset management and quant"
+repository = "https://github.com/aimpact-inc/fin-ui"
+readme = "README.md"
+keywords = ["nshm", "nsh", "finance", "chart", "fintech"]
+categories = ["visualization", "gui", "finance"]
+include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
+# Not published until the API settles.
+publish = false
+
+# Its own workspace: fin-ui is a standalone crate.
+[workspace]
+
+[dependencies]
+# A floor, not a pin: any NSH 0.8.x the app runs.
+nsh-core = "0.8"
