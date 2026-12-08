@@ -1,0 +1,88 @@
+{
+  "name": "fin-ui gallery",
+  "id": "com.aimpact.finui.gallery",
+  "version": "0.0.0",
+  "build": 1,
+  "tailwind": {
+    "fontFamily": {
+      "serif": "Source Serif 4, Noto Serif SC"
+    },
+    "radius": {
+      "sm": 6,
+      "md": 8,
+      "lg": 10,
+      "xl": 14
+    }
+  },
+  "theme": {
+    "cssVars": {
+      "theme": {
+        "radius": "0.625rem",
+        "font-sans": "Geist"
+      },
+      "light": {
+        "background": "#faf9f5",
+        "foreground": "#21201c",
+        "card": "#ffffff",
+        "card-foreground": "var(--foreground)",
+        "popover": "#ffffff",
+        "popover-foreground": "var(--foreground)",
+        "primary": "#b5532f",
+        "primary-foreground": "#ffffff",
+        "secondary": "#efede6",
+        "secondary-foreground": "var(--foreground)",
+        "muted": "#efede6",
+        "muted-foreground": "#5f5d57",
+        "accent": "#ebe8e0",
+        "accent-foreground": "var(--foreground)",
+        "destructive": "#ce2c31",
+        "border": "#e3e0d7",
+        "input": "#dad7cd",
+        "ring": "var(--primary)",
+        "chart-1": "var(--primary)",
+        "chart-2": "#208368",
+        "chart-3": "#3e63dd",
+        "chart-4": "#ab6400",
+        "chart-5": "#8e4ec6",
+        "success": "#22712f",
+        "warning": "#975700",
+        "price-up": "#008932",
+        "price-down": "#d70015"
+      },
+      "dark": {
+        "background": "#191918",
+        "foreground": "#eeeeec",
+        "card": "#222221",
+        "card-foreground": "var(--foreground)",
+        "popover": "#222221",
+        "popover-foreground": "var(--foreground)",
+        "primary": "#d97757",
+        "primary-foreground": "#1a1310",
+        "secondary": "#2a2a28",
+        "secondary-foreground": "var(--foreground)",
+        "muted": "#2a2a28",
+        "muted-foreground": "#b5b3ad",
+        "accent": "#31312e",
+        "accent-foreground": "var(--foreground)",
+        "destructive": "#ec5d5e",
+        "border": "#3b3a37",
+        "input": "#494844",
+        "ring": "var(--primary)",
+        "chart-1": "var(--primary)",
+        "chart-2": "#3dd68c",
+        "chart-3": "#849dff",
+        "chart-4": "#ffca16",
+        "chart-5": "#d19dff",
+        "success": "#71d083",
+        "warning": "#ffca16",
+        "price-up": "#30db5b",
+        "price-down": "#ff6961"
+      }
+    }
+  },
+  "dependencies": {
+    "fin-ui": {
+      "path": "../.."
+    }
+  }
+}
