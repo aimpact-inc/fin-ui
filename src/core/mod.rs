@@ -2,3 +2,4 @@
 
 pub mod format;
 pub mod kline;
+pub mod stats;
