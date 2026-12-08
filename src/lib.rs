@@ -21,6 +21,10 @@ pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
 };
+pub use crate::charts::finance::{
+    FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
+    StatementChart,
+};
 pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
@@ -36,4 +40,10 @@ fn native(registry: &mut Registry) {
     registry.register::<ChangeListCard>();
     registry.register::<ValuationSensitivityCard>();
     registry.register::<Sankey>();
+    registry.register::<PriceChart>();
+    registry.register::<PriceTrendChart>();
+    registry.register::<RelativeTrendChart>();
+    registry.register::<FinancialTrendChart>();
+    registry.register::<StatementChart>();
+    registry.register::<PeerComparisonChart>();
 }
