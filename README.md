@@ -18,6 +18,11 @@ Pre-release. Nothing is published yet and the API will change.
 nsh add fin-ui
 ```
 
+## Gallery
+
+`examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
+names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
+
 ## License
 
 MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,1 +1,5 @@
-//! Cards: composed finance cards (summary, holdings, performance) built from base components and charts.
+//! Cards: composed finance cards built from base components and charts. Each card's props are the widget spec a data
+//! tool fills: byok-sdk generates its JSON schema from these types.
+
+pub mod kpi_strip;
+pub mod spec;
