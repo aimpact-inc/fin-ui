@@ -7,3 +7,13 @@ pub mod base;
 pub mod cards;
 pub mod charts;
 pub mod core;
+
+use nsh_core::prelude::*;
+
+pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+
+/// The crate's set: what TSX imports from `fin-ui`.
+#[native_module("fin-ui")]
+fn native(registry: &mut Registry) {
+    registry.register::<KLine>();
+}
