@@ -55,6 +55,8 @@ pub struct DataCell {
     pub wide: bool,
     /// Unscaled number when the cell displays a single unqualified figure.
     pub value: Option<f64>,
+    /// A second, quieter line under the text: the date a metric table's row or cell is as of.
+    pub note: Option<String>,
 }
 
 /// The title, header and rows of a finance Data table.
@@ -129,7 +131,8 @@ impl MetricTableSnapshot {
     }
 }
 
-/// Builds a metric table. Older cells show their own date and export as text.
+/// Builds a metric table. A row's most common date shows once under the metric (unless it is the snapshot's own);
+/// a cell of another date shows that date alone under its figure (the narrow column has no room for "as of").
 #[must_use]
 pub fn metric_table_model(
     props: &MetricTableProps,
@@ -137,18 +140,6 @@ pub fn metric_table_model(
     locale: Locale,
 ) -> DataTableModel {
     let labels = labels(locale);
-    let latest: Vec<_> = snapshot
-        .companies
-        .iter()
-        .map(|company| {
-            snapshot
-                .metrics
-                .iter()
-                .filter_map(|metric| snapshot.cell(&metric.id, &company.code))
-                .map(|cell| cell.as_of.as_str())
-                .max()
-        })
-        .collect();
     let header = std::iter::once(wide(labels.columns.metric))
         .chain(snapshot.companies.iter().map(|company| {
             let code = company.code.as_str();
@@ -163,33 +154,32 @@ pub fn metric_table_model(
         .metrics
         .iter()
         .map(|metric| {
-            std::iter::once(text(metric.label.as_str()))
-                .chain(
-                    snapshot
-                        .companies
-                        .iter()
-                        .zip(&latest)
-                        .map(|(company, latest)| {
-                            let cell = snapshot.cell(&metric.id, &company.code);
-                            let shown = figure_cell(
-                                metric_figure(
-                                    metric.kind,
-                                    snapshot.unit,
-                                    cell.map(|cell| cell.value),
-                                ),
-                                locale,
-                            );
-                            match cell {
-                                Some(cell) if Some(cell.as_of.as_str()) != *latest => {
-                                    text((labels.qualified)(
-                                        &shown.text,
-                                        &(labels.cell_as_of)(&cell.as_of),
-                                    ))
-                                }
-                                _ => shown,
-                            }
-                        }),
-                )
+            let cells: Vec<_> = snapshot
+                .companies
+                .iter()
+                .map(|company| snapshot.cell(&metric.id, &company.code))
+                .collect();
+            let common = common_date(cells.iter().flatten().map(|c| c.as_of.as_str()));
+            let label = DataCell {
+                note: common
+                    .filter(|d| *d != snapshot.as_of.as_str())
+                    .map(|d| (labels.cell_as_of)(d)),
+                ..text(metric.label.as_str())
+            };
+            std::iter::once(label)
+                .chain(cells.iter().map(|cell| {
+                    let shown = figure_cell(
+                        metric_figure(metric.kind, snapshot.unit, cell.map(|c| c.value)),
+                        locale,
+                    );
+                    match cell {
+                        Some(c) if Some(c.as_of.as_str()) != common => DataCell {
+                            note: Some(c.as_of.to_string()),
+                            ..shown
+                        },
+                        _ => shown,
+                    }
+                }))
                 .collect()
         })
         .collect();
@@ -198,6 +188,21 @@ pub fn metric_table_model(
         header,
         rows,
     )
+}
+
+/// The date most of `dates` share; the latest of those tied.
+fn common_date<'a>(dates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for date in dates {
+        match counts.iter_mut().find(|(d, _)| *d == date) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((date, 1)),
+        }
+    }
+    counts
+        .into_iter()
+        .max_by_key(|&(d, n)| (n, d))
+        .map(|(d, _)| d)
 }
 
 /// Builds the Data tables for a finance item.

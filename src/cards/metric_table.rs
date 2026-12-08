@@ -1,4 +1,4 @@
-//! `<MetricTableCard>`: companies down, metrics across; an older cell shows its own date.
+//! `<MetricTableCard>`: metrics down, companies across; a row's date shows once under the metric, an odd cell's under its figure.
 
 use nsh_core::prelude::*;
 
@@ -45,7 +45,10 @@ pub fn MetricTableCard(props: MetricTableCardProps, _cx: Scope<NoEvent>) -> impl
             .map(|row| {
                 row.iter()
                     .map(|cell| {
-                        let c = Cell::new(cell.text.clone());
+                        let mut c = Cell::new(cell.text.clone());
+                        if let Some(note) = &cell.note {
+                            c = c.note(note.clone());
+                        }
                         match locale.spoken(&cell.text) {
                             Some(label) => c.label(label),
                             None => c,

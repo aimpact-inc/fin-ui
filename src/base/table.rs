@@ -56,6 +56,8 @@ pub struct Cell {
     pub text: SharedString,
     pub class: Option<SharedString>,
     pub label: Option<SharedString>,
+    /// A quieter second line under the text (the date an older figure is as of).
+    pub note: Option<SharedString>,
 }
 
 impl Cell {
@@ -74,6 +76,13 @@ impl Cell {
         self
     }
 
+    /// The cell with a quieter second line.
+    #[must_use]
+    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+
     /// The cell with a spoken label.
     #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
@@ -82,11 +91,7 @@ impl Cell {
     }
 }
 
-fn line(
-    columns: &[Column],
-    cells: impl Iterator<Item = (SharedString, Option<SharedString>, Option<SharedString>)>,
-    header: bool,
-) -> View {
+fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> View {
     let row = if header {
         "flex-row items-center gap-3 border-b border-border pb-1.5"
     } else {
@@ -101,22 +106,41 @@ fn line(
         columns
             .iter()
             .zip(cells)
-            .map(|(column, (content, extra, label))| {
-                let align = match column.align {
-                    Align::Start => "text-left",
-                    Align::End => "text-right tabular-nums",
-                };
-                let classes = format!("{ink} {align} {}", extra.as_deref().unwrap_or(""));
-                // Headers stay on one line; a body cell wraps (a figure with its own date runs long).
-                let mut cell = text(content).app_class(Some(SharedString::from(classes)));
-                if header {
-                    cell = cell.number_of_lines(1);
-                }
-                if let Some(label) = label {
-                    cell = cell.label(label);
-                }
-                view().flex_grow(column.grow).basis(px(0.0)).child(cell)
-            })
+            .map(
+                |(
+                    column,
+                    Cell {
+                        text: content,
+                        class: extra,
+                        label,
+                        note,
+                    },
+                )| {
+                    let align = match column.align {
+                        Align::Start => "text-left",
+                        Align::End => "text-right tabular-nums",
+                    };
+                    let classes = format!("{ink} {align} {}", extra.as_deref().unwrap_or(""));
+                    // Headers stay on one line; a long body cell wraps.
+                    let mut cell = text(content).app_class(Some(SharedString::from(classes)));
+                    if header {
+                        cell = cell.number_of_lines(1);
+                    }
+                    if let Some(label) = label {
+                        cell = cell.label(label);
+                    }
+                    let note = note.map(|note| {
+                        text(note).app_class(Some(SharedString::from(format!(
+                            "text-xs text-muted-foreground {align}"
+                        ))))
+                    });
+                    view()
+                        .flex_grow(column.grow)
+                        .basis(px(0.0))
+                        .child(cell)
+                        .children(note)
+                },
+            )
             .collect::<Vec<_>>(),
     )
 }
@@ -125,18 +149,12 @@ fn line(
 pub fn table(columns: &[Column], rows: Vec<Vec<Cell>>) -> View {
     let header = line(
         columns,
-        columns.iter().map(|c| (c.label.clone(), None, None)),
+        columns.iter().map(|c| Cell::new(c.label.clone())),
         true,
     );
     view().app_class(cls("gap-0")).child(header).children(
         rows.into_iter()
-            .map(|cells| {
-                line(
-                    columns,
-                    cells.into_iter().map(|c| (c.text, c.class, c.label)),
-                    false,
-                )
-            })
+            .map(|cells| line(columns, cells.into_iter(), false))
             .collect::<Vec<_>>(),
     )
 }
