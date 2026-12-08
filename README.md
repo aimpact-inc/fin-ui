@@ -10,7 +10,7 @@ Finance components for [Native Shell (NSH)](https://github.com/huacnlee) apps, d
 
 ## Status
 
-Pre-release. Nothing is published yet and the API will change.
+0.1.0 is on crates.io. The API may still change before 1.0.
 
 ## Use
 
