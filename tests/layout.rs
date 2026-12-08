@@ -1,0 +1,1067 @@
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
+
+use fin_ui::core::layout::{
+    CubicBezier, DonutConfig, EpsPoint, LayoutError, LinearScale, LogScale, Point, Rect,
+    SankeyConfig, SankeyLinkInput, Scale, WaterfallBarKind, WaterfallStep, donut_layout,
+    nice_linear_ticks, nice_log_ticks, nice_number, sankey_layout, squarify, valuation_bands,
+    waterfall_from_deltas, waterfall_layout,
+};
+
+fn assert_approx(actual: f64, expected: f64, tol: f64) {
+    assert!(
+        actual.is_finite() && (actual - expected).abs() <= tol,
+        "expected {expected} ± {tol}, got {actual}"
+    );
+}
+
+fn assert_all_finite(values: &[f64]) {
+    for (i, &v) in values.iter().enumerate() {
+        assert!(v.is_finite(), "value at index {i} is not finite: {v}");
+    }
+}
+
+fn is_125_step(step: f64) -> bool {
+    if !step.is_finite() || step <= 0.0 {
+        return false;
+    }
+    let exp = step.log10().floor();
+    let mantissa = step / 10_f64.powf(exp);
+    [1.0, 2.0, 5.0, 10.0]
+        .iter()
+        .any(|&m| (mantissa - m).abs() <= 1e-9)
+}
+
+mod scale_tests {
+    use super::*;
+
+    #[test]
+    fn linear_map_invert_roundtrip_and_reversed_axes() {
+        // Screen-space inverted Y range.
+        let s = LinearScale::new((0.0, 100.0), (500.0, 100.0)).unwrap();
+        assert_eq!(s.map(0.0).unwrap(), 500.0);
+        assert_eq!(s.map(100.0).unwrap(), 100.0);
+        assert_approx(s.map(25.0).unwrap(), 400.0, 1e-12);
+        assert_approx(s.invert(400.0).unwrap(), 25.0, 1e-12);
+        // Extrapolation works linearly.
+        assert_approx(s.map(150.0).unwrap(), -100.0, 1e-12);
+        assert_approx(s.invert(-100.0).unwrap(), 150.0, 1e-12);
+
+        // Negative and descending domain via Scale trait.
+        let desc = LinearScale::new((50.0, -50.0), (0.0, 200.0)).unwrap();
+        let dyn_scale: &dyn Scale = &desc;
+        assert_eq!(dyn_scale.domain(), (50.0, -50.0));
+        assert_eq!(dyn_scale.range(), (0.0, 200.0));
+        assert_approx(dyn_scale.map(0.0).unwrap(), 100.0, 1e-12);
+        assert_approx(dyn_scale.invert(150.0).unwrap(), -25.0, 1e-12);
+    }
+
+    #[test]
+    fn linear_scale_rejects_degenerate_and_non_finite() {
+        assert_eq!(
+            LinearScale::new((5.0, 5.0), (0.0, 100.0)),
+            Err(LayoutError::DegenerateSpan { field: "domain" })
+        );
+        assert_eq!(
+            LinearScale::new((0.0, 10.0), (4.0, 4.0)),
+            Err(LayoutError::DegenerateSpan { field: "range" })
+        );
+        assert!(matches!(
+            LinearScale::new((f64::NAN, 10.0), (0.0, 1.0)),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            LinearScale::new((0.0, f64::INFINITY), (0.0, 1.0)),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            LinearScale::new((-1e308, 1e308), (0.0, 1.0)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+
+        let s = LinearScale::new((0.0, 10.0), (0.0, 100.0)).unwrap();
+        assert!(matches!(
+            s.map(f64::NAN),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            s.invert(f64::NEG_INFINITY),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn heckbert_nice_number_thresholds() {
+        // Round mode thresholds: 1.5, 3.0, 7.0 (Heckbert 1990).
+        assert_eq!(nice_number(1.4, true).unwrap(), 1.0);
+        assert_eq!(nice_number(1.5, true).unwrap(), 2.0);
+        assert_eq!(nice_number(2.9, true).unwrap(), 2.0);
+        assert_eq!(nice_number(3.0, true).unwrap(), 5.0);
+        assert_eq!(nice_number(6.9, true).unwrap(), 5.0);
+        assert_eq!(nice_number(7.0, true).unwrap(), 10.0);
+        assert_eq!(nice_number(0.025, true).unwrap(), 0.02);
+        assert_eq!(nice_number(350.0, true).unwrap(), 500.0);
+
+        // Ceiling mode thresholds: 1.0, 2.0, 5.0 (Heckbert 1990).
+        assert_eq!(nice_number(1.0, false).unwrap(), 1.0);
+        assert_eq!(nice_number(1.01, false).unwrap(), 2.0);
+        assert_eq!(nice_number(2.0, false).unwrap(), 2.0);
+        assert_eq!(nice_number(2.01, false).unwrap(), 5.0);
+        assert_eq!(nice_number(5.0, false).unwrap(), 5.0);
+        assert_eq!(nice_number(5.01, false).unwrap(), 10.0);
+
+        // Invalid inputs.
+        assert!(matches!(
+            nice_number(0.0, true),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            nice_number(-3.0, false),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            nice_number(f64::NAN, true),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn heckbert_nice_linear_ticks_exact_decimals_and_bounds() {
+        // Precision check: 0.3..0.7 must produce exact IEEE-754 decimal ticks, no 0.30000000000000004.
+        let t = nice_linear_ticks(0.3, 0.7, 5).unwrap();
+        assert_eq!(t.step, 0.1);
+        assert_eq!(t.min, 0.3);
+        assert_eq!(t.max, 0.7);
+        assert_eq!(t.ticks, vec![0.3, 0.4, 0.5, 0.6, 0.7]);
+
+        // Crossing zero with negative values: no -0.0 and loose bounds cover input.
+        let neg = nice_linear_ticks(-13.2, 47.8, 6).unwrap();
+        assert!(neg.min <= -13.2);
+        assert!(neg.max >= 47.8);
+        assert!(is_125_step(neg.step));
+        assert!(neg.ticks.contains(&0.0));
+        for &v in &neg.ticks {
+            assert!(!(v == 0.0 && v.is_sign_negative()), "tick must not be -0.0");
+        }
+        for pair in neg.ticks.windows(2) {
+            assert_approx(pair[1] - pair[0], neg.step, 1e-12);
+        }
+
+        // Reversed range produces descending ticks while min <= max.
+        let rev = nice_linear_ticks(100.0, 0.0, 6).unwrap();
+        assert_eq!(rev.min, 0.0);
+        assert_eq!(rev.max, 100.0);
+        assert_eq!(rev.step, 20.0);
+        assert_eq!(rev.ticks, vec![100.0, 80.0, 60.0, 40.0, 20.0, 0.0]);
+    }
+
+    #[test]
+    fn linear_scale_nice_and_in_domain_ticks() {
+        let raw = LinearScale::new((3.1, 96.4), (0.0, 400.0)).unwrap();
+        let niced = raw.nice(5).unwrap();
+        assert!(niced.domain().0 <= 3.1);
+        assert!(niced.domain().1 >= 96.4);
+
+        let inside = raw.ticks(5).unwrap();
+        assert!(!inside.is_empty());
+        for &tick in &inside {
+            assert!((3.1..=96.4).contains(&tick));
+            let px = raw.map(tick).unwrap();
+            assert!((0.0..=400.0).contains(&px));
+        }
+
+        // Narrow interval with target_ticks = 2 steps down from 0.1 to 0.05 so a tick falls inside.
+        let narrow = LinearScale::new((0.31, 0.39), (0.0, 100.0)).unwrap();
+        let narrow_ticks = narrow.ticks(2).unwrap();
+        assert!(!narrow_ticks.is_empty());
+        for &tick in &narrow_ticks {
+            assert!((0.31..=0.39).contains(&tick));
+        }
+    }
+
+    #[test]
+    fn nice_linear_ticks_degenerate_inputs() {
+        let single = nice_linear_ticks(42.0, 42.0, 5).unwrap();
+        assert_eq!(single.min, 42.0);
+        assert_eq!(single.max, 42.0);
+        assert_eq!(single.step, 0.0);
+        assert_eq!(single.ticks, vec![42.0]);
+
+        assert!(matches!(
+            nice_linear_ticks(0.0, 10.0, 0),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            nice_linear_ticks(0.0, 10.0, 1),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            nice_linear_ticks(f64::NAN, 10.0, 5),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+
+    #[test]
+    fn log_scale_map_invert_and_nice() {
+        let s = LogScale::new((1.0, 1000.0), (0.0, 300.0)).unwrap();
+        assert_eq!(s.base(), 10.0);
+        assert_eq!(s.map(1.0).unwrap(), 0.0);
+        assert_approx(s.map(10.0).unwrap(), 100.0, 1e-12);
+        assert_approx(s.map(100.0).unwrap(), 200.0, 1e-12);
+        assert_eq!(s.map(1000.0).unwrap(), 300.0);
+        assert_approx(s.invert(100.0).unwrap(), 10.0, 1e-12);
+        assert_approx(s.invert(250.0).unwrap(), 10_f64.powf(2.5), 1e-10);
+
+        // Custom base 2 with inverted screen Y range.
+        let s2 = LogScale::with_base((1.0, 16.0), (400.0, 0.0), 2.0).unwrap();
+        assert_approx(s2.map(4.0).unwrap(), 200.0, 1e-12);
+        assert_approx(s2.invert(300.0).unwrap(), 2.0, 1e-12);
+
+        // Nice outward snapping preserves direction.
+        let raw = LogScale::new((350.0, 12.0), (0.0, 100.0)).unwrap();
+        let niced = raw.nice().unwrap();
+        assert_eq!(niced.domain(), (1000.0, 10.0));
+    }
+
+    #[test]
+    fn log_scale_ticks_across_regimes() {
+        // Multi-decade powers of 10.
+        let t1 = nice_log_ticks(1.0, 1000.0, 10.0, 4).unwrap();
+        assert_eq!(t1, vec![1.0, 10.0, 100.0, 1000.0]);
+
+        // 1-2-5 log sub-ticks.
+        let t2 = nice_log_ticks(1.0, 100.0, 10.0, 7).unwrap();
+        assert_eq!(t2, vec![1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]);
+
+        // Huge decade range uses strided integer exponents.
+        let t_wide = nice_log_ticks(1.0, 1e12, 10.0, 5).unwrap();
+        assert!(t_wide.len() >= 3 && t_wide.len() <= 8);
+        assert_all_finite(&t_wide);
+        assert!(t_wide.windows(2).all(|w| w[1] > w[0]));
+
+        // Narrow sub-decade financial price axis (e.g. $100..$120 on log scale).
+        let t_narrow = nice_log_ticks(100.0, 120.0, 10.0, 5).unwrap();
+        assert!(t_narrow.len() >= 3);
+        assert!(t_narrow.iter().all(|&v| (100.0..=120.0).contains(&v)));
+        assert!(t_narrow.windows(2).all(|w| is_125_step(w[1] - w[0])));
+
+        // Base-2 powers.
+        let t_base2 = nice_log_ticks(1.0, 64.0, 2.0, 7).unwrap();
+        assert_eq!(t_base2, vec![1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0]);
+
+        // Reversed domain and single-value degenerate input.
+        let t_rev = nice_log_ticks(1000.0, 1.0, 10.0, 4).unwrap();
+        assert_eq!(t_rev, vec![1000.0, 100.0, 10.0, 1.0]);
+        assert_eq!(nice_log_ticks(10.0, 10.0, 10.0, 5).unwrap(), vec![10.0]);
+    }
+
+    #[test]
+    fn log_scale_rejects_non_positive_and_invalid_inputs() {
+        assert!(matches!(
+            LogScale::new((0.0, 10.0), (0.0, 100.0)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            LogScale::new((-1.0, 10.0), (0.0, 100.0)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            LogScale::with_base((1.0, 10.0), (0.0, 100.0), 1.0),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            LogScale::with_base((1.0, 10.0), (0.0, 100.0), -2.0),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert_eq!(
+            LogScale::new((10.0, 10.0), (0.0, 100.0)),
+            Err(LayoutError::DegenerateSpan { field: "domain" })
+        );
+
+        let s = LogScale::new((1.0, 100.0), (0.0, 200.0)).unwrap();
+        assert!(matches!(s.map(0.0), Err(LayoutError::InvalidValue { .. })));
+        assert!(matches!(s.map(-5.0), Err(LayoutError::InvalidValue { .. })));
+        assert!(matches!(
+            s.map(f64::NAN),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            nice_log_ticks(-1.0, 10.0, 10.0, 5),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            nice_log_ticks(1.0, 10.0, 10.0, 1),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+    }
+}
+
+mod treemap_tests {
+    use super::*;
+
+    fn assert_valid_tiling(
+        bounds: Rect,
+        weights: &[f64],
+        rects: &[fin_ui::core::layout::TreemapRect],
+    ) {
+        assert_eq!(rects.len(), weights.len());
+        let total_w: f64 = weights.iter().sum();
+        let mut area_sum = 0.0;
+
+        for (i, tile) in rects.iter().enumerate() {
+            assert_eq!(tile.index, i);
+            assert_eq!(tile.value, weights[i]);
+            let r = tile.rect;
+            assert!(
+                r.x.is_finite() && r.y.is_finite() && r.width.is_finite() && r.height.is_finite()
+            );
+            assert!(r.width >= 0.0 && r.height >= 0.0);
+            assert!(r.x >= bounds.x - 1e-9, "left out of bounds: {:?}", r);
+            assert!(r.y >= bounds.y - 1e-9, "top out of bounds: {:?}", r);
+            assert!(
+                r.right() <= bounds.right() + 1e-9,
+                "right out of bounds: {:?}",
+                r
+            );
+            assert!(
+                r.bottom() <= bounds.bottom() + 1e-9,
+                "bottom out of bounds: {:?}",
+                r
+            );
+
+            let expected_area = bounds.area() * (weights[i] / total_w);
+            assert_approx(r.area(), expected_area, 1e-7 * bounds.area().max(1.0));
+            area_sum += r.area();
+        }
+        assert_approx(area_sum, bounds.area(), 1e-7 * bounds.area().max(1.0));
+
+        // Pairwise non-overlap check.
+        for i in 0..rects.len() {
+            let a = rects[i].rect;
+            for tile_b in rects.iter().skip(i + 1) {
+                let b = tile_b.rect;
+                let ox = (a.right().min(b.right()) - a.x.max(b.x)).max(0.0);
+                let oy = (a.bottom().min(b.bottom()) - a.y.max(b.y)).max(0.0);
+                assert!(
+                    ox * oy <= 1e-9 * bounds.area().max(1.0),
+                    "overlapping rects {i} and {}: {a:?} vs {b:?}",
+                    tile_b.index
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn bruls_2000_reference_layout() {
+        // Classic 6x4 example from Bruls, Huizing, van Wijk (2000), Fig. 4.
+        let bounds = Rect::new(0.0, 0.0, 6.0, 4.0);
+        let weights = [6.0, 6.0, 4.0, 3.0, 2.0, 2.0, 1.0];
+        let tiles = squarify(&weights, bounds).unwrap();
+        assert_valid_tiling(bounds, &weights, &tiles);
+
+        // First strip lays out the two 6-area items vertically in the left 3x4 half.
+        assert_eq!(tiles[0].rect, Rect::new(0.0, 0.0, 3.0, 2.0));
+        assert_eq!(tiles[1].rect, Rect::new(0.0, 2.0, 3.0, 2.0));
+        // Second strip lays out 4 and 3 horizontally across the top of the remaining 3x4 box.
+        assert_approx(tiles[2].rect.x, 3.0, 1e-12);
+        assert_approx(tiles[2].rect.y, 0.0, 1e-12);
+        assert_approx(tiles[2].rect.height, 7.0 / 3.0, 1e-12);
+        assert_approx(tiles[2].rect.width, 12.0 / 7.0, 1e-12);
+        assert_approx(tiles[3].rect.height, 7.0 / 3.0, 1e-12);
+        assert_approx(tiles[3].rect.width, 9.0 / 7.0, 1e-12);
+    }
+
+    #[test]
+    fn unsorted_non_origin_with_zero_weight_item() {
+        let bounds = Rect::new(15.0, 25.0, 320.0, 180.0);
+        let weights = [1.0, 25.0, 8.0, 0.0, 14.0, 3.5];
+        let tiles = squarify(&weights, bounds).unwrap();
+        assert_valid_tiling(bounds, &weights, &tiles);
+        assert_eq!(tiles[3].rect.area(), 0.0);
+    }
+
+    #[test]
+    fn single_item_fills_bounds() {
+        let bounds = Rect::new(10.0, 20.0, 200.0, 100.0);
+        let tiles = squarify(&[42.0], bounds).unwrap();
+        assert_eq!(tiles.len(), 1);
+        assert_eq!(tiles[0].rect, bounds);
+    }
+
+    #[test]
+    fn treemap_rejects_degenerate_and_invalid_inputs() {
+        let bounds = Rect::new(0.0, 0.0, 100.0, 100.0);
+        assert_eq!(
+            squarify(&[], bounds),
+            Err(LayoutError::EmptyInput { field: "weights" })
+        );
+        assert_eq!(
+            squarify(&[0.0, 0.0, 0.0], bounds),
+            Err(LayoutError::ZeroTotal { field: "weights" })
+        );
+        assert!(matches!(
+            squarify(&[10.0, -2.0], bounds),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            squarify(&[10.0, f64::NAN], bounds),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            squarify(&[1e308, 1e308], bounds),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            squarify(&[10.0], Rect::new(0.0, 0.0, 0.0, 100.0)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            squarify(&[10.0], Rect::new(0.0, 0.0, 100.0, -10.0)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+    }
+}
+
+mod sankey_tests {
+    use super::*;
+
+    fn assert_sankey_invariants(
+        layout: &fin_ui::core::layout::SankeyLayout,
+        config: &SankeyConfig,
+    ) {
+        // Every node stays inside bounds and has uniform value-to-height ratio.
+        let mut ky: Option<f64> = None;
+        for (i, node) in layout.nodes.iter().enumerate() {
+            assert_eq!(node.index, i);
+            assert!(node.rect.x >= config.bounds.x - 1e-9);
+            assert!(node.rect.y >= config.bounds.y - 1e-9);
+            assert!(node.rect.right() <= config.bounds.right() + 1e-9);
+            assert!(node.rect.bottom() <= config.bounds.bottom() + 1e-9);
+            assert_approx(node.rect.width, config.node_width, 1e-12);
+            if node.value > 0.0 {
+                let ratio = node.rect.height / node.value;
+                if let Some(expected_ky) = ky {
+                    assert_approx(ratio, expected_ky, 1e-9);
+                } else {
+                    ky = Some(ratio);
+                }
+            }
+        }
+
+        // Within each column, nodes do not overlap and respect node_padding.
+        for col in 0..layout.column_count {
+            let mut col_nodes: Vec<_> = layout.nodes.iter().filter(|n| n.column == col).collect();
+            col_nodes.sort_by(|a, b| a.rect.y.total_cmp(&b.rect.y));
+            for pair in col_nodes.windows(2) {
+                let gap = pair[1].rect.y - pair[0].rect.bottom();
+                assert!(
+                    gap >= config.node_padding - 1e-9,
+                    "column {col} gap {gap} < padding {}",
+                    config.node_padding
+                );
+            }
+        }
+
+        // Every link ribbon attaches inside source/target vertical spans and has constant thickness.
+        for (i, link) in layout.links.iter().enumerate() {
+            assert_eq!(link.index, i);
+            let src = layout.nodes[link.source];
+            let dst = layout.nodes[link.target];
+            assert!(dst.column > src.column);
+
+            assert_approx(link.top.p0.x, src.rect.right(), 1e-9);
+            assert_approx(link.bottom.p0.x, src.rect.right(), 1e-9);
+            assert_approx(link.top.p3.x, dst.rect.x, 1e-9);
+            assert_approx(link.bottom.p3.x, dst.rect.x, 1e-9);
+
+            // Horizontal tangents at both ends.
+            assert_eq!(link.top.p1.y, link.top.p0.y);
+            assert_eq!(link.top.p2.y, link.top.p3.y);
+            assert_eq!(link.bottom.p1.y, link.bottom.p0.y);
+            assert_eq!(link.bottom.p2.y, link.bottom.p3.y);
+
+            // Attachment stays inside source and target node faces.
+            assert!(link.top.p0.y >= src.rect.y - 1e-9);
+            assert!(link.bottom.p0.y <= src.rect.bottom() + 1e-9);
+            assert!(link.top.p3.y >= dst.rect.y - 1e-9);
+            assert!(link.bottom.p3.y <= dst.rect.bottom() + 1e-9);
+
+            // Constant vertical thickness at any t in [0, 1].
+            for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let pt_top = link.top.eval(t);
+                let pt_bot = link.bottom.eval(t);
+                assert_approx(pt_top.x, pt_bot.x, 1e-9);
+                assert_approx(pt_bot.y - pt_top.y, link.thickness, 1e-9);
+            }
+        }
+    }
+
+    #[test]
+    fn longest_path_columns_and_bezier_ribbons() {
+        // 0 -> 1 -> 2 -> 3 with skip edge 0 -> 2 and 1 -> 3.
+        let links = [
+            SankeyLinkInput {
+                source: 0,
+                target: 1,
+                value: 60.0,
+            },
+            SankeyLinkInput {
+                source: 0,
+                target: 2,
+                value: 40.0,
+            },
+            SankeyLinkInput {
+                source: 1,
+                target: 2,
+                value: 30.0,
+            },
+            SankeyLinkInput {
+                source: 1,
+                target: 3,
+                value: 30.0,
+            },
+            SankeyLinkInput {
+                source: 2,
+                target: 3,
+                value: 70.0,
+            },
+        ];
+        let config = SankeyConfig::new(Rect::new(10.0, 20.0, 600.0, 300.0), 20.0, 12.0);
+        let layout = sankey_layout(4, &links, &config).unwrap();
+
+        assert_eq!(layout.column_count, 4);
+        assert_eq!(layout.nodes[0].column, 0);
+        assert_eq!(layout.nodes[1].column, 1);
+        assert_eq!(layout.nodes[2].column, 2);
+        assert_eq!(layout.nodes[3].column, 3);
+        assert_sankey_invariants(&layout, &config);
+    }
+
+    #[test]
+    fn crossing_reduction_uncrosses_bipartite_and_orders_node_links() {
+        // Deliberately crossed bipartite edges: 0 -> 3 and 1 -> 2.
+        let crossed = [
+            SankeyLinkInput {
+                source: 0,
+                target: 3,
+                value: 10.0,
+            },
+            SankeyLinkInput {
+                source: 1,
+                target: 2,
+                value: 10.0,
+            },
+        ];
+        let config = SankeyConfig::new(Rect::new(0.0, 0.0, 400.0, 200.0), 20.0, 20.0);
+        let layout = sankey_layout(4, &crossed, &config).unwrap();
+        assert_sankey_invariants(&layout, &config);
+        // Node 0 and node 3 should share the same vertical order relative to node 1 and node 2.
+        let order_col0 = layout.nodes[0].rect.y < layout.nodes[1].rect.y;
+        let order_col1 = layout.nodes[3].rect.y < layout.nodes[2].rect.y;
+        assert_eq!(
+            order_col0, order_col1,
+            "barycenter sweep should eliminate crossing"
+        );
+
+        // Fan-in / fan-out node with links supplied in inverted order.
+        // Col 0: 0, 1 -> Col 1: 2 -> Col 2: 3, 4.
+        let fan = [
+            SankeyLinkInput {
+                source: 1,
+                target: 2,
+                value: 10.0,
+            },
+            SankeyLinkInput {
+                source: 0,
+                target: 2,
+                value: 10.0,
+            },
+            SankeyLinkInput {
+                source: 2,
+                target: 4,
+                value: 15.0,
+            },
+            SankeyLinkInput {
+                source: 2,
+                target: 3,
+                value: 5.0,
+            },
+        ];
+        let fan_layout = sankey_layout(5, &fan, &config).unwrap();
+        assert_sankey_invariants(&fan_layout, &config);
+
+        // Outgoing links from node 2 must be ordered by target y (higher target gets smaller p0.y).
+        let link_to_4 = fan_layout.links[2];
+        let link_to_3 = fan_layout.links[3];
+        let y3 = fan_layout.nodes[3].rect.center().y;
+        let y4 = fan_layout.nodes[4].rect.center().y;
+        assert_eq!(y3 < y4, link_to_3.top.p0.y < link_to_4.top.p0.y);
+
+        // Incoming links to node 2 must be ordered by source y.
+        let link_from_1 = fan_layout.links[0];
+        let link_from_0 = fan_layout.links[1];
+        let y0 = fan_layout.nodes[0].rect.center().y;
+        let y1 = fan_layout.nodes[1].rect.center().y;
+        assert_eq!(y0 < y1, link_from_0.top.p3.y < link_from_1.top.p3.y);
+    }
+
+    #[test]
+    fn sankey_single_link_and_zero_value_link() {
+        let config = SankeyConfig::new(Rect::new(0.0, 0.0, 200.0, 100.0), 10.0, 8.0);
+        let single = [SankeyLinkInput {
+            source: 0,
+            target: 1,
+            value: 50.0,
+        }];
+        let layout = sankey_layout(2, &single, &config).unwrap();
+        assert_eq!(layout.column_count, 2);
+        assert_approx(layout.nodes[0].rect.height, 100.0, 1e-12);
+        assert_approx(layout.nodes[1].rect.height, 100.0, 1e-12);
+        assert_sankey_invariants(&layout, &config);
+
+        // Mixed positive and zero-value link produces finite geometry without NaN.
+        let mixed = [
+            SankeyLinkInput {
+                source: 0,
+                target: 1,
+                value: 50.0,
+            },
+            SankeyLinkInput {
+                source: 0,
+                target: 2,
+                value: 0.0,
+            },
+        ];
+        let mixed_layout = sankey_layout(3, &mixed, &config).unwrap();
+        assert_sankey_invariants(&mixed_layout, &config);
+        assert_eq!(mixed_layout.links[1].thickness, 0.0);
+    }
+
+    #[test]
+    fn sankey_rejects_degenerate_cycles_and_invalid_inputs() {
+        let config = SankeyConfig::new(Rect::new(0.0, 0.0, 200.0, 100.0), 10.0, 8.0);
+
+        assert_eq!(
+            sankey_layout(0, &[], &config),
+            Err(LayoutError::EmptyInput { field: "nodes" })
+        );
+        assert_eq!(
+            sankey_layout(1, &[], &config),
+            Err(LayoutError::EmptyInput { field: "links" })
+        );
+        assert_eq!(
+            sankey_layout(
+                2,
+                &[SankeyLinkInput {
+                    source: 0,
+                    target: 1,
+                    value: 0.0
+                }],
+                &config
+            ),
+            Err(LayoutError::ZeroTotal { field: "links" })
+        );
+        assert!(matches!(
+            sankey_layout(
+                2,
+                &[SankeyLinkInput {
+                    source: 0,
+                    target: 1,
+                    value: -5.0
+                }],
+                &config
+            ),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            sankey_layout(
+                2,
+                &[SankeyLinkInput {
+                    source: 0,
+                    target: 0,
+                    value: 5.0
+                }],
+                &config
+            ),
+            Err(LayoutError::InvalidGraph { .. })
+        ));
+        assert!(matches!(
+            sankey_layout(
+                2,
+                &[SankeyLinkInput {
+                    source: 0,
+                    target: 5,
+                    value: 5.0
+                }],
+                &config
+            ),
+            Err(LayoutError::InvalidGraph { .. })
+        ));
+        // Cycle: 0 -> 1 -> 2 -> 0.
+        let cycle = [
+            SankeyLinkInput {
+                source: 0,
+                target: 1,
+                value: 5.0,
+            },
+            SankeyLinkInput {
+                source: 1,
+                target: 2,
+                value: 5.0,
+            },
+            SankeyLinkInput {
+                source: 2,
+                target: 0,
+                value: 5.0,
+            },
+        ];
+        assert!(matches!(
+            sankey_layout(3, &cycle, &config),
+            Err(LayoutError::InvalidGraph { .. })
+        ));
+        // Excessive node padding.
+        let bad_pad = SankeyConfig::new(Rect::new(0.0, 0.0, 200.0, 10.0), 10.0, 20.0);
+        let two_targets = [
+            SankeyLinkInput {
+                source: 0,
+                target: 1,
+                value: 5.0,
+            },
+            SankeyLinkInput {
+                source: 0,
+                target: 2,
+                value: 5.0,
+            },
+        ];
+        assert!(matches!(
+            sankey_layout(3, &two_targets, &bad_pad),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        // Excessive node width for columns.
+        let bad_width = SankeyConfig::new(Rect::new(0.0, 0.0, 30.0, 100.0), 20.0, 4.0);
+        assert!(matches!(
+            sankey_layout(
+                2,
+                &[SankeyLinkInput {
+                    source: 0,
+                    target: 1,
+                    value: 5.0
+                }],
+                &bad_width
+            ),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+    }
+
+    #[test]
+    fn cubic_bezier_eval_endpoints_and_midpoint() {
+        let curve = CubicBezier::new(
+            Point::new(0.0, 0.0),
+            Point::new(50.0, 0.0),
+            Point::new(50.0, 100.0),
+            Point::new(100.0, 100.0),
+        );
+        assert_eq!(curve.eval(0.0), Point::new(0.0, 0.0));
+        assert_eq!(curve.eval(1.0), Point::new(100.0, 100.0));
+        assert_eq!(curve.eval(0.5), Point::new(50.0, 50.0));
+    }
+}
+
+mod waterfall_tests {
+    use super::*;
+
+    #[test]
+    fn waterfall_bridge_with_start_deltas_subtotal_and_end() {
+        let steps = [
+            WaterfallStep::Start(100.0),
+            WaterfallStep::Delta(40.0),
+            WaterfallStep::Delta(-15.0),
+            WaterfallStep::Subtotal,
+            WaterfallStep::Delta(-30.0),
+            WaterfallStep::Delta(0.0),
+            WaterfallStep::End,
+        ];
+        let wf = waterfall_layout(&steps).unwrap();
+        assert_eq!(wf.bars.len(), 7);
+        assert_eq!(wf.final_total, 95.0);
+        assert_eq!(wf.min_value, 0.0);
+        assert_eq!(wf.max_value, 140.0);
+
+        assert_eq!(wf.bars[0].kind, WaterfallBarKind::Start);
+        assert_eq!((wf.bars[0].bottom, wf.bars[0].top), (0.0, 100.0));
+
+        assert_eq!(wf.bars[1].kind, WaterfallBarKind::Up);
+        assert_eq!((wf.bars[1].start, wf.bars[1].end), (100.0, 140.0));
+
+        assert_eq!(wf.bars[2].kind, WaterfallBarKind::Down);
+        assert_eq!((wf.bars[2].bottom, wf.bars[2].top), (125.0, 140.0));
+
+        assert_eq!(wf.bars[3].kind, WaterfallBarKind::Subtotal);
+        assert_eq!((wf.bars[3].bottom, wf.bars[3].top), (0.0, 125.0));
+
+        assert_eq!(wf.bars[4].kind, WaterfallBarKind::Down);
+        assert_eq!((wf.bars[4].bottom, wf.bars[4].top), (95.0, 125.0));
+
+        assert_eq!(wf.bars[5].kind, WaterfallBarKind::Flat);
+        assert_eq!((wf.bars[5].bottom, wf.bars[5].top), (95.0, 95.0));
+
+        assert_eq!(wf.bars[6].kind, WaterfallBarKind::End);
+        assert_eq!((wf.bars[6].bottom, wf.bars[6].top), (0.0, 95.0));
+
+        // Convenience helper matches explicit [Start, Delta..., End].
+        let helper = waterfall_from_deltas(100.0, &[40.0, -15.0, -30.0]).unwrap();
+        assert_eq!(helper.bars.len(), 5);
+        assert_eq!(helper.final_total, 95.0);
+    }
+
+    #[test]
+    fn waterfall_negative_and_zero_crossing() {
+        let wf = waterfall_from_deltas(10.0, &[-25.0, 5.0]).unwrap();
+        assert_eq!(wf.bars[1].kind, WaterfallBarKind::Down);
+        assert_eq!((wf.bars[1].start, wf.bars[1].end), (10.0, -15.0));
+        assert_eq!((wf.bars[1].bottom, wf.bars[1].top), (-15.0, 10.0));
+
+        assert_eq!(wf.bars[2].kind, WaterfallBarKind::Up);
+        assert_eq!((wf.bars[2].bottom, wf.bars[2].top), (-15.0, -10.0));
+
+        assert_eq!(wf.bars[3].kind, WaterfallBarKind::End);
+        assert_eq!((wf.bars[3].bottom, wf.bars[3].top), (-10.0, 0.0));
+        assert_eq!(wf.min_value, -15.0);
+        assert_eq!(wf.max_value, 10.0);
+        assert_eq!(wf.final_total, -10.0);
+    }
+
+    #[test]
+    fn waterfall_single_item_and_zero_total() {
+        let single = waterfall_layout(&[WaterfallStep::Start(42.0)]).unwrap();
+        assert_eq!(single.bars.len(), 1);
+        assert_eq!(single.final_total, 42.0);
+
+        let all_zero = waterfall_from_deltas(0.0, &[0.0]).unwrap();
+        assert_eq!(all_zero.final_total, 0.0);
+        assert_eq!((all_zero.min_value, all_zero.max_value), (0.0, 0.0));
+
+        let net_zero = waterfall_from_deltas(10.0, &[-10.0]).unwrap();
+        assert_eq!(net_zero.final_total, 0.0);
+        assert!(!net_zero.final_total.is_sign_negative());
+    }
+
+    #[test]
+    fn waterfall_rejects_invalid_inputs() {
+        assert_eq!(
+            waterfall_layout(&[]),
+            Err(LayoutError::EmptyInput { field: "steps" })
+        );
+        assert!(matches!(
+            waterfall_layout(&[WaterfallStep::Delta(5.0), WaterfallStep::Start(1.0)]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            waterfall_layout(&[WaterfallStep::End, WaterfallStep::Delta(1.0)]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            waterfall_from_deltas(f64::NAN, &[1.0]),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            waterfall_from_deltas(f64::MAX, &[f64::MAX]),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+}
+
+mod donut_tests {
+    use super::*;
+
+    #[test]
+    fn donut_arcs_without_and_with_gap() {
+        // Without gap, starting at 12 o'clock (-pi/2).
+        let no_gap = donut_layout(&[25.0, 25.0, 50.0], DonutConfig::default()).unwrap();
+        assert_eq!(no_gap.len(), 3);
+        assert_approx(no_gap[0].start_angle, -FRAC_PI_2, 1e-12);
+        assert_approx(no_gap[0].sweep(), FRAC_PI_2, 1e-12);
+        assert_approx(no_gap[1].sweep(), FRAC_PI_2, 1e-12);
+        assert_approx(no_gap[2].sweep(), PI, 1e-12);
+        assert_approx(no_gap[2].end_angle - no_gap[0].start_angle, TAU, 1e-12);
+
+        // With gap = 0.1 rad between every adjacent slice including wrap-around.
+        let gap = 0.1;
+        let with_gap = donut_layout(&[25.0, 25.0, 50.0], DonutConfig::new(0.0, gap)).unwrap();
+        assert_approx(with_gap[0].start_angle, 0.0, 1e-12);
+        assert_approx(with_gap[1].start_angle - with_gap[0].end_angle, gap, 1e-12);
+        assert_approx(with_gap[2].start_angle - with_gap[1].end_angle, gap, 1e-12);
+        let wrap_gap = (with_gap[0].start_angle + TAU) - with_gap[2].end_angle;
+        assert_approx(wrap_gap, gap, 1e-12);
+
+        // Relative sweeps preserve exact value ratios (1:1:2).
+        assert_approx(with_gap[0].sweep(), with_gap[1].sweep(), 1e-12);
+        assert_approx(with_gap[2].sweep(), 2.0 * with_gap[0].sweep(), 1e-12);
+        let total_sweep: f64 = with_gap
+            .iter()
+            .map(fin_ui::core::layout::DonutSlice::sweep)
+            .sum();
+        assert_approx(total_sweep + 3.0 * gap, TAU, 1e-12);
+    }
+
+    #[test]
+    fn donut_single_item_tiny_slice_and_zero_slice() {
+        // Single positive slice spans the full 2*pi even when gap_angle > 0.
+        let single = donut_layout(&[42.0], DonutConfig::new(0.0, 0.3)).unwrap();
+        assert_eq!(single.len(), 1);
+        assert_approx(single[0].sweep(), TAU, 1e-12);
+        assert_eq!(single[0].fraction, 1.0);
+
+        // Tiny slice alongside huge slice with gap never collapses negative.
+        let skewed = donut_layout(&[10_000.0, 1.0], DonutConfig::new(0.0, 0.2)).unwrap();
+        assert!(skewed[1].sweep() > 0.0);
+        assert_approx(skewed[0].sweep() / skewed[1].sweep(), 10_000.0, 1e-6);
+
+        // Zero-value slice emits zero sweep and adds no extra gap between positive slices.
+        let with_zero = donut_layout(&[50.0, 0.0, 50.0], DonutConfig::new(0.0, 0.2)).unwrap();
+        assert_eq!(with_zero[1].sweep(), 0.0);
+        assert_eq!(with_zero[1].fraction, 0.0);
+        assert_approx(
+            with_zero[2].start_angle - with_zero[0].end_angle,
+            0.2,
+            1e-12,
+        );
+    }
+
+    #[test]
+    fn donut_rejects_degenerate_and_invalid_inputs() {
+        let cfg = DonutConfig::default();
+        assert_eq!(
+            donut_layout(&[], cfg),
+            Err(LayoutError::EmptyInput { field: "values" })
+        );
+        assert_eq!(
+            donut_layout(&[0.0, 0.0], cfg),
+            Err(LayoutError::ZeroTotal { field: "values" })
+        );
+        assert!(matches!(
+            donut_layout(&[10.0, -1.0], cfg),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            donut_layout(&[10.0, 10.0], DonutConfig::new(0.0, -0.1)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            donut_layout(&[10.0, 10.0], DonutConfig::new(0.0, PI)),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            donut_layout(&[f64::NAN], cfg),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            donut_layout(&[10.0], DonutConfig::new(f64::INFINITY, 0.0)),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+}
+
+mod valuation_band_tests {
+    use super::*;
+
+    #[test]
+    fn pe_band_lines_and_bounds() {
+        let series = [
+            EpsPoint::new(0.0, 2.0),
+            EpsPoint::new(1.0, 2.5),
+            EpsPoint::new(2.0, 3.0),
+        ];
+        let multiples = [10.0, 15.0, 20.0];
+        let layout = valuation_bands(&series, &multiples).unwrap();
+
+        assert_eq!(layout.bands.len(), 3);
+        assert_eq!(layout.min_price, 20.0);
+        assert_eq!(layout.max_price, 60.0);
+
+        assert_eq!(layout.bands[0].multiple, 10.0);
+        assert_eq!(
+            layout.bands[0].points,
+            vec![
+                Point::new(0.0, 20.0),
+                Point::new(1.0, 25.0),
+                Point::new(2.0, 30.0),
+            ]
+        );
+        assert_eq!(layout.bands[1].multiple, 15.0);
+        assert_eq!(
+            layout.bands[1].points,
+            vec![
+                Point::new(0.0, 30.0),
+                Point::new(1.0, 37.5),
+                Point::new(2.0, 45.0),
+            ]
+        );
+        assert_eq!(layout.bands[2].multiple, 20.0);
+        assert_eq!(
+            layout.bands[2].points,
+            vec![
+                Point::new(0.0, 40.0),
+                Point::new(1.0, 50.0),
+                Point::new(2.0, 60.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn pe_band_single_item_and_zero_eps() {
+        let single = valuation_bands(&[EpsPoint::new(10.0, 4.0)], &[12.5]).unwrap();
+        assert_eq!(single.bands.len(), 1);
+        assert_eq!(single.bands[0].points, vec![Point::new(10.0, 50.0)]);
+        assert_eq!((single.min_price, single.max_price), (50.0, 50.0));
+
+        let zeros = valuation_bands(
+            &[EpsPoint::new(0.0, 0.0), EpsPoint::new(1.0, 0.0)],
+            &[10.0, 20.0],
+        )
+        .unwrap();
+        assert_eq!((zeros.min_price, zeros.max_price), (0.0, 0.0));
+        assert!(
+            zeros
+                .bands
+                .iter()
+                .all(|b| b.points.iter().all(|p| p.y == 0.0))
+        );
+    }
+
+    #[test]
+    fn pe_band_rejects_degenerate_and_invalid_inputs() {
+        let ok_series = [EpsPoint::new(0.0, 2.0)];
+        assert_eq!(
+            valuation_bands(&[], &[10.0]),
+            Err(LayoutError::EmptyInput { field: "series" })
+        );
+        assert_eq!(
+            valuation_bands(&ok_series, &[]),
+            Err(LayoutError::EmptyInput { field: "multiples" })
+        );
+        assert!(matches!(
+            valuation_bands(&[EpsPoint::new(0.0, -1.0)], &[10.0]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            valuation_bands(&ok_series, &[0.0]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            valuation_bands(&ok_series, &[-15.0]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            valuation_bands(&[EpsPoint::new(2.0, 1.0), EpsPoint::new(1.0, 2.0)], &[10.0]),
+            Err(LayoutError::InvalidValue { .. })
+        ));
+        assert!(matches!(
+            valuation_bands(&[EpsPoint::new(0.0, f64::NAN)], &[10.0]),
+            Err(LayoutError::NonFinite { .. })
+        ));
+        assert!(matches!(
+            valuation_bands(&[EpsPoint::new(0.0, 1e300)], &[1e20]),
+            Err(LayoutError::NonFinite { .. })
+        ));
+    }
+}
