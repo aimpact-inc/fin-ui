@@ -107,9 +107,11 @@ fn line(
                     Align::End => "text-right tabular-nums",
                 };
                 let classes = format!("{ink} {align} {}", extra.as_deref().unwrap_or(""));
-                let mut cell = text(content)
-                    .number_of_lines(1)
-                    .app_class(Some(SharedString::from(classes)));
+                // Headers stay on one line; a body cell wraps (a figure with its own date runs long).
+                let mut cell = text(content).app_class(Some(SharedString::from(classes)));
+                if header {
+                    cell = cell.number_of_lines(1);
+                }
                 if let Some(label) = label {
                     cell = cell.label(label);
                 }

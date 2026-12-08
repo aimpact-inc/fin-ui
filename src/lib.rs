@@ -10,7 +10,17 @@ pub mod core;
 
 use nsh_core::prelude::*;
 
+pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
+pub use crate::cards::event_timeline::{
+    EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
+};
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
+pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
+pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
+pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
+pub use crate::cards::valuation_sensitivity::{
+    ValuationSensitivityCard, ValuationSensitivityCardProps,
+};
 pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
@@ -19,5 +29,11 @@ pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 fn native(registry: &mut Registry) {
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
+    registry.register::<MetricCompareCard>();
+    registry.register::<ShareholdingCard>();
+    registry.register::<MetricTableCard>();
+    registry.register::<EventTimelineCard>();
+    registry.register::<ChangeListCard>();
+    registry.register::<ValuationSensitivityCard>();
     registry.register::<Sankey>();
 }

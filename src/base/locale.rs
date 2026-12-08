@@ -29,6 +29,22 @@ impl Locale {
         }
     }
 
+    /// What a screen reader says of a blank value (`noValueLabel` in byok-sdk): a missing value shows as nothing.
+    #[must_use]
+    pub const fn no_value(self) -> &'static str {
+        match self {
+            Self::En => "No value",
+            Self::ZhHans => "无数据",
+            Self::ZhHant => "無資料",
+        }
+    }
+
+    /// The spoken label of a shown value: [`Self::no_value`] for a blank one, else none (the text itself is read).
+    #[must_use]
+    pub fn spoken(self, text: &str) -> Option<SharedString> {
+        (text == crate::core::format::NO_VALUE).then(|| SharedString::from(self.no_value()))
+    }
+
     /// The footnote under every card: when its data is from (ISO date, as the data tool gave it).
     #[must_use]
     pub fn as_of(self, date: &str) -> String {

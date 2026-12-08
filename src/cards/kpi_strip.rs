@@ -4,7 +4,7 @@ use nsh_core::prelude::*;
 
 use super::spec::Unit;
 pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
-use crate::base::{Locale, PriceConvention, card, delta};
+use crate::base::{Locale, PriceConvention, delta};
 use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
 
 /// The props of [`KpiStrip`].
@@ -12,8 +12,6 @@ use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
 pub struct KpiStripProps {
     /// The figures, as the data tool returned them.
     pub snapshot: Prop<KpiSnapshot>,
-    /// The card's title.
-    pub title: Prop<Option<SharedString>>,
     /// The language the figures are written in (English by default).
     #[prop(default)]
     pub locale: Prop<Locale>,
@@ -73,7 +71,7 @@ fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> V
         )
 }
 
-/// A strip of headline figures in a card.
+/// A strip of headline figures: the body of a `kpi_strip` widget (the app's frame holds its title and date).
 #[component]
 pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     dynamic(move || {
@@ -81,9 +79,13 @@ pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         props.snapshot.with(|s| {
             let unit = s.unit.unwrap_or_default();
-            let body = view()
-                .role(AccessibilityRole::None)
+            view()
                 .app_class(Some("gap-2".into()))
+                .children(
+                    s.currency
+                        .clone()
+                        .map(|c| text(c).app_class(Some("text-xs text-muted-foreground".into()))),
+                )
                 .children(
                     rows(s.items.len())
                         .into_iter()
@@ -96,13 +98,7 @@ pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                             )
                         })
                         .collect::<Vec<_>>(),
-                );
-            card(
-                props.title.get(),
-                s.currency.clone(),
-                body,
-                locale.as_of(&s.as_of).into(),
-            )
+                )
         })
     })
 }
