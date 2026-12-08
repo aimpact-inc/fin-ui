@@ -97,6 +97,9 @@ fn table(model: DataTableModel) -> Value {
         if let Some(value) = cell.value {
             output["value"] = number(value);
         }
+        if let Some(note) = cell.note {
+            output["note"] = json!(note);
+        }
         output
     };
     json!({
