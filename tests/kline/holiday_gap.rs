@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use nsh_kline::core::{Bar, Indicator, LayoutOptions, SeriesKind, Size, Viewport, layout, readout};
+use fin_ui::core::kline::{
+    Bar, Indicator, LayoutOptions, SeriesKind, Size, Viewport, layout, readout,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]

@@ -1,8 +1,8 @@
-//! Integration tests verifying `nsh_kline::core::indicators` against KLineChart 10.1.1 golden fixtures.
+//! Integration tests verifying `fin_ui::core::kline::indicators` against KLineChart 10.1.1 golden fixtures.
 
 use std::collections::BTreeMap;
 
-use nsh_kline::core::{
+use fin_ui::core::kline::{
     Bar,
     indicators::{boll, ema, kdj, ma, macd, rsi, vol_ma},
 };

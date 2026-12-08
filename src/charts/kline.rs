@@ -1,4 +1,4 @@
-//! `<KLine data={bars} />`: paints [`crate::core`]'s [`Frame`] on native canvases and turns pointer, wheel, pinch,
+//! `<KLine data={bars} />`: paints [`crate::core::kline`]'s [`Frame`] on native canvases and turns pointer, wheel, pinch,
 //! touch and key events into [`GestureRecognizer`] input. All per-frame work runs in Rust.
 //!
 //! Colors come from the app's classes: each canvas sits in a view with one of the class props, and paints with that
@@ -14,7 +14,7 @@ use nsh_core::{
     time::{Instant, now},
 };
 
-use crate::core::{
+use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
     InputEvent, Key, LayoutOptions, PaneRatios, Point as CorePoint, Readout, Rect, Sign, Viewport,
     bars_from_columns, layout, readout,
@@ -197,7 +197,7 @@ pub fn KLine(props: KLineProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                     bars,
                     &viewport,
                     indicators,
-                    core::Size {
+                    kline::Size {
                         width: s.width.0,
                         height: s.height.0,
                     },
@@ -1005,8 +1005,8 @@ enum PaneOf {
     Indicator,
 }
 
-fn pane_of(kind: core::SeriesKind) -> PaneOf {
-    use core::SeriesKind as K;
+fn pane_of(kind: kline::SeriesKind) -> PaneOf {
+    use kline::SeriesKind as K;
     match kind {
         K::Ma(_) | K::Ema(_) | K::BollUpper | K::BollMid | K::BollLower => PaneOf::Main,
         K::VolMa(_) => PaneOf::Volume,
@@ -1032,8 +1032,8 @@ fn session(r: &Readout) -> Vec<String> {
     items
 }
 
-fn series_name(kind: core::SeriesKind) -> String {
-    use core::SeriesKind as K;
+fn series_name(kind: kline::SeriesKind) -> String {
+    use kline::SeriesKind as K;
     match kind {
         K::Ma(n) => format!("MA{n}"),
         K::Ema(n) => format!("EMA{n}"),

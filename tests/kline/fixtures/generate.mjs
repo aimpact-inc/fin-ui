@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Generates golden indicator fixtures in `tests/fixtures/indicators.json` by running
+ * Generates golden indicator fixtures in `tests/kline/fixtures/indicators.json` by running
  * KLineChart 10.1.1's own built-in indicator `calc` functions on a deterministic 120-bar series.
  *
  * Usage:
- *   node tests/fixtures/generate.mjs [path/to/klinecharts.js]
+ *   node tests/kline/fixtures/generate.mjs [path/to/klinecharts.js]
  *
  * When no path argument is supplied, packs and unpacks `klinecharts@10.1.1` into a temporary
  * directory and removes it on exit.
@@ -149,7 +149,7 @@ function resolveUmdBundle(explicitPath) {
     return { umdPath, cleanup: () => {} };
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nsh-kline-kc-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fin-ui-kline-kc-"));
   const tarball = execFileSync("npm", ["pack", `klinecharts@${KLINECHARTS_VERSION}`], {
     cwd: tmpDir,
     encoding: "utf8",
