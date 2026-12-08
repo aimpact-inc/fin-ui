@@ -1,3 +1,4 @@
 //! Pure computation shared by every component: formatting, statistics, layout. Must never import `nsh_*`.
 
+pub mod format;
 pub mod kline;
