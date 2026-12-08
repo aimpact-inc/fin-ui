@@ -1,1 +1,19 @@
 //! Base components: the small NSH building blocks finance views are made of.
+//!
+//! They style with the app's own theme, by name: shadcn's tokens (`bg-card`, `text-muted-foreground`, `border-border`)
+//! and the finance pair `price-up` / `price-down` (rise green, fall red; [`PriceConvention::RedUp`] swaps them). The
+//! classes resolve against the app's `nsh.json` at run time, so fin-ui ships no colors of its own.
+
+mod badge;
+mod card;
+mod delta;
+mod locale;
+mod segmented;
+mod table;
+
+pub use badge::{Tone, badge};
+pub use card::{card, footnote};
+pub use delta::{delta, direction_class};
+pub use locale::{Locale, PriceConvention};
+pub use segmented::segmented;
+pub use table::{Align, Cell, Column, table};

@@ -1,5 +1,5 @@
-import { mount, ScrollView, Text, View } from "nsh";
-import { KLine } from "fin-ui";
+import { mount, Scroll, Text, View } from "nsh";
+import { KLine, KpiStrip } from "fin-ui";
 
 /** Deterministic sample sessions: a gentle up-trend with noise. */
 function sessions(n: number) {
@@ -18,11 +18,38 @@ function sessions(n: number) {
   return rows;
 }
 
+
+const KPIS = {
+  asOf: "2026-12-05",
+  currency: "CNY",
+  unit: "hundred_million",
+  items: [
+    { id: "rev", label: "营业收入", kind: "amount", value: 1523.4, change: { value: 12.6, unit: "percent", vs: "同比" } },
+    { id: "np", label: "归母净利润", kind: "amount", value: 286.1, change: { value: -3.4, unit: "percent", vs: "同比" } },
+    { id: "gm", label: "毛利率", kind: "percent", value: 41.2, change: { value: 1.3, unit: "pp", vs: "上季" } },
+    { id: "pe", label: "市盈率 TTM", kind: "ratio", value: 18.6 },
+    { id: "eps", label: "每股收益", kind: "per_share", value: null, change: { value: null, unit: "abs" } },
+  ],
+} as const;
+
+const KPIS_EN = {
+  asOf: "2026-12-05",
+  currency: "USD",
+  unit: "million",
+  items: [
+    { id: "rev", label: "Revenue", kind: "amount", value: 94930, change: { value: 6.1, unit: "percent", vs: "YoY" } },
+    { id: "ni", label: "Net income", kind: "amount", value: 14736, change: { value: -35.8, unit: "percent", vs: "YoY" } },
+    { id: "gm", label: "Gross margin", kind: "percent", value: 46.2, change: { value: 0.9, unit: "pp", vs: "QoQ" } },
+  ],
+} as const;
+
 function App() {
   return (
-    <ScrollView class="flex-1 bg-background">
+    <Scroll class="flex-1 bg-background">
       <View class="gap-4 p-6">
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
+        <KpiStrip title="核心指标" locale="zh-Hans" snapshot={KPIS} />
+        <KpiStrip title="Key figures" locale="en" snapshot={KPIS_EN} />
         <KLine
           data={sessions(160)}
           class="h-80 rounded-xl border border-border bg-card"
@@ -36,7 +63,7 @@ function App() {
           tagClass="bg-foreground px-1 rounded-sm"
         />
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
