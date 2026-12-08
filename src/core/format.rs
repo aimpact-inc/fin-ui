@@ -1,7 +1,7 @@
 //! Finance figure, delta, and CSV value formatting.
 //!
 //! Ported from `byok-sdk`'s finance formatter (`format.ts`, `labels.ts`, and `noValue.ts`,
-//! MIT license, aimpact-inc), mirroring JavaScript `Intl.NumberFormat` and IEEE 754 decimal
+//! our own MIT code), mirroring JavaScript `Intl.NumberFormat` and IEEE 754 decimal
 //! rounding semantics across `en`, `zh-Hans`, and `zh-Hant` without external ICU crates.
 
 mod decimal;

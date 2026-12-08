@@ -7,268 +7,41 @@ use fin_ui::core::format::{
     AmountUnit, ChangeUnit, Comparison, Delta, Direction, Figure, Locale, Measure, NO_VALUE,
     figure_value, format_change, format_difference, format_figure, format_percent_change,
 };
+use serde_json::{Map, Value as Json};
 
 const FIXTURE_JSON: &str = include_str!("fixtures/format.json");
 
-#[derive(Debug, PartialEq)]
-enum Json {
-    Null,
-    Bool(bool),
-    Number(f64),
-    String(String),
-    Array(Vec<Json>),
-    Object(BTreeMap<String, Json>),
+trait Expect {
+    fn object(&self) -> &Map<String, Json>;
+    fn array(&self) -> &[Json];
+    fn string(&self) -> &str;
 }
 
-impl Json {
-    fn as_object(&self) -> &BTreeMap<String, Json> {
-        match self {
-            Self::Object(map) => map,
-            other => panic!("expected JSON object, got {other:?}"),
-        }
+impl Expect for Json {
+    fn object(&self) -> &Map<String, Json> {
+        self.as_object()
+            .unwrap_or_else(|| panic!("expected JSON object, got {self:?}"))
     }
 
-    fn as_array(&self) -> &[Json] {
-        match self {
-            Self::Array(items) => items,
-            other => panic!("expected JSON array, got {other:?}"),
-        }
+    fn array(&self) -> &[Json] {
+        self.as_array()
+            .unwrap_or_else(|| panic!("expected JSON array, got {self:?}"))
     }
 
-    fn as_str(&self) -> &str {
-        match self {
-            Self::String(s) => s,
-            other => panic!("expected JSON string, got {other:?}"),
-        }
-    }
-}
-
-struct Parser<'a> {
-    src: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> Parser<'a> {
-    fn new(input: &'a str) -> Self {
-        Self {
-            src: input.as_bytes(),
-            pos: 0,
-        }
-    }
-
-    fn skip_ws(&mut self) {
-        while let Some(&b) = self.src.get(self.pos) {
-            if matches!(b, b' ' | b'\t' | b'\r' | b'\n') {
-                self.pos += 1;
-            } else {
-                break;
-            }
-        }
-    }
-
-    fn peek(&self) -> Option<u8> {
-        self.src.get(self.pos).copied()
-    }
-
-    fn expect_byte(&mut self, expected: u8) {
-        let actual = self.src.get(self.pos).copied();
-        assert_eq!(
-            actual,
-            Some(expected),
-            "expected {:?} at byte {}, got {:?}",
-            expected as char,
-            self.pos,
-            actual.map(|b| b as char)
-        );
-        self.pos += 1;
-    }
-
-    fn parse_value(&mut self) -> Json {
-        self.skip_ws();
-        match self.peek() {
-            Some(b'n') => {
-                self.expect_literal(b"null");
-                Json::Null
-            }
-            Some(b't') => {
-                self.expect_literal(b"true");
-                Json::Bool(true)
-            }
-            Some(b'f') => {
-                self.expect_literal(b"false");
-                Json::Bool(false)
-            }
-            Some(b'"') => Json::String(self.parse_string()),
-            Some(b'[') => self.parse_array(),
-            Some(b'{') => self.parse_object(),
-            Some(b'-' | b'0'..=b'9') => Json::Number(self.parse_number()),
-            other => panic!("unexpected byte {other:?} at offset {}", self.pos),
-        }
-    }
-
-    fn expect_literal(&mut self, lit: &[u8]) {
-        assert!(
-            self.src[self.pos..].starts_with(lit),
-            "expected literal {:?} at offset {}",
-            std::str::from_utf8(lit),
-            self.pos
-        );
-        self.pos += lit.len();
-    }
-
-    fn parse_hex4(&mut self) -> u16 {
-        let slice = &self.src[self.pos..self.pos + 4];
-        let s = std::str::from_utf8(slice).expect("valid ASCII hex escape");
-        self.pos += 4;
-        u16::from_str_radix(s, 16).expect("valid hex digits in \\uXXXX escape")
-    }
-
-    fn parse_string(&mut self) -> String {
-        self.expect_byte(b'"');
-        let mut out = String::new();
-        while self.pos < self.src.len() {
-            let b = self.src[self.pos];
-            if b == b'"' {
-                self.pos += 1;
-                return out;
-            }
-            if b == b'\\' {
-                self.pos += 1;
-                let esc = self.src[self.pos];
-                self.pos += 1;
-                match esc {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'b' => out.push('\u{0008}'),
-                    b'f' => out.push('\u{000C}'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
-                    b'u' => {
-                        let code = self.parse_hex4();
-                        if (0xD800..=0xDBFF).contains(&code) {
-                            self.expect_literal(b"\\u");
-                            let low = self.parse_hex4();
-                            assert!((0xDC00..=0xDFFF).contains(&low), "invalid surrogate pair");
-                            let cp = 0x10000
-                                + (((u32::from(code) - 0xD800) << 10) | (u32::from(low) - 0xDC00));
-                            out.push(char::from_u32(cp).expect("valid unicode scalar"));
-                        } else {
-                            out.push(
-                                char::from_u32(u32::from(code)).expect("valid unicode scalar"),
-                            );
-                        }
-                    }
-                    other => panic!(
-                        "unsupported escape \\{} at offset {}",
-                        other as char, self.pos
-                    ),
-                }
-            } else {
-                let start = self.pos;
-                while self.pos < self.src.len()
-                    && self.src[self.pos] != b'"'
-                    && self.src[self.pos] != b'\\'
-                {
-                    self.pos += 1;
-                }
-                let chunk = std::str::from_utf8(&self.src[start..self.pos]).expect("valid UTF-8");
-                out.push_str(chunk);
-            }
-        }
-        panic!("unterminated JSON string");
-    }
-
-    fn parse_number(&mut self) -> f64 {
-        let start = self.pos;
-        if self.peek() == Some(b'-') {
-            self.pos += 1;
-        }
-        while matches!(self.peek(), Some(b'0'..=b'9')) {
-            self.pos += 1;
-        }
-        if self.peek() == Some(b'.') {
-            self.pos += 1;
-            while matches!(self.peek(), Some(b'0'..=b'9')) {
-                self.pos += 1;
-            }
-        }
-        if matches!(self.peek(), Some(b'e' | b'E')) {
-            self.pos += 1;
-            if matches!(self.peek(), Some(b'+' | b'-')) {
-                self.pos += 1;
-            }
-            while matches!(self.peek(), Some(b'0'..=b'9')) {
-                self.pos += 1;
-            }
-        }
-        let s = std::str::from_utf8(&self.src[start..self.pos]).expect("ASCII number");
-        s.parse::<f64>().expect("valid JSON f64")
-    }
-
-    fn parse_array(&mut self) -> Json {
-        self.expect_byte(b'[');
-        let mut items = Vec::new();
-        self.skip_ws();
-        if self.peek() == Some(b']') {
-            self.pos += 1;
-            return Json::Array(items);
-        }
-        loop {
-            items.push(self.parse_value());
-            self.skip_ws();
-            match self.peek() {
-                Some(b',') => self.pos += 1,
-                Some(b']') => {
-                    self.pos += 1;
-                    return Json::Array(items);
-                }
-                other => panic!("expected ',' or ']' at offset {}, got {other:?}", self.pos),
-            }
-        }
-    }
-
-    fn parse_object(&mut self) -> Json {
-        self.expect_byte(b'{');
-        let mut map = BTreeMap::new();
-        self.skip_ws();
-        if self.peek() == Some(b'}') {
-            self.pos += 1;
-            return Json::Object(map);
-        }
-        loop {
-            self.skip_ws();
-            let key = self.parse_string();
-            self.skip_ws();
-            self.expect_byte(b':');
-            let value = self.parse_value();
-            map.insert(key, value);
-            self.skip_ws();
-            match self.peek() {
-                Some(b',') => self.pos += 1,
-                Some(b'}') => {
-                    self.pos += 1;
-                    return Json::Object(map);
-                }
-                other => panic!("expected ',' or '}}' at offset {}, got {other:?}", self.pos),
-            }
-        }
+    fn string(&self) -> &str {
+        self.as_str()
+            .unwrap_or_else(|| panic!("expected JSON string, got {self:?}"))
     }
 }
 
 fn parse_json(input: &str) -> Json {
-    let mut parser = Parser::new(input);
-    let value = parser.parse_value();
-    parser.skip_ws();
-    assert_eq!(parser.pos, parser.src.len(), "trailing bytes in JSON");
-    value
+    serde_json::from_str(input).expect("fixture is valid JSON")
 }
 
 fn decode_number(value: &Json) -> Option<f64> {
     match value {
         Json::Null => None,
-        Json::Number(n) => Some(*n),
+        Json::Number(n) => Some(n.as_f64().expect("finite JSON number")),
         Json::String(s) => match s.as_str() {
             "-0" => Some(-0.0),
             "NaN" => Some(f64::NAN),
@@ -291,10 +64,10 @@ fn decode_unit(unit: &str) -> AmountUnit {
     }
 }
 
-fn decode_measure(input: &BTreeMap<String, Json>) -> Measure {
-    let kind = input["kind"].as_str();
+fn decode_measure(input: &Map<String, Json>) -> Measure {
+    let kind = input["kind"].string();
     match kind {
-        "amount" => Measure::Amount(decode_unit(input["unit"].as_str())),
+        "amount" => Measure::Amount(decode_unit(input["unit"].string())),
         "per_share" => {
             assert!(!input.contains_key("unit"));
             Measure::PerShare
@@ -319,8 +92,8 @@ fn decode_measure(input: &BTreeMap<String, Json>) -> Measure {
     }
 }
 
-fn decode_locale(input: &BTreeMap<String, Json>) -> Locale {
-    let tag = input["locale"].as_str();
+fn decode_locale(input: &Map<String, Json>) -> Locale {
+    let tag = input["locale"].string();
     Locale::from_tag(tag).unwrap_or_else(|| panic!("unknown locale {tag:?}"))
 }
 
@@ -334,7 +107,7 @@ fn decode_change_unit(value: &str) -> ChangeUnit {
 }
 
 fn decode_delta(output: &Json) -> Delta {
-    let obj = output.as_object();
+    let obj = output.object();
     let direction = match &obj["direction"] {
         Json::Null => None,
         Json::String(s) => Some(match s.as_str() {
@@ -345,16 +118,11 @@ fn decode_delta(output: &Json) -> Delta {
         }),
         other => panic!("expected direction string or null, got {other:?}"),
     };
-    let text = obj["text"].as_str().to_owned();
+    let text = obj["text"].string().to_owned();
     Delta { direction, text }
 }
 
-fn assert_delta_bytes(
-    actual: &Delta,
-    expected: &Delta,
-    idx: usize,
-    input: &BTreeMap<String, Json>,
-) {
+fn assert_delta_bytes(actual: &Delta, expected: &Delta, idx: usize, input: &Map<String, Json>) {
     assert_eq!(
         actual.direction, expected.direction,
         "case #{idx} direction mismatch for input {input:?}"
@@ -372,7 +140,7 @@ fn assert_opt_f64_bits(
     actual: Option<f64>,
     expected: Option<f64>,
     idx: usize,
-    input: &BTreeMap<String, Json>,
+    input: &Map<String, Json>,
 ) {
     match (actual, expected) {
         (None, None) => {}
@@ -393,7 +161,7 @@ fn assert_opt_f64_bits(
 #[test]
 fn golden_matches_byok_sdk_byte_for_byte() {
     let root = parse_json(FIXTURE_JSON);
-    let cases = root.as_array();
+    let cases = root.array();
     assert!(
         cases.len() >= 1000,
         "expected comprehensive golden suite, got only {} cases",
@@ -403,10 +171,10 @@ fn golden_matches_byok_sdk_byte_for_byte() {
     let mut counts = BTreeMap::<&str, usize>::new();
 
     for (idx, case) in cases.iter().enumerate() {
-        let obj = case.as_object();
-        let input = obj["input"].as_object();
+        let obj = case.object();
+        let input = obj["input"].object();
         let output = &obj["output"];
-        let fn_name = input["fn"].as_str();
+        let fn_name = input["fn"].string();
         *counts.entry(fn_name).or_insert(0) += 1;
 
         match fn_name {
@@ -414,7 +182,7 @@ fn golden_matches_byok_sdk_byte_for_byte() {
                 let figure = Figure::new(decode_measure(input), decode_number(&input["value"]));
                 let locale = decode_locale(input);
                 let actual = format_figure(figure, locale);
-                let expected = output.as_str();
+                let expected = output.string();
                 assert_eq!(
                     actual.as_bytes(),
                     expected.as_bytes(),
@@ -441,7 +209,7 @@ fn golden_matches_byok_sdk_byte_for_byte() {
             "formatChange" => {
                 let measure = decode_measure(input);
                 let value = decode_number(&input["value"]);
-                let change_unit = decode_change_unit(input["changeUnit"].as_str());
+                let change_unit = decode_change_unit(input["changeUnit"].string());
                 let locale = decode_locale(input);
                 let actual = format_change(measure, value, change_unit, locale);
                 let expected = decode_delta(output);
