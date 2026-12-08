@@ -1,5 +1,5 @@
 import { mount, Scroll, Text, View } from "nsh";
-import { KLine, KpiStrip } from "fin-ui";
+import { KLine, KpiStrip, Sankey } from "fin-ui";
 
 /** Deterministic sample sessions: a gentle up-trend with noise. */
 function sessions(n: number) {
@@ -43,6 +43,29 @@ const KPIS_EN = {
   ],
 } as const;
 
+const FLOW_NODES = [
+  { id: "rev", label: "营业收入" },
+  { id: "cogs", label: "营业成本" },
+  { id: "gross", label: "毛利", tone: "accent" },
+  { id: "sell", label: "销售费用" },
+  { id: "admin", label: "管理费用" },
+  { id: "rd", label: "研发费用" },
+  { id: "op", label: "营业利润", tone: "accent" },
+  { id: "tax", label: "所得税" },
+  { id: "net", label: "净利润", tone: "accent" },
+] as const;
+
+const FLOW_LINKS = [
+  { source: "rev", target: "cogs", value: 895.7 },
+  { source: "rev", target: "gross", value: 627.7 },
+  { source: "gross", target: "sell", value: 121.3 },
+  { source: "gross", target: "admin", value: 64.8 },
+  { source: "gross", target: "rd", value: 98.2 },
+  { source: "gross", target: "op", value: 343.4 },
+  { source: "op", target: "tax", value: 57.3 },
+  { source: "op", target: "net", value: 286.1 },
+];
+
 function App() {
   return (
     <Scroll class="flex-1 bg-background">
@@ -50,6 +73,11 @@ function App() {
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
         <KpiStrip title="核心指标" locale="zh-Hans" snapshot={KPIS} />
         <KpiStrip title="Key figures" locale="en" snapshot={KPIS_EN} />
+        <View class="gap-3 rounded-xl border border-border bg-card p-4">
+          <Text class="text-sm font-semibold text-card-foreground">利润流向 · 亿元</Text>
+          <Sankey class="h-72" nodes={FLOW_NODES} links={FLOW_LINKS} unit="hundred_million" locale="zh-Hans" />
+          <Text class="text-xs text-muted-foreground">数据截至 2026-12-05</Text>
+        </View>
         <KLine
           data={sessions(160)}
           class="h-80 rounded-xl border border-border bg-card"
