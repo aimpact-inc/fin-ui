@@ -1,0 +1,401 @@
+//! Finance figure, delta, and CSV value formatting.
+//!
+//! Ported from `byok-sdk`'s finance formatter (`format.ts`, `labels.ts`, and `noValue.ts`,
+//! MIT license, aimpact-inc), mirroring JavaScript `Intl.NumberFormat` and IEEE 754 decimal
+//! rounding semantics across `en`, `zh-Hans`, and `zh-Hant` without external ICU crates.
+
+mod decimal;
+
+pub use decimal::format_number;
+
+use decimal::{subtract, to_fixed_number, to_precision_number};
+
+/// Displayed text for a missing value (`byok-sdk` ADR-056 O7, ADR-053 D7.2–D7.4):
+/// empty string rather than a dash that could be misread as a value.
+pub const NO_VALUE: &str = "";
+
+/// Supported display locales matching `RoleLocale` in `byok-sdk`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Locale {
+    /// English (`en`): K / M / B / T scales, ` d`, ` pp`.
+    En,
+    /// Simplified Chinese (`zh-Hans`): 万 / 亿 scales, ` 天`, ` 个百分点`.
+    ZhHans,
+    /// Traditional Chinese (`zh-Hant`): 萬 / 億 scales, ` 天`, ` 個百分點`.
+    ZhHant,
+}
+
+impl Locale {
+    /// Parses a BCP 47 tag (`"en"`, `"zh-Hans"`, `"zh-Hant"`).
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        match tag {
+            "en" => Some(Self::En),
+            "zh-Hans" => Some(Self::ZhHans),
+            "zh-Hant" => Some(Self::ZhHant),
+            _ => None,
+        }
+    }
+
+    /// Returns the canonical BCP 47 tag for this locale.
+    #[must_use]
+    pub const fn as_tag(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::ZhHans => "zh-Hans",
+            Self::ZhHant => "zh-Hant",
+        }
+    }
+}
+
+/// Locale-specific labels required by figure and delta formatting (`labels.ts` in `byok-sdk`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FormatLabels {
+    /// Threshold-and-suffix pairs for shortening large numbers, ordered smallest to largest.
+    pub scales: &'static [(f64, &'static str)],
+    /// Suffix appended to [`Measure::Days`] figures.
+    pub days: &'static str,
+    /// Suffix appended to percentage-point changes (`pp`).
+    pub points: &'static str,
+}
+
+const EN_LABELS: FormatLabels = FormatLabels {
+    scales: &[(1e3, "K"), (1e6, "M"), (1e9, "B"), (1e12, "T")],
+    days: " d",
+    points: " pp",
+};
+
+const ZH_HANS_LABELS: FormatLabels = FormatLabels {
+    scales: &[(1e4, "万"), (1e8, "亿")],
+    days: " 天",
+    points: " 个百分点",
+};
+
+const ZH_HANT_LABELS: FormatLabels = FormatLabels {
+    scales: &[(1e4, "萬"), (1e8, "億")],
+    days: " 天",
+    points: " 個百分點",
+};
+
+/// Returns the formatting labels for `locale`.
+#[must_use]
+pub const fn labels(locale: Locale) -> &'static FormatLabels {
+    match locale {
+        Locale::En => &EN_LABELS,
+        Locale::ZhHans => &ZH_HANS_LABELS,
+        Locale::ZhHant => &ZH_HANT_LABELS,
+    }
+}
+
+/// Unit scale declared alongside an [`Measure::Amount`] figure (`AmountUnit` in `byok-sdk`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AmountUnit {
+    /// Unscaled (`1`).
+    One,
+    /// Thousands (`1e3`).
+    Thousand,
+    /// Ten-thousands (`1e4`, 万 / 萬).
+    TenThousand,
+    /// Millions (`1e6`).
+    Million,
+    /// Hundred-millions (`1e8`, 亿 / 億).
+    HundredMillion,
+}
+
+impl AmountUnit {
+    /// Numeric multiplier represented by this unit.
+    #[must_use]
+    pub const fn size(self) -> f64 {
+        match self {
+            Self::One => 1.0,
+            Self::Thousand => 1e3,
+            Self::TenThousand => 1e4,
+            Self::Million => 1e6,
+            Self::HundredMillion => 1e8,
+        }
+    }
+}
+
+/// Declared figure kind (`Measure` in `byok-sdk` ADR-053 D7.4). Only `Amount` carries an [`AmountUnit`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Measure {
+    /// Monetary or balance-sheet amount with an explicit unit scale, shortened with locale scales.
+    Amount(AmountUnit),
+    /// Per-share figure (e.g., price, EPS), keeping all significant digits without shortening.
+    PerShare,
+    /// Percentage value (`1.23` means `1.23%`), keeping all significant digits without shortening.
+    Percent,
+    /// Ratio or valuation multiple (e.g., P/E, EV/EBITDA), suffixed with `×`.
+    Ratio,
+    /// Discrete count (e.g., shares, holders), shortened with locale scales.
+    Count,
+    /// Duration in days (e.g., DSO, DIO), suffixed with the locale's day label.
+    Days,
+}
+
+/// A single finance figure: its declared [`Measure`] and optional numeric value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Figure {
+    pub measure: Measure,
+    pub value: Option<f64>,
+}
+
+impl Figure {
+    /// Constructs a [`Figure`].
+    #[must_use]
+    pub const fn new(measure: Measure, value: Option<f64>) -> Self {
+        Self { measure, value }
+    }
+}
+
+/// Two values of one [`Measure`] compared as `current - previous`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Comparison {
+    pub measure: Measure,
+    pub current: Option<f64>,
+    pub previous: Option<f64>,
+}
+
+impl Comparison {
+    /// Constructs a [`Comparison`].
+    #[must_use]
+    pub const fn new(measure: Measure, current: Option<f64>, previous: Option<f64>) -> Self {
+        Self {
+            measure,
+            current,
+            previous,
+        }
+    }
+}
+
+/// Sign direction of a delta (`PriceDirection` in `byok-sdk`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Up,
+    Down,
+    Flat,
+}
+
+impl Direction {
+    /// Leading directional mark and sign prefix (`▲ +`, `▼ −`, `• ±`).
+    #[must_use]
+    pub const fn mark(self) -> &'static str {
+        match self {
+            Self::Up => "▲ +",
+            Self::Down => "▼ −",
+            Self::Flat => "• ±",
+        }
+    }
+}
+
+/// Formatted change with its semantic [`Direction`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Delta {
+    /// `None` when the underlying value is missing, which is not a flat move.
+    pub direction: Option<Direction>,
+    pub text: String,
+}
+
+/// Unit of a precomputed change value (`ChangeUnit` in `byok-sdk`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChangeUnit {
+    /// Relative percentage change (`1.23` -> `▲ +1.23%`).
+    Percent,
+    /// Percentage-point difference (`2` -> `▲ +2 pp` / `▲ +2 个百分点` / `▲ +2 個百分點`).
+    Pp,
+    /// Absolute difference formatted using the figure's own [`Measure`].
+    Abs,
+}
+
+/// Shortens a non-negative magnitude using the locale's scale thresholds, rounding to 2 decimals.
+///
+/// Mirrors `scaled` in `byok-sdk`: after rounding at each threshold, `shown = rounded * size`
+/// determines whether the figure promotes into the next scale (e.g. `999,999` -> `1M`, not `1,000K`).
+fn scaled(magnitude: f64, locale: Locale) -> String {
+    let mut text = format_number(magnitude, locale);
+    let mut shown = magnitude;
+    for &(size, suffix) in labels(locale).scales {
+        if shown < size {
+            break;
+        }
+        let rounded = to_fixed_number(magnitude / size, 2);
+        text = format!("{}{suffix}", format_number(rounded, locale));
+        shown = rounded * size;
+    }
+    text
+}
+
+fn format_magnitude(measure: Measure, magnitude: f64, locale: Locale) -> String {
+    match measure {
+        Measure::Amount(unit) => {
+            // 15 significant digits remove binary product noise: 1.005 * 1e3 -> 1,005.
+            scaled(to_precision_number(magnitude * unit.size(), 15), locale)
+        }
+        Measure::Count => scaled(magnitude, locale),
+        Measure::PerShare => format_number(magnitude, locale),
+        Measure::Percent => format!("{}%", format_number(magnitude, locale)),
+        Measure::Ratio => format!("{}×", format_number(magnitude, locale)),
+        Measure::Days => format!(
+            "{}{}",
+            format_number(magnitude, locale),
+            labels(locale).days
+        ),
+    }
+}
+
+fn format_delta(value: Option<f64>, format_mag: impl FnOnce(f64) -> String) -> Delta {
+    let Some(v) = value else {
+        return Delta {
+            direction: None,
+            text: NO_VALUE.to_owned(),
+        };
+    };
+    let direction = if v > 0.0 {
+        Direction::Up
+    } else if v < 0.0 {
+        Direction::Down
+    } else {
+        Direction::Flat
+    };
+    Delta {
+        direction: Some(direction),
+        text: format!("{}{}", direction.mark(), format_mag(v.abs())),
+    }
+}
+
+/// Returns a figure's unscaled numeric value as exported to CSV (`figureValue` in `byok-sdk`).
+///
+/// For [`Measure::Amount`], multiplies by `unit.size()` and rounds to 15 significant digits
+/// (`ECMA-262 §21.1.3.5`) to eliminate binary multiplication noise (e.g. `1.5` `HundredMillion`
+/// becomes `150_000_000.0`). Other kinds return `figure.value` unchanged; missing values return `None`.
+#[must_use]
+pub fn figure_value(figure: Figure) -> Option<f64> {
+    let value = figure.value?;
+    Some(match figure.measure {
+        Measure::Amount(unit) => to_precision_number(value * unit.size(), 15),
+        Measure::PerShare | Measure::Percent | Measure::Ratio | Measure::Count | Measure::Days => {
+            value
+        }
+    })
+}
+
+/// Formats a [`Figure`] for display in `locale` (`formatFigure` in `byok-sdk`).
+///
+/// Uses Unicode minus sign U+2212 (`−`) for negative values, returns [`NO_VALUE`] (`""`) when
+/// missing, and applies locale-specific scaling for [`Measure::Amount`] and [`Measure::Count`].
+#[must_use]
+pub fn format_figure(figure: Figure, locale: Locale) -> String {
+    let Some(value) = figure.value else {
+        return NO_VALUE.to_owned();
+    };
+    let sign = if value < 0.0 { "−" } else { "" };
+    format!(
+        "{sign}{}",
+        format_magnitude(figure.measure, value.abs(), locale)
+    )
+}
+
+/// Formats the difference `current - previous` of two figures of the same [`Measure`]
+/// (`formatDifference` in `byok-sdk`).
+///
+/// Preserves the inputs' decimal precision without binary subtraction noise (up to 100 decimal
+/// places). Two [`Measure::Percent`] figures differ in percentage points (`pp` / `个百分点` / `個百分點`).
+#[must_use]
+pub fn format_difference(comparison: Comparison, locale: Locale) -> Delta {
+    let diff = match (comparison.current, comparison.previous) {
+        (Some(current), Some(previous)) => Some(subtract(current, previous)),
+        _ => None,
+    };
+    match comparison.measure {
+        Measure::Percent => format_delta(diff, |mag| {
+            format!("{}{}", format_number(mag, locale), labels(locale).points)
+        }),
+        measure => format_delta(diff, |mag| format_magnitude(measure, mag, locale)),
+    }
+}
+
+/// Formats a relative change already expressed as a percentage (`formatPercentChange` in `byok-sdk`,
+/// ADR-053 Q11): `1.23` formats as `▲ +1.23%`.
+#[must_use]
+pub fn format_percent_change(value: Option<f64>) -> Delta {
+    format_percent_change_in(value, Locale::En)
+}
+
+/// Locale-aware variant of [`format_percent_change`]. Output is identical across all locales for
+/// every finite value and infinity; differs only for `NaN` (`"非數值"` in `zh-Hant`).
+#[must_use]
+pub fn format_percent_change_in(value: Option<f64>, locale: Locale) -> Delta {
+    format_delta(value, |mag| format!("{}%", format_number(mag, locale)))
+}
+
+/// Formats a precomputed change value according to `unit` (`formatChange` in `byok-sdk`).
+#[must_use]
+pub fn format_change(
+    measure: Measure,
+    value: Option<f64>,
+    unit: ChangeUnit,
+    locale: Locale,
+) -> Delta {
+    match unit {
+        ChangeUnit::Percent => format_percent_change_in(value, locale),
+        ChangeUnit::Pp => format_delta(value, |mag| {
+            format!("{}{}", format_number(mag, locale), labels(locale).points)
+        }),
+        ChangeUnit::Abs => format_delta(value, |mag| format_magnitude(measure, mag, locale)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locale_tags_round_trip() {
+        for (tag, loc) in [
+            ("en", Locale::En),
+            ("zh-Hans", Locale::ZhHans),
+            ("zh-Hant", Locale::ZhHant),
+        ] {
+            assert_eq!(Locale::from_tag(tag), Some(loc));
+            assert_eq!(loc.as_tag(), tag);
+        }
+        assert_eq!(Locale::from_tag("fr"), None);
+    }
+
+    #[test]
+    fn exact_half_away_from_zero_rounding() {
+        assert_eq!(to_fixed_number(0.125, 2), 0.13);
+        assert_eq!(to_fixed_number(1.125, 2), 1.13);
+        assert_eq!(to_fixed_number(1.625, 2), 1.63);
+        assert_eq!(to_fixed_number(1.005, 2), 1.0);
+        assert_eq!(to_fixed_number(2.5, 0), 3.0);
+        assert_eq!(to_fixed_number(-2.5, 0), -3.0);
+        assert!(!to_fixed_number(-0.0, 2).is_sign_negative());
+        assert!(to_fixed_number(-0.001, 2).is_sign_negative());
+        assert_eq!(to_precision_number(999_999_999_999_999.5, 15), 1e15);
+        assert_eq!(
+            to_precision_number(999_999_999_999_998.5, 15),
+            999_999_999_999_999.0
+        );
+        assert_eq!(to_precision_number(f64::MAX, 15), f64::INFINITY);
+        assert_eq!(
+            to_precision_number(f64::from_bits(1), 15),
+            f64::from_bits(1)
+        );
+    }
+
+    #[test]
+    fn format_number_handles_extremes_and_non_finite() {
+        assert_eq!(format_number(0.0, Locale::En), "0");
+        assert_eq!(format_number(-0.0, Locale::En), "-0");
+        assert_eq!(format_number(f64::INFINITY, Locale::En), "∞");
+        assert_eq!(format_number(f64::NEG_INFINITY, Locale::En), "-∞");
+        assert_eq!(format_number(f64::NAN, Locale::En), "NaN");
+        assert_eq!(format_number(f64::NAN, Locale::ZhHans), "NaN");
+        assert_eq!(format_number(f64::NAN, Locale::ZhHant), "非數值");
+        assert_eq!(
+            format_number(1e-21, Locale::En),
+            format!("0.{}1", "0".repeat(20))
+        );
+    }
+}
