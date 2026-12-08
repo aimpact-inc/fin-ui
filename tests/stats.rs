@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -26,251 +25,79 @@ fn assert_close(actual: f64, expected: f64, label: &str) {
 }
 
 // ---------------------------------------------------------------------------
-// Minimal zero-dependency JSON parser for reading tests/fixtures/stats.json
+// Fixture access: tests/fixtures/stats.json read with serde_json
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone)]
-enum Json {
-    Null,
-    Number(f64),
-    Str(String),
-    Array(Vec<Json>),
-    Object(BTreeMap<String, Json>),
+use serde_json::Value as Json;
+
+/// Panicking accessors: a fixture of the wrong shape is a broken test, not a case to handle.
+trait Fixture {
+    fn obj(&self) -> &serde_json::Map<String, Json>;
+    fn arr(&self) -> &[Json];
+    fn text(&self) -> &str;
+    fn num(&self) -> f64;
+    fn as_usize(&self) -> usize;
+    fn as_i32(&self) -> i32;
+    fn as_opt_str(&self) -> Option<&str>;
+    fn as_opt_f64(&self) -> Option<f64>;
+    fn field(&self, key: &str) -> &Json;
 }
 
-impl Json {
-    fn as_object(&self) -> &BTreeMap<String, Json> {
-        match self {
-            Self::Object(map) => map,
-            other => panic!("expected JSON object, got {other:?}"),
-        }
+impl Fixture for Json {
+    fn obj(&self) -> &serde_json::Map<String, Json> {
+        self.as_object()
+            .unwrap_or_else(|| panic!("expected JSON object, got {self:?}"))
     }
 
-    fn as_array(&self) -> &[Json] {
-        match self {
-            Self::Array(arr) => arr,
-            other => panic!("expected JSON array, got {other:?}"),
-        }
+    fn arr(&self) -> &[Json] {
+        self.as_array()
+            .unwrap_or_else(|| panic!("expected JSON array, got {self:?}"))
     }
 
-    fn as_str(&self) -> &str {
-        match self {
-            Self::Str(s) => s,
-            other => panic!("expected JSON string, got {other:?}"),
-        }
+    fn text(&self) -> &str {
+        self.as_str()
+            .unwrap_or_else(|| panic!("expected JSON string, got {self:?}"))
     }
 
-    fn as_f64(&self) -> f64 {
-        match self {
-            Self::Number(n) => *n,
-            other => panic!("expected JSON number, got {other:?}"),
-        }
+    fn num(&self) -> f64 {
+        self.as_f64()
+            .unwrap_or_else(|| panic!("expected JSON number, got {self:?}"))
     }
 
     fn as_usize(&self) -> usize {
-        let n = self.as_f64();
-        assert!(
-            n >= 0.0 && n.fract() == 0.0,
-            "expected non-negative int, got {n}"
-        );
-        n as usize
+        let n = self
+            .as_u64()
+            .unwrap_or_else(|| panic!("expected non-negative int, got {self:?}"));
+        usize::try_from(n).expect("fits usize")
     }
 
     fn as_i32(&self) -> i32 {
-        let n = self.as_f64();
-        assert!(n.fract() == 0.0, "expected integer, got {n}");
-        n as i32
+        let n = self
+            .as_i64()
+            .unwrap_or_else(|| panic!("expected integer, got {self:?}"));
+        i32::try_from(n).expect("fits i32")
     }
 
     fn as_opt_str(&self) -> Option<&str> {
-        match self {
-            Self::Null => None,
-            Self::Str(s) => Some(s),
-            other => panic!("expected JSON string or null, got {other:?}"),
+        if self.is_null() {
+            None
+        } else {
+            Some(self.text())
         }
     }
 
     fn as_opt_f64(&self) -> Option<f64> {
-        match self {
-            Self::Null => None,
-            Self::Number(n) => Some(*n),
-            other => panic!("expected JSON number or null, got {other:?}"),
+        if self.is_null() {
+            None
+        } else {
+            Some(self.num())
         }
     }
 
     fn field(&self, key: &str) -> &Json {
-        self.as_object()
+        self.obj()
             .get(key)
             .unwrap_or_else(|| panic!("missing JSON key `{key}`"))
-    }
-}
-
-struct JsonParser<'a> {
-    bytes: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> JsonParser<'a> {
-    fn parse(input: &'a str) -> Json {
-        let mut parser = Self {
-            bytes: input.as_bytes(),
-            pos: 0,
-        };
-        let value = parser.parse_value();
-        parser.skip_ws();
-        assert_eq!(parser.pos, parser.bytes.len(), "trailing bytes in JSON");
-        value
-    }
-
-    fn skip_ws(&mut self) {
-        while self.pos < self.bytes.len()
-            && matches!(self.bytes[self.pos], b' ' | b'\n' | b'\r' | b'\t')
-        {
-            self.pos += 1;
-        }
-    }
-
-    fn peek(&self) -> u8 {
-        self.bytes[self.pos]
-    }
-
-    fn parse_value(&mut self) -> Json {
-        self.skip_ws();
-        match self.peek() {
-            b'n' => {
-                self.expect_bytes(b"null");
-                Json::Null
-            }
-            b'"' => Json::Str(self.parse_string()),
-            b'[' => self.parse_array(),
-            b'{' => self.parse_object(),
-            b'-' | b'0'..=b'9' => Json::Number(self.parse_number()),
-            other => panic!("unexpected byte `{}` at pos {}", other as char, self.pos),
-        }
-    }
-
-    fn expect_bytes(&mut self, expected: &[u8]) {
-        assert!(
-            self.bytes[self.pos..].starts_with(expected),
-            "expected {:?} at pos {}",
-            std::str::from_utf8(expected),
-            self.pos
-        );
-        self.pos += expected.len();
-    }
-
-    fn parse_string(&mut self) -> String {
-        assert_eq!(self.bytes[self.pos], b'"');
-        self.pos += 1;
-        let mut out = String::new();
-        while self.pos < self.bytes.len() {
-            let b = self.bytes[self.pos];
-            self.pos += 1;
-            match b {
-                b'"' => return out,
-                b'\\' => {
-                    let esc = self.bytes[self.pos];
-                    self.pos += 1;
-                    match esc {
-                        b'"' => out.push('"'),
-                        b'\\' => out.push('\\'),
-                        b'/' => out.push('/'),
-                        b'b' => out.push('\u{0008}'),
-                        b'f' => out.push('\u{000C}'),
-                        b'n' => out.push('\n'),
-                        b'r' => out.push('\r'),
-                        b't' => out.push('\t'),
-                        b'u' => {
-                            let hex = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
-                                .expect("valid utf8 hex escape");
-                            self.pos += 4;
-                            let code = u32::from_str_radix(hex, 16).expect("valid hex escape");
-                            out.push(char::from_u32(code).expect("valid unicode scalar"));
-                        }
-                        other => panic!("unsupported JSON escape \\{}", other as char),
-                    }
-                }
-                other => out.push(other as char),
-            }
-        }
-        panic!("unterminated JSON string");
-    }
-
-    fn parse_number(&mut self) -> f64 {
-        let start = self.pos;
-        while self.pos < self.bytes.len()
-            && matches!(
-                self.bytes[self.pos],
-                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
-            )
-        {
-            self.pos += 1;
-        }
-        let s = std::str::from_utf8(&self.bytes[start..self.pos]).expect("valid ascii number");
-        s.parse::<f64>()
-            .unwrap_or_else(|e| panic!("failed to parse JSON number `{s}`: {e}"))
-    }
-
-    fn parse_array(&mut self) -> Json {
-        assert_eq!(self.bytes[self.pos], b'[');
-        self.pos += 1;
-        let mut items = Vec::new();
-        self.skip_ws();
-        if self.peek() == b']' {
-            self.pos += 1;
-            return Json::Array(items);
-        }
-        loop {
-            items.push(self.parse_value());
-            self.skip_ws();
-            match self.peek() {
-                b',' => self.pos += 1,
-                b']' => {
-                    self.pos += 1;
-                    return Json::Array(items);
-                }
-                other => panic!(
-                    "expected `,` or `]` at pos {}, got {}",
-                    self.pos, other as char
-                ),
-            }
-        }
-    }
-
-    fn parse_object(&mut self) -> Json {
-        assert_eq!(self.bytes[self.pos], b'{');
-        self.pos += 1;
-        let mut map = BTreeMap::new();
-        self.skip_ws();
-        if self.peek() == b'}' {
-            self.pos += 1;
-            return Json::Object(map);
-        }
-        loop {
-            self.skip_ws();
-            let key = self.parse_string();
-            self.skip_ws();
-            assert_eq!(
-                self.bytes[self.pos], b':',
-                "expected `:` at pos {}",
-                self.pos
-            );
-            self.pos += 1;
-            let value = self.parse_value();
-            map.insert(key, value);
-            self.skip_ws();
-            match self.peek() {
-                b',' => self.pos += 1,
-                b'}' => {
-                    self.pos += 1;
-                    return Json::Object(map);
-                }
-                other => panic!(
-                    "expected `,` or `}}` at pos {}, got {}",
-                    self.pos, other as char
-                ),
-            }
-        }
     }
 }
 
@@ -278,18 +105,18 @@ fn load_fixture() -> Json {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stats.json");
     let raw = fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("failed to read fixture {}: {e}", path.display()));
-    JsonParser::parse(&raw)
+    serde_json::from_str(&raw).expect("fixture is valid JSON")
 }
 
 fn parse_dates(json: &Json) -> Vec<Date> {
-    json.as_array()
+    json.arr()
         .iter()
-        .map(|d| Date::from_iso(d.as_str()).expect("valid fixture date"))
+        .map(|d| Date::from_iso(d.text()).expect("valid fixture date"))
         .collect()
 }
 
 fn parse_f64_vec(json: &Json) -> Vec<f64> {
-    json.as_array().iter().map(Json::as_f64).collect()
+    json.arr().iter().map(Fixture::num).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -300,9 +127,9 @@ fn parse_f64_vec(json: &Json) -> Vec<f64> {
 fn golden_series_metrics_match_quantstats_within_1e_9() {
     let fixture = load_fixture();
     let meta = fixture.field("metadata");
-    let periods = meta.field("periods_per_year").as_f64();
+    let periods = meta.field("periods_per_year").num();
     let window = meta.field("rolling_window").as_usize();
-    let var_conf = meta.field("var_confidence").as_f64();
+    let var_conf = meta.field("var_confidence").num();
     let hist_bins = meta.field("histogram_bins").as_usize();
 
     let dates = parse_dates(fixture.field("dates"));
@@ -329,37 +156,37 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         // Core return & dispersion metrics vs QuantStats
         assert_close(
             cumulative_return(&series).unwrap(),
-            entry.field("cumulative_return").as_f64(),
+            entry.field("cumulative_return").num(),
             &format!("{name}.cumulative_return"),
         );
         assert_close(
             cagr(&series, periods).unwrap(),
-            entry.field("cagr").as_f64(),
+            entry.field("cagr").num(),
             &format!("{name}.cagr"),
         );
         assert_close(
             annualized_volatility(&series, periods).unwrap(),
-            entry.field("annualized_volatility").as_f64(),
+            entry.field("annualized_volatility").num(),
             &format!("{name}.annualized_volatility"),
         );
         assert_close(
             sharpe_ratio(&series, 0.0, periods).unwrap(),
-            entry.field("sharpe_rf0").as_f64(),
+            entry.field("sharpe_rf0").num(),
             &format!("{name}.sharpe_rf0"),
         );
         assert_close(
             sharpe_ratio(&series, 0.04, periods).unwrap(),
-            entry.field("sharpe_rf004").as_f64(),
+            entry.field("sharpe_rf004").num(),
             &format!("{name}.sharpe_rf004"),
         );
         assert_close(
             sortino_ratio(&series, 0.0, periods).unwrap(),
-            entry.field("sortino_rf0").as_f64(),
+            entry.field("sortino_rf0").num(),
             &format!("{name}.sortino_rf0"),
         );
         assert_close(
             sortino_ratio(&series, 0.04, periods).unwrap(),
-            entry.field("sortino_rf004").as_f64(),
+            entry.field("sortino_rf004").num(),
             &format!("{name}.sortino_rf004"),
         );
 
@@ -382,14 +209,14 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         let mdd_json = entry.field("max_drawdown");
         assert_close(
             mdd.value,
-            mdd_json.field("value").as_f64(),
+            mdd_json.field("value").num(),
             &format!("{name}.max_drawdown.value"),
         );
         let exp_peak = mdd_json
             .field("peak_date")
             .as_opt_str()
             .map(|s| Date::from_iso(s).unwrap());
-        let exp_trough = Date::from_iso(mdd_json.field("trough_date").as_str()).unwrap();
+        let exp_trough = Date::from_iso(mdd_json.field("trough_date").text()).unwrap();
         let exp_recovery = mdd_json
             .field("recovery_date")
             .as_opt_str()
@@ -398,7 +225,7 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
             mdd_json
                 .field("quantstats_details_worst")
                 .field("valley")
-                .as_str(),
+                .text(),
         )
         .unwrap();
         assert_eq!(mdd.peak_date, exp_peak, "{name}.max_drawdown.peak_date");
@@ -414,22 +241,22 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
 
         assert_close(
             calmar_ratio(&series, periods).unwrap(),
-            entry.field("calmar").as_f64(),
+            entry.field("calmar").num(),
             &format!("{name}.calmar"),
         );
         assert_close(
             win_rate(&series).unwrap(),
-            entry.field("win_rate").as_f64(),
+            entry.field("win_rate").num(),
             &format!("{name}.win_rate"),
         );
         assert_close(
             payoff_ratio(&series).unwrap(),
-            entry.field("payoff_ratio").as_f64(),
+            entry.field("payoff_ratio").num(),
             &format!("{name}.payoff_ratio"),
         );
         assert_close(
             profit_factor(&series).unwrap(),
-            entry.field("profit_factor").as_f64(),
+            entry.field("profit_factor").num(),
             &format!("{name}.profit_factor"),
         );
 
@@ -441,34 +268,34 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         let var95 = historical_var(&series, var_conf).unwrap();
         assert_close(
             var95,
-            entry.field("var_95_historical").as_f64(),
+            entry.field("var_95_historical").num(),
             &format!("{name}.var_95_historical"),
         );
-        let qs_param_var = entry.field("var_95_quantstats_parametric").as_f64();
+        let qs_param_var = entry.field("var_95_quantstats_parametric").num();
         assert!(
             (var95 - qs_param_var).abs() < 0.01,
             "{name}: historical and parametric 95% VaR should be same order of magnitude"
         );
         assert_close(
             historical_cvar(&series, var_conf).unwrap(),
-            entry.field("cvar_95_historical").as_f64(),
+            entry.field("cvar_95_historical").num(),
             &format!("{name}.cvar_95_historical"),
         );
 
         assert_close(
             skewness(&series).unwrap(),
-            entry.field("skew").as_f64(),
+            entry.field("skew").num(),
             &format!("{name}.skew"),
         );
         assert_close(
             kurtosis(&series).unwrap(),
-            entry.field("kurtosis").as_f64(),
+            entry.field("kurtosis").num(),
             &format!("{name}.kurtosis"),
         );
 
         // Monthly and yearly return table vs QuantStats monthly_returns
         let table = monthly_yearly_returns(&series).unwrap();
-        let expected_rows = entry.field("monthly_yearly_returns").as_array();
+        let expected_rows = entry.field("monthly_yearly_returns").arr();
         assert_eq!(table.rows().len(), expected_rows.len());
         for (row, exp_row) in table.rows().iter().zip(expected_rows.iter()) {
             let year = exp_row.field("year").as_i32();
@@ -476,10 +303,10 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
             assert_eq!(table.year_return(year), Some(row.year_return));
             assert_close(
                 row.year_return,
-                exp_row.field("year_return").as_f64(),
+                exp_row.field("year_return").num(),
                 &format!("{name}.table[{year}].year_return"),
             );
-            let exp_months = exp_row.field("months").as_array();
+            let exp_months = exp_row.field("months").arr();
             assert_eq!(exp_months.len(), 12);
             for (m_idx, exp_m) in exp_months.iter().enumerate() {
                 assert_eq!(
@@ -503,38 +330,34 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
 
         // Rolling volatility & rolling Sharpe (rf=0 and rf=0.04) vs QuantStats
         let rv = rolling_volatility(&series, window, periods).unwrap();
-        let exp_rv = entry.field("rolling_volatility").as_array();
+        let exp_rv = entry.field("rolling_volatility").arr();
         assert_eq!(rv.len(), exp_rv.len());
         for (i, (pt, pair)) in rv.iter().zip(exp_rv.iter()).enumerate() {
-            let arr = pair.as_array();
-            assert_eq!(pt.date, Date::from_iso(arr[0].as_str()).unwrap());
-            assert_close(
-                pt.value,
-                arr[1].as_f64(),
-                &format!("{name}.rolling_vol[{i}]"),
-            );
+            let arr = pair.arr();
+            assert_eq!(pt.date, Date::from_iso(arr[0].text()).unwrap());
+            assert_close(pt.value, arr[1].num(), &format!("{name}.rolling_vol[{i}]"));
         }
 
         for (rf, key) in [(0.0, "rolling_sharpe_rf0"), (0.04, "rolling_sharpe_rf004")] {
             let rs = rolling_sharpe(&series, rf, window, periods).unwrap();
-            let exp_rs = entry.field(key).as_array();
+            let exp_rs = entry.field(key).arr();
             assert_eq!(rs.len(), exp_rs.len());
             for (i, (pt, pair)) in rs.iter().zip(exp_rs.iter()).enumerate() {
-                let arr = pair.as_array();
-                assert_eq!(pt.date, Date::from_iso(arr[0].as_str()).unwrap());
-                assert_close(pt.value, arr[1].as_f64(), &format!("{name}.{key}[{i}]"));
+                let arr = pair.arr();
+                assert_eq!(pt.date, Date::from_iso(arr[0].text()).unwrap());
+                assert_close(pt.value, arr[1].num(), &format!("{name}.{key}[{i}]"));
             }
         }
 
         // Benchmark beta & correlation
         assert_close(
             beta(&series, &benchmark).unwrap(),
-            entry.field("beta_vs_benchmark").as_f64(),
+            entry.field("beta_vs_benchmark").num(),
             &format!("{name}.beta"),
         );
         assert_close(
             correlation(&series, &benchmark).unwrap(),
-            entry.field("correlation_vs_benchmark").as_f64(),
+            entry.field("correlation_vs_benchmark").num(),
             &format!("{name}.correlation"),
         );
 
@@ -544,7 +367,7 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         let exp_edges = parse_f64_vec(exp_hist.field("edges"));
         let exp_counts: Vec<usize> = exp_hist
             .field("counts")
-            .as_array()
+            .arr()
             .iter()
             .map(Json::as_usize)
             .collect();
@@ -571,7 +394,7 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         let exp_ols = entry.field("ols_factors");
         assert_close(
             ols.intercept,
-            exp_ols.field("intercept").as_f64(),
+            exp_ols.field("intercept").num(),
             &format!("{name}.ols.intercept"),
         );
         let exp_betas = parse_f64_vec(exp_ols.field("betas"));
@@ -581,22 +404,22 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         }
         assert_close(
             ols.r_squared,
-            exp_ols.field("r_squared").as_f64(),
+            exp_ols.field("r_squared").num(),
             &format!("{name}.ols.r_squared"),
         );
         assert_close(
             ols.adjusted_r_squared,
-            exp_ols.field("adjusted_r_squared").as_f64(),
+            exp_ols.field("adjusted_r_squared").num(),
             &format!("{name}.ols.adjusted_r_squared"),
         );
         assert_close(
             ols.residual_std_error,
-            exp_ols.field("residual_std_error").as_f64(),
+            exp_ols.field("residual_std_error").num(),
             &format!("{name}.ols.residual_std_error"),
         );
         assert_close(
             ols.intercept_std_error,
-            exp_ols.field("intercept_std_error").as_f64(),
+            exp_ols.field("intercept_std_error").num(),
             &format!("{name}.ols.intercept_std_error"),
         );
         let exp_beta_se = parse_f64_vec(exp_ols.field("beta_std_errors"));
@@ -634,12 +457,12 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
         let report_with_bench = portfolio_stats(&series, Some(&benchmark), &cfg).unwrap();
         assert_close(
             report_with_bench.sharpe,
-            entry.field("sharpe_rf004").as_f64(),
+            entry.field("sharpe_rf004").num(),
             &format!("{name}.report.sharpe"),
         );
         assert_close(
             report_with_bench.sortino,
-            entry.field("sortino_rf004").as_f64(),
+            entry.field("sortino_rf004").num(),
             &format!("{name}.report.sortino"),
         );
         let bench_stats = report_with_bench
@@ -647,12 +470,12 @@ fn golden_series_metrics_match_quantstats_within_1e_9() {
             .expect("benchmark stats present");
         assert_close(
             bench_stats.beta,
-            entry.field("beta_vs_benchmark").as_f64(),
+            entry.field("beta_vs_benchmark").num(),
             &format!("{name}.report.beta"),
         );
         assert_close(
             bench_stats.correlation,
-            entry.field("correlation_vs_benchmark").as_f64(),
+            entry.field("correlation_vs_benchmark").num(),
             &format!("{name}.report.correlation"),
         );
 
@@ -737,10 +560,7 @@ fn golden_correlation_matrix_matches_pandas_within_1e_9() {
     .unwrap();
 
     let mat = correlation_matrix(&[&steady, &unrec, &mean_rev, &bench, &fmkt, &fval]).unwrap();
-    let exp_rows = fixture
-        .field("correlation_matrix")
-        .field("values")
-        .as_array();
+    let exp_rows = fixture.field("correlation_matrix").field("values").arr();
     assert_eq!(mat.len(), 6);
     assert!(!mat.is_empty());
 
