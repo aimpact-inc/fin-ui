@@ -2,6 +2,7 @@
 
 use nsh_core::prelude::*;
 
+use super::labels::labels;
 use super::spec::Unit;
 pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
 use crate::base::{Locale, PriceConvention, delta};
@@ -38,7 +39,11 @@ fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> V
         .change
         .as_ref()
         .map(|c| format_change(measure, c.value, c.unit.into(), locale.format()));
-    let vs = kpi.change.as_ref().and_then(|c| c.vs.clone());
+    let vs = kpi
+        .change
+        .as_ref()
+        .and_then(|c| c.vs.as_deref())
+        .map(|vs| (labels(locale).compared_with)(vs));
     let mut value = text(figure).number_of_lines(1).app_class(Some(
         "self-stretch text-xl font-semibold text-foreground tabular-nums".into(),
     ));
@@ -59,16 +64,13 @@ fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> V
                 .app_class(Some("self-stretch text-xs text-muted-foreground".into())),
         )
         .child(value)
-        .child(
-            view()
-                .app_class(Some("flex-row flex-wrap items-baseline gap-x-1.5".into()))
-                .children(change.map(|c| delta(&c, convention, "text-xs font-medium")))
-                .children(vs.map(|vs| {
-                    text(vs)
-                        .number_of_lines(1)
-                        .app_class(Some("text-xs text-muted-foreground".into()))
-                })),
-        )
+        .children(change.map(|c| delta(&c, convention, "text-xs font-medium")))
+        // "vs …" on a line of its own, so a long reference never pushes the change out of the tile.
+        .children(vs.map(|vs| {
+            text(vs)
+                .number_of_lines(1)
+                .app_class(Some("self-stretch text-xs text-muted-foreground".into()))
+        }))
 }
 
 /// A strip of headline figures: the body of a `kpi_strip` widget (the app's frame holds its title and date).
