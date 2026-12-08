@@ -1,4 +1,25 @@
-//! The value types the cards' props share, named as in the widget spec (snake_case values, camelCase fields).
+//! Finance snapshot and display types for Host-validated widget data.
+//!
+//! The Host owns scalar and collection bounds, date and currency formats, and
+//! cross-field refinements. A required nullable member uses `Option` because
+//! NSH decodes both null and absence as `None`. Such members emit explicit null;
+//! optional members use `skip_none` to omit absent values.
+
+mod companies;
+mod limits;
+mod props;
+mod snapshots;
+mod trends;
+mod valuation;
+mod wire;
+
+pub use companies::*;
+pub use limits::*;
+pub use props::*;
+pub use snapshots::*;
+pub use trends::*;
+pub use valuation::*;
+pub use wire::Record;
 
 use nsh_core::prelude::*;
 
@@ -83,4 +104,55 @@ impl From<ChangeKind> for ChangeUnit {
             ChangeKind::Abs => Self::Abs,
         }
     }
+}
+
+/// A declared metric, with an ID used in snapshot records.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct Metric {
+    /// The metric identifier.
+    pub id: SharedString,
+    /// The data tool's display label.
+    pub label: SharedString,
+    /// The measure of the figures.
+    pub kind: MetricKind,
+}
+
+/// The report that supplies a set of metrics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum ReportKind {
+    /// Income statement.
+    #[default]
+    #[prop(rename = "income_statement")]
+    IncomeStatement,
+    /// Balance sheet.
+    #[prop(rename = "balance_sheet")]
+    BalanceSheet,
+    /// Cash flow statement.
+    #[prop(rename = "cash_flow")]
+    CashFlow,
+    /// Financial ratios.
+    Ratios,
+}
+
+/// The fiscal span covered by a reporting period.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum PeriodType {
+    /// Full fiscal year.
+    #[default]
+    #[prop(rename = "FY")]
+    Fy,
+    /// First half of the fiscal year.
+    #[prop(rename = "H1")]
+    H1,
+}
+
+/// A fiscal reporting period.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct Period {
+    /// ISO period-end date.
+    pub period_end: SharedString,
+    /// Fiscal span.
+    pub period_type: PeriodType,
 }

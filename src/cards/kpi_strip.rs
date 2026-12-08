@@ -2,49 +2,10 @@
 
 use nsh_core::prelude::*;
 
-use super::spec::{ChangeKind, MetricKind, Unit};
+use super::spec::Unit;
+pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
 use crate::base::{Locale, PriceConvention, card, delta};
 use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
-
-/// A KPI's change, as the data tool computed it.
-#[derive(Debug, Clone, PartialEq, Default, JsObject)]
-#[prop(exact)]
-pub struct KpiChange {
-    /// The change; missing when the tool has none.
-    pub value: Option<f64>,
-    /// How `value` is given.
-    pub unit: ChangeKind,
-    /// What it compares with, such as "Q3 2026" or "consensus".
-    pub vs: Option<SharedString>,
-}
-
-/// One headline figure.
-#[derive(Debug, Clone, PartialEq, Default, JsObject)]
-#[prop(exact)]
-pub struct Kpi {
-    /// Unique in the snapshot.
-    pub id: SharedString,
-    /// The label as the data tool wrote it.
-    pub label: SharedString,
-    pub kind: MetricKind,
-    /// The value; missing shows a blank, never a made-up figure.
-    pub value: Option<f64>,
-    pub change: Option<KpiChange>,
-}
-
-/// The figures and the date they are from.
-#[derive(Debug, Clone, PartialEq, Default, JsObject)]
-#[prop(exact)]
-pub struct KpiSnapshot {
-    /// The data's date (ISO), shown in the footnote.
-    pub as_of: SharedString,
-    /// ISO 4217 code of the amounts.
-    pub currency: Option<SharedString>,
-    /// The scale of the amounts (one by default).
-    pub unit: Option<Unit>,
-    /// One to six figures, in the tool's order.
-    pub items: Vec<Kpi>,
-}
 
 /// The props of [`KpiStrip`].
 #[derive(Debug, Clone, PartialEq, Props)]

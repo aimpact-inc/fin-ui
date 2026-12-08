@@ -1,0 +1,11 @@
+[
+  {"input":{},"output":null},
+  {"input":{"value":null,"reference":{"label":"Last close","value":41.85}},"output":{"direction":null,"text":""}},
+  {"input":{"value":41.85,"reference":{"label":"Last close","value":41.85}},"output":{"direction":"flat","text":"• ±0%"}},
+  {"input":{"value":0,"reference":{"label":"Last close","value":41.85}},"output":{"direction":"down","text":"▼ −100%"}},
+  {"input":{"value":1.0078125,"reference":{"label":"Ref","value":1}},"output":{"direction":"up","text":"▲ +0.7813%"}},
+  {"input":{"value":1e+300,"reference":{"label":"Tiny","value":1e-10}},"output":{"direction":null,"text":""}},
+  {"input":{"value":1.79769e+306,"reference":{"label":"One","value":1}},"output":{"direction":null,"text":""}},
+  {"input":{"value":100,"reference":{"label":"Zero","value":0}},"output":{"direction":null,"text":""}},
+  {"input":{"value":100,"reference":{"label":"Negative","value":-1}},"output":{"direction":null,"text":""}}
+]

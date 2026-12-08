@@ -1,0 +1,470 @@
+//! Localized finance chrome. Metric and company names come from the tool.
+
+use super::spec::{EventType, PeriodType, ReportKind};
+use crate::base::Locale;
+use crate::core::format::{self, FormatLabels};
+
+/// Localized component labels.
+#[derive(Debug)]
+pub struct ComponentLabels {
+    pub metric_compare: &'static str,
+    pub statement_chart: &'static str,
+    pub price_chart: &'static str,
+    pub price_trend: &'static str,
+    pub relative_trend: &'static str,
+    pub financial_trend: &'static str,
+    pub shareholding: &'static str,
+    pub peer_comparison: &'static str,
+    pub metric_table: &'static str,
+    pub event_timeline: &'static str,
+    pub change_list: &'static str,
+    pub kpi_strip: &'static str,
+    pub valuation_sensitivity: &'static str,
+}
+
+/// Localized report labels.
+#[derive(Debug)]
+pub struct ReportLabels {
+    pub income_statement: &'static str,
+    pub balance_sheet: &'static str,
+    pub cash_flow: &'static str,
+    pub ratios: &'static str,
+}
+
+/// Localized period labels.
+#[derive(Debug)]
+pub struct PeriodLabels {
+    pub fy: &'static str,
+    pub h1: &'static str,
+}
+
+/// Localized event labels.
+#[derive(Debug)]
+pub struct EventLabels {
+    pub dividend: &'static str,
+    pub buyback: &'static str,
+    pub split: &'static str,
+    pub consolidation: &'static str,
+    pub bonus: &'static str,
+    pub rights: &'static str,
+    pub placing: &'static str,
+    pub announcement: &'static str,
+    pub other: &'static str,
+}
+
+/// Localized column labels.
+#[derive(Debug)]
+pub struct ColumnLabels {
+    pub date: &'static str,
+    pub open: &'static str,
+    pub high: &'static str,
+    pub low: &'static str,
+    pub close: &'static str,
+    pub volume: &'static str,
+    pub metric: &'static str,
+    pub previous: &'static str,
+    pub change: &'static str,
+    pub period_end: &'static str,
+    pub revenue: &'static str,
+    pub parent_net_income: &'static str,
+    pub holder: &'static str,
+    pub held_percent: &'static str,
+    pub held_shares: &'static str,
+    pub company: &'static str,
+    pub r#type: &'static str,
+    pub event: &'static str,
+    pub terms: &'static str,
+    pub code: &'static str,
+    pub name: &'static str,
+    pub note: &'static str,
+    pub item: &'static str,
+    pub value: &'static str,
+    pub versus: &'static str,
+}
+
+/// Localized indicator labels.
+#[derive(Debug)]
+pub struct IndicatorLabels {
+    pub menu: &'static str,
+    pub main: &'static str,
+    pub pane: &'static str,
+    pub none: &'static str,
+    pub ma: &'static str,
+    pub ema: &'static str,
+    pub boll: &'static str,
+    pub macd: &'static str,
+    pub rsi: &'static str,
+    pub kdj: &'static str,
+}
+
+/// The finance chrome for one locale.
+#[derive(Debug)]
+pub struct FinanceLabels {
+    /// Numeric scales and suffixes shared with the core formatter.
+    pub format: &'static FormatLabels,
+    pub components: ComponentLabels,
+    pub reports: ReportLabels,
+    pub periods: PeriodLabels,
+    pub events: EventLabels,
+    pub columns: ColumnLabels,
+    pub indicators: IndicatorLabels,
+    pub benchmark: &'static str,
+    pub subject: &'static str,
+    pub total_holders: &'static str,
+    pub free_float: &'static str,
+    pub summary: &'static str,
+    pub out_of_range: &'static str,
+    pub base_case: &'static str,
+    pub qualified: fn(&str, &str) -> String,
+    pub labelled: fn(&str, &str) -> String,
+    pub compared_with: fn(&str) -> String,
+    pub cell_as_of: fn(&str) -> String,
+    pub change_since: fn(&str) -> String,
+    pub more: fn(&str) -> String,
+    pub at: fn(&str, &str) -> String,
+    pub against: fn(&str, &str) -> String,
+}
+
+impl ReportLabels {
+    /// Looks up a label by its schema value.
+    #[must_use]
+    pub const fn get(&self, kind: ReportKind) -> &'static str {
+        match kind {
+            ReportKind::IncomeStatement => self.income_statement,
+            ReportKind::BalanceSheet => self.balance_sheet,
+            ReportKind::CashFlow => self.cash_flow,
+            ReportKind::Ratios => self.ratios,
+        }
+    }
+}
+
+impl PeriodLabels {
+    /// Looks up a label by its schema value.
+    #[must_use]
+    pub const fn get(&self, kind: PeriodType) -> &'static str {
+        match kind {
+            PeriodType::Fy => self.fy,
+            PeriodType::H1 => self.h1,
+        }
+    }
+}
+
+impl EventLabels {
+    /// Looks up a label by its schema value.
+    #[must_use]
+    pub const fn get(&self, kind: EventType) -> &'static str {
+        match kind {
+            EventType::Dividend => self.dividend,
+            EventType::Buyback => self.buyback,
+            EventType::Split => self.split,
+            EventType::Consolidation => self.consolidation,
+            EventType::Bonus => self.bonus,
+            EventType::Rights => self.rights,
+            EventType::Placing => self.placing,
+            EventType::Announcement => self.announcement,
+            EventType::Other => self.other,
+        }
+    }
+}
+
+static EN: FinanceLabels = FinanceLabels {
+    format: format::labels(format::Locale::En),
+    components: ComponentLabels {
+        metric_compare: "Metric comparison",
+        statement_chart: "Financial statement",
+        price_chart: "Price",
+        price_trend: "Price trend",
+        relative_trend: "Relative performance",
+        financial_trend: "Financial trend",
+        shareholding: "Shareholding",
+        peer_comparison: "Peer comparison",
+        metric_table: "Metric table",
+        event_timeline: "Corporate actions",
+        change_list: "Watchlist changes",
+        kpi_strip: "Key figures",
+        valuation_sensitivity: "Valuation sensitivity",
+    },
+    reports: ReportLabels {
+        income_statement: "Income statement",
+        balance_sheet: "Balance sheet",
+        cash_flow: "Cash flow statement",
+        ratios: "Financial ratios",
+    },
+    periods: PeriodLabels { fy: "FY", h1: "H1" },
+    events: EventLabels {
+        dividend: "Dividend",
+        buyback: "Buyback",
+        split: "Split",
+        consolidation: "Consolidation",
+        bonus: "Bonus issue",
+        rights: "Rights issue",
+        placing: "Placing",
+        announcement: "Announcement",
+        other: "Other",
+    },
+    columns: ColumnLabels {
+        date: "Date",
+        open: "Open",
+        high: "High",
+        low: "Low",
+        close: "Close",
+        volume: "Volume",
+        metric: "Metric",
+        previous: "Previous",
+        change: "Change",
+        period_end: "Period end",
+        revenue: "Revenue",
+        parent_net_income: "Net income to parent",
+        holder: "Holder",
+        held_percent: "Held",
+        held_shares: "Shares",
+        company: "Company",
+        r#type: "Type",
+        event: "Event",
+        terms: "Terms",
+        code: "Code",
+        name: "Name",
+        note: "Note",
+        item: "Item",
+        value: "Value",
+        versus: "Compared with",
+    },
+    indicators: IndicatorLabels {
+        menu: "Indicators",
+        main: "Main chart",
+        pane: "Lower pane",
+        none: "None",
+        ma: "MA moving average",
+        ema: "EMA exponential average",
+        boll: "BOLL Bollinger bands",
+        macd: "MACD",
+        rsi: "RSI relative strength",
+        kdj: "KDJ stochastic",
+    },
+    benchmark: "Benchmark",
+    subject: "Subject",
+    total_holders: "Total holders",
+    free_float: "Free float",
+    summary: "Summary",
+    out_of_range: "Out of range",
+    base_case: "Base case",
+    qualified: |label, qualifier| format!("{label} ({qualifier})"),
+    labelled: |label, value| {
+        format!("{label}: {value}")
+            .trim_end_matches(js_whitespace)
+            .to_owned()
+    },
+    compared_with: |value| format!("vs {value}"),
+    cell_as_of: |date| format!("as of {date}"),
+    change_since: |date| format!("Change since {date}"),
+    more: |count| format!("+{count} more"),
+    at: |row, column| format!("{row} · {column}"),
+    against: |change, reference| format!("{change} vs {reference}"),
+};
+
+static ZH_HANS: FinanceLabels = FinanceLabels {
+    format: format::labels(format::Locale::ZhHans),
+    components: ComponentLabels {
+        metric_compare: "指标对比",
+        statement_chart: "财务报表",
+        price_chart: "股价",
+        price_trend: "股价走势",
+        relative_trend: "相对表现",
+        financial_trend: "财务趋势",
+        shareholding: "股东持股",
+        peer_comparison: "同业对比",
+        metric_table: "指标表",
+        event_timeline: "公司行动",
+        change_list: "自选股变动",
+        kpi_strip: "关键指标",
+        valuation_sensitivity: "估值敏感性",
+    },
+    reports: ReportLabels {
+        income_statement: "利润表",
+        balance_sheet: "资产负债表",
+        cash_flow: "现金流量表",
+        ratios: "财务比率",
+    },
+    periods: PeriodLabels {
+        fy: "财年",
+        h1: "上半年",
+    },
+    events: EventLabels {
+        dividend: "派息",
+        buyback: "回购",
+        split: "拆股",
+        consolidation: "合股",
+        bonus: "送股",
+        rights: "供股",
+        placing: "配售",
+        announcement: "公告",
+        other: "其他",
+    },
+    columns: ColumnLabels {
+        date: "日期",
+        open: "开盘",
+        high: "最高",
+        low: "最低",
+        close: "收盘",
+        volume: "成交量",
+        metric: "指标",
+        previous: "上期",
+        change: "变动",
+        period_end: "期末",
+        revenue: "营业收入",
+        parent_net_income: "归母净利润",
+        holder: "股东",
+        held_percent: "持股比例",
+        held_shares: "持股数",
+        company: "公司",
+        r#type: "类型",
+        event: "事件",
+        terms: "条款",
+        code: "代码",
+        name: "名称",
+        note: "备注",
+        item: "项目",
+        value: "数值",
+        versus: "对比",
+    },
+    indicators: IndicatorLabels {
+        menu: "指标",
+        main: "主图",
+        pane: "副图",
+        none: "无",
+        ma: "MA 均线",
+        ema: "EMA 指数均线",
+        boll: "BOLL 布林带",
+        macd: "MACD 指数平滑异同",
+        rsi: "RSI 相对强弱",
+        kdj: "KDJ 随机指标",
+    },
+    benchmark: "基准",
+    subject: "主体",
+    total_holders: "股东总数",
+    free_float: "自由流通",
+    summary: "摘要",
+    out_of_range: "超出范围",
+    base_case: "基准情形",
+    qualified: |label, qualifier| format!("{label}（{qualifier}）"),
+    labelled: |label, value| format!("{label}：{value}"),
+    compared_with: |value| format!("较{value}"),
+    cell_as_of: |date| format!("截至 {date}"),
+    change_since: |date| format!("自 {date} 起变动"),
+    more: |count| format!("另有 {count} 条"),
+    at: |row, column| format!("{row} · {column}"),
+    against: |change, reference| format!("较{reference} {change}"),
+};
+
+static ZH_HANT: FinanceLabels = FinanceLabels {
+    format: format::labels(format::Locale::ZhHant),
+    components: ComponentLabels {
+        metric_compare: "指標對比",
+        statement_chart: "財務報表",
+        price_chart: "股價",
+        price_trend: "股價走勢",
+        relative_trend: "相對表現",
+        financial_trend: "財務趨勢",
+        shareholding: "股東持股",
+        peer_comparison: "同業對比",
+        metric_table: "指標表",
+        event_timeline: "公司行動",
+        change_list: "自選股變動",
+        kpi_strip: "關鍵指標",
+        valuation_sensitivity: "估值敏感度",
+    },
+    reports: ReportLabels {
+        income_statement: "損益表",
+        balance_sheet: "資產負債表",
+        cash_flow: "現金流量表",
+        ratios: "財務比率",
+    },
+    periods: PeriodLabels {
+        fy: "財年",
+        h1: "上半年",
+    },
+    events: EventLabels {
+        dividend: "派息",
+        buyback: "回購",
+        split: "拆股",
+        consolidation: "合股",
+        bonus: "送股",
+        rights: "供股",
+        placing: "配售",
+        announcement: "公告",
+        other: "其他",
+    },
+    columns: ColumnLabels {
+        date: "日期",
+        open: "開盤",
+        high: "最高",
+        low: "最低",
+        close: "收盤",
+        volume: "成交量",
+        metric: "指標",
+        previous: "上期",
+        change: "變動",
+        period_end: "期末",
+        revenue: "營業收入",
+        parent_net_income: "歸母淨利潤",
+        holder: "股東",
+        held_percent: "持股比例",
+        held_shares: "持股數",
+        company: "公司",
+        r#type: "類型",
+        event: "事件",
+        terms: "條款",
+        code: "代碼",
+        name: "名稱",
+        note: "備註",
+        item: "項目",
+        value: "數值",
+        versus: "對比",
+    },
+    indicators: IndicatorLabels {
+        menu: "指標",
+        main: "主圖",
+        pane: "副圖",
+        none: "無",
+        ma: "MA 均線",
+        ema: "EMA 指數均線",
+        boll: "BOLL 布林通道",
+        macd: "MACD 指數平滑異同",
+        rsi: "RSI 相對強弱",
+        kdj: "KDJ 隨機指標",
+    },
+    benchmark: "基準",
+    subject: "主體",
+    total_holders: "股東總數",
+    free_float: "自由流通",
+    summary: "摘要",
+    out_of_range: "超出範圍",
+    base_case: "基準情境",
+    qualified: |label, qualifier| format!("{label}（{qualifier}）"),
+    labelled: |label, value| format!("{label}：{value}"),
+    compared_with: |value| format!("較{value}"),
+    cell_as_of: |date| format!("截至 {date}"),
+    change_since: |date| format!("自 {date} 起變動"),
+    more: |count| format!("另有 {count} 條"),
+    at: |row, column| format!("{row} · {column}"),
+    against: |change, reference| format!("較{reference} {change}"),
+};
+
+// ECMAScript trimEnd also trims the BOM and preserves U+0085 (NEL).
+fn js_whitespace(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0009}'..='\u{000D}' | ' ' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}'
+            | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
+    )
+}
+
+/// Looks up the finance labels for a display locale.
+#[must_use]
+pub const fn labels(locale: Locale) -> &'static FinanceLabels {
+    match locale {
+        Locale::En => &EN,
+        Locale::ZhHans => &ZH_HANS,
+        Locale::ZhHant => &ZH_HANT,
+    }
+}

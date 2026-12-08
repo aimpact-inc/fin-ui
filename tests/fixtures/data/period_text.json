@@ -1,0 +1,8 @@
+[
+  {"input":{"period":{"periodType":"FY","periodEnd":"2025-12-31"},"locale":"en"},"output":"FY 2025-12-31"},
+  {"input":{"period":{"periodType":"H1","periodEnd":"2025-12-31"},"locale":"en"},"output":"H1 2025-12-31"},
+  {"input":{"period":{"periodType":"FY","periodEnd":"2025-12-31"},"locale":"zh-Hans"},"output":"财年 2025-12-31"},
+  {"input":{"period":{"periodType":"H1","periodEnd":"2025-12-31"},"locale":"zh-Hans"},"output":"上半年 2025-12-31"},
+  {"input":{"period":{"periodType":"FY","periodEnd":"2025-12-31"},"locale":"zh-Hant"},"output":"財年 2025-12-31"},
+  {"input":{"period":{"periodType":"H1","periodEnd":"2025-12-31"},"locale":"zh-Hant"},"output":"上半年 2025-12-31"}
+]
