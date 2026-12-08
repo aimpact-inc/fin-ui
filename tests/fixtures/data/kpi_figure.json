@@ -1,0 +1,22 @@
+[
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":1234.5},"unit":"one"},"output":{"kind":"amount","unit":"one","value":1234.5}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":null},"unit":"one"},"output":{"kind":"amount","unit":"one","value":null}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":1234.5},"unit":"thousand"},"output":{"kind":"amount","unit":"thousand","value":1234.5}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":null},"unit":"thousand"},"output":{"kind":"amount","unit":"thousand","value":null}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":1234.5},"unit":"ten_thousand"},"output":{"kind":"amount","unit":"ten_thousand","value":1234.5}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":null},"unit":"ten_thousand"},"output":{"kind":"amount","unit":"ten_thousand","value":null}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":1234.5},"unit":"million"},"output":{"kind":"amount","unit":"million","value":1234.5}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":null},"unit":"million"},"output":{"kind":"amount","unit":"million","value":null}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":1234.5},"unit":"hundred_million"},"output":{"kind":"amount","unit":"hundred_million","value":1234.5}},
+  {"input":{"kpi":{"id":"amount","label":"amount","kind":"amount","value":null},"unit":"hundred_million"},"output":{"kind":"amount","unit":"hundred_million","value":null}},
+  {"input":{"kpi":{"id":"per_share","label":"per_share","kind":"per_share","value":1234.5}},"output":{"kind":"per_share","value":1234.5}},
+  {"input":{"kpi":{"id":"per_share","label":"per_share","kind":"per_share","value":null}},"output":{"kind":"per_share","value":null}},
+  {"input":{"kpi":{"id":"percent","label":"percent","kind":"percent","value":1234.5}},"output":{"kind":"percent","value":1234.5}},
+  {"input":{"kpi":{"id":"percent","label":"percent","kind":"percent","value":null}},"output":{"kind":"percent","value":null}},
+  {"input":{"kpi":{"id":"ratio","label":"ratio","kind":"ratio","value":1234.5}},"output":{"kind":"ratio","value":1234.5}},
+  {"input":{"kpi":{"id":"ratio","label":"ratio","kind":"ratio","value":null}},"output":{"kind":"ratio","value":null}},
+  {"input":{"kpi":{"id":"count","label":"count","kind":"count","value":1234.5}},"output":{"kind":"count","value":1234.5}},
+  {"input":{"kpi":{"id":"count","label":"count","kind":"count","value":null}},"output":{"kind":"count","value":null}},
+  {"input":{"kpi":{"id":"days","label":"days","kind":"days","value":1234.5}},"output":{"kind":"days","value":1234.5}},
+  {"input":{"kpi":{"id":"days","label":"days","kind":"days","value":null}},"output":{"kind":"days","value":null}}
+]

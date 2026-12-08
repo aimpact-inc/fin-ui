@@ -1,0 +1,16 @@
+[
+  {"input":{"values":[100,100.004],"index":1},"output":{"value":0.004000000000004}},
+  {"input":{"values":[100,99.996],"index":1},"output":{"value":-0.004000000000004}},
+  {"input":{"values":[1,1.79769e+306],"index":1},"output":{"value":1.7976899999999999e+308}},
+  {"input":{"values":[1e-10,1e+300],"index":1},"output":{"value":null,"outOfRange":"up"}},
+  {"input":{"values":[1,-1e+307],"index":1},"output":{"value":null,"outOfRange":"down"}},
+  {"input":{"values":[100,101],"index":1},"output":{"value":1.0000000000000009}},
+  {"input":{"values":[100],"index":0},"output":{"value":0}},
+  {"input":{"values":[1,1.0078125],"index":1},"output":{"value":0.78125}},
+  {"input":{"values":[1,0.9921875],"index":1},"output":{"value":-0.78125}},
+  {"input":{"values":[1,2001.5],"index":1},"output":{"value":200050}},
+  {"input":{"values":[100,null],"index":1},"output":{"value":null}},
+  {"input":{"values":[null,100],"index":1},"output":{"value":null}},
+  {"input":{"values":[100],"index":1},"output":{"value":null}},
+  {"input":{"values":[],"index":0},"output":{"value":null}}
+]
