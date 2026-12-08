@@ -92,7 +92,7 @@ function App() {
           <MetricTableCard snapshot={table.snapshot} props={table.props} locale={locale} />
         </Frame>
         <Frame title="公司事件" asOf={events.snapshot.asOf}>
-          <EventTimelineCard snapshot={events.snapshot} locale={locale} />
+          <EventTimelineCard snapshot={events.snapshot} locale={locale} allowedOrigins={["https://www.hkexnews.hk"]} />
         </Frame>
         <Frame title="自选股异动" asOf={movers.snapshot.asOf}>
           <ChangeListCard snapshot={movers.snapshot} locale={locale} />
