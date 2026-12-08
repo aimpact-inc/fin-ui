@@ -1,5 +1,6 @@
 import { mount, Scroll, Text, View } from "nsh";
 import {
+  FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
   ChangeListCard, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
@@ -57,6 +58,24 @@ function App() {
     <Scroll class="flex-1 bg-background">
       <View class="gap-4 p-6">
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
+        <Frame title="股价" asOf={fx("w05").snapshot.asOf}>
+          <PriceChart snapshot={fx("w05").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="相对走势" asOf={fx("w06").snapshot.asOf}>
+          <RelativeTrendChart snapshot={fx("w06").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="财务趋势" asOf={fx("w03").snapshot.asOf}>
+          <FinancialTrendChart snapshot={fx("w03").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="报表" asOf={fx("w02").snapshot.asOf}>
+          <StatementChart snapshot={fx("w02").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="同行对比" asOf={fx("w08").snapshot.asOf}>
+          <PeerComparisonChart snapshot={fx("w08").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="K 线走势" asOf={fx("w04").snapshot.asOf}>
+          <PriceTrendChart snapshot={fx("w04").snapshot} overlay={fx("w04").props.overlay} indicator={fx("w04").props.indicator} locale={locale} />
+        </Frame>
         <Frame title="指标对比" asOf={compare.snapshot.asOf}>
           <MetricCompareCard snapshot={compare.snapshot} props={compare.props} locale={locale} />
         </Frame>

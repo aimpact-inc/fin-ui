@@ -148,9 +148,13 @@ type Shared = Rc<RefCell<Input>>;
 /// A candlestick chart of `data` with volume and indicator panes, zoom, pan and a crosshair.
 #[component]
 pub fn KLine(props: KLineProps, _cx: Scope<NoEvent>) -> impl IntoElement {
-    let size = signal(Size::<Points>::default());
     let data = props.data;
-    let bars = computed(move || bars_of(&data.get()));
+    kline_view(computed(move || bars_of(&data.get())), props)
+}
+
+/// The chart of `bars`, with `props`' options (its `data` unread): for Rust callers that hold sessions, not rows.
+pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
+    let size = signal(Size::<Points>::default());
     let indicators = computed(move || {
         indicators_of(
             props.overlay.get(),
