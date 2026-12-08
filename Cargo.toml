@@ -9,8 +9,6 @@ readme = "README.md"
 keywords = ["nshm", "nsh", "finance", "chart", "fintech"]
 categories = ["visualization", "gui", "finance"]
 include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
-# Not published until the API settles.
-publish = false
 
 # Its own workspace: fin-ui is a standalone crate.
 [workspace]
