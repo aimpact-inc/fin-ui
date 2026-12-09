@@ -1580,14 +1580,18 @@ fn print_price_chart_draws_closes_whose_span_overflows_f64() {
     )
     .unwrap();
     assert_well_formed(&svg);
-    for value in svg.split('"').skip(1).step_by(2) {
-        for token in value.split([' ', ',']) {
-            if let Ok(number) = token.parse::<f64>() {
-                assert!(number.is_finite(), "{token} in {value:?}");
-            }
-        }
-    }
-    assert!(svg.contains(r#"<path d="M"#), "{svg}");
+    assert!(!svg.contains("NaN") && !svg.contains("inf"), "{svg}");
+    let line = svg
+        .split(r#"<path d=""#)
+        .nth(1)
+        .and_then(|d| d.split('"').next());
+    let points: Vec<f64> = line
+        .unwrap_or_default()
+        .split(['M', 'L', ' '])
+        .filter_map(|t| t.parse().ok())
+        .collect();
+    assert_eq!(points.len(), 4, "{svg}");
+    assert!(points.iter().all(|v| v.is_finite()), "{points:?}");
 }
 
 #[test]
