@@ -45,6 +45,28 @@ const FLOW_LINKS = [
   { source: "op", target: "net", value: 286.1 },
 ];
 
+/** Eight days of hourly BTC-USDT perpetual bars from Friday 2026-11-27 00:00 UTC, through a weekend and a month end. */
+const PERP_BARS = Array.from({ length: 192 }, (_, h) => {
+  const price = (k: number) => 97_000 + 2_400 * Math.sin(k / 17) + 900 * Math.sin(k / 5);
+  const open = price(h - 1);
+  const close = price(h);
+  return {
+    date: new Date(Date.UTC(2026, 10, 27) + h * 3_600_000).toISOString(),
+    open,
+    high: Math.max(open, close) + 180,
+    low: Math.min(open, close) - 180,
+    close,
+    volume: 900 + 400 * Math.abs(Math.sin(h / 7)),
+    funding: 0.0001 * Math.sin(h / 30) + 0.00002,
+    openInterest: 5.2e9 + 3e8 * Math.sin(h / 40),
+  };
+});
+
+const PERP_PANES = [
+  { key: "funding", label: "资金费率" },
+  { key: "openInterest", label: "持仓量", kind: "line" },
+] as const;
+
 const ASSETS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
 
 /** Daily return correlation, as `core::stats::correlation_matrix` and `correlation_grid` give it. */
@@ -152,6 +174,22 @@ function App() {
           <KLine
             data={trend.snapshot.bars}
             class="h-80"
+            upClass="fill-price-down stroke-price-down"
+            downClass="fill-price-up stroke-price-up"
+            flatClass="fill-muted-foreground stroke-muted-foreground"
+            seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+            gridClass="stroke-border"
+            crosshairClass="stroke-muted-foreground"
+            labelClass="text-xs text-muted-foreground"
+            tagClass="bg-muted px-1 rounded-sm"
+          />
+        </Frame>
+        <Frame title="BTC-USDT 永续 · 1 小时" asOf="2026-12-04">
+          <KLine
+            data={PERP_BARS}
+            session="continuous"
+            panes={PERP_PANES}
+            class="h-96"
             upClass="fill-price-down stroke-price-down"
             downClass="fill-price-up stroke-price-up"
             flatClass="fill-muted-foreground stroke-muted-foreground"

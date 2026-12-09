@@ -27,7 +27,9 @@ pub use crate::charts::finance::{
     StatementChart,
 };
 pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
-pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+pub use crate::charts::kline::{
+    KLine, KLineIndicator, KLineOverlay, KLinePaneKind, KLinePaneSpec, KLineProps, KLineSession,
+};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
