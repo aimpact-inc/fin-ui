@@ -21,12 +21,18 @@ fn root() -> &'static Path {
 
 #[test]
 fn package_matches_the_rust_spec() {
-    let files = Spec::read(root()).files();
+    let mut files = Spec::read(root()).files();
     assert_eq!(
         files,
         Spec::read(root()).files(),
         "generation is deterministic"
     );
+    // Apache-2.0 section 4 requires the published tarball to carry the license and NOTICE.
+    for name in ["LICENSE", "NOTICE"] {
+        let text = std::fs::read_to_string(root().join(name))
+            .unwrap_or_else(|e| panic!("cannot read {name}: {e}"));
+        files.push((name, text));
+    }
     let bless = std::env::var_os("FIN_UI_BLESS").is_some();
     let mut stale = Vec::new();
     for (name, text) in files {
