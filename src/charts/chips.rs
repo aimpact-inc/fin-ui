@@ -32,28 +32,8 @@ const PLOT_HEIGHT: f32 = 224.0;
 const AXIS_WIDTH: f32 = 64.0;
 /// A price label's height (`text-xs`), in points.
 const LABEL_HEIGHT: f32 = 16.0;
-
-/// Half a level's average step, the padding beyond each end of the plot; 1% of the price for a single level.
-fn half_step(chips: &Chips) -> f64 {
-    let (first, last) = (
-        chips.levels[0].price,
-        chips.levels[chips.levels.len() - 1].price,
-    );
-    if chips.levels.len() > 1 {
-        (last - first) / (chips.levels.len() - 1) as f64 / 2.0
-    } else {
-        first * 0.01
-    }
-}
-
-/// The price range the plot spans: the levels and the current price, `half_step` beyond each end.
-fn domain(chips: &Chips) -> (f64, f64) {
-    let half = half_step(chips);
-    (
-        chips.levels[0].price.min(chips.price) - half,
-        chips.levels[chips.levels.len() - 1].price.max(chips.price) + half,
-    )
-}
+/// The thickest a bar is drawn, in points.
+const MAX_BAR: f32 = 24.0;
 
 /// The y of `price` in a plot `height` tall spanning `(low, high)`, the high price at the top.
 fn y_of((low, high): (f64, f64), height: f32, price: f64) -> f32 {
@@ -138,18 +118,17 @@ fn layer(
 /// The bars of the levels `profit` selects (below the current price, or not), from the left edge.
 fn bars(chips: &Chips, profit: bool, p: Painter, width: f32) -> Painter {
     let bars_width = (width - AXIS_WIDTH).max(0.0);
-    let span = domain(chips);
-    // Bars sit at their prices, so the narrowest gap between levels, projected into the plot, bounds their thickness:
-    // uneven levels, or a current price far outside them, leave less room than an even share of the height. A single
-    // level spans the padding `domain` gives it. A point is kept between bars when there is room for one.
-    let step = chips.min_step().unwrap_or_else(|| 2.0 * half_step(chips));
-    let pitch = (step / (span.1 - span.0)) as f32 * PLOT_HEIGHT * 0.9;
-    let thickness = (if pitch > 3.0 { pitch - 1.0 } else { pitch }).max(1.0);
+    let span = chips.domain();
+    let scale = PLOT_HEIGHT / (span.1 - span.0) as f32;
     chips
         .levels
         .iter()
-        .filter(|l| (l.price < chips.price) == profit)
-        .fold(p.global_alpha(0.7), |p, l| {
+        .zip(chips.bands())
+        .filter(|(l, _)| (l.price < chips.price) == profit)
+        .fold(p.global_alpha(0.7), |p, (l, band)| {
+            // A point between neighbors, a hairline at least so every level shows, and a cap so a lone level or a
+            // sparse few do not fill the plot.
+            let thickness = (band as f32 * scale - 1.0).clamp(1.0, MAX_BAR);
             let length = (l.share / chips.max_share) as f32 * bars_width;
             p.fill_rect(
                 px(0.0),
@@ -162,7 +141,7 @@ fn bars(chips: &Chips, profit: bool, p: Painter, width: f32) -> Painter {
 
 /// A horizontal line across the bars at `price`, dashed or solid.
 fn level_line(chips: &Chips, price: f64, dashed: bool, p: Painter, width: f32) -> Painter {
-    let y = y_of(domain(chips), PLOT_HEIGHT, price).round() + 0.5;
+    let y = y_of(chips.domain(), PLOT_HEIGHT, price).round() + 0.5;
     let p = if dashed {
         p.line_dash(&[px(4.0), px(3.0)])
     } else {
@@ -185,7 +164,7 @@ fn plot(
     label: Option<SharedString>,
 ) -> View {
     let chips = model.chips.clone();
-    let span = domain(&chips);
+    let span = chips.domain();
     let y = |price: f64| y_of(span, PLOT_HEIGHT, price);
     let mut kept: Vec<f32> = Vec::new();
     let mut labels = Vec::new();

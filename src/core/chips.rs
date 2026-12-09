@@ -122,12 +122,42 @@ impl Chips {
         })
     }
 
-    /// The narrowest price gap between two adjacent levels, which bounds how thick a bar can be drawn without
-    /// overlapping its neighbor. `None` for a single level.
-    pub fn min_step(&self) -> Option<f64> {
-        self.levels
-            .windows(2)
-            .map(|w| w[1].price - w[0].price)
-            .reduce(f64::min)
+    /// The price range a plot of the distribution spans: the levels and the current price, half a level's average
+    /// step beyond each end, or 1% of the price for a single level.
+    pub fn domain(&self) -> (f64, f64) {
+        let (first, last) = (
+            self.levels[0].price,
+            self.levels[self.levels.len() - 1].price,
+        );
+        let half = if self.levels.len() > 1 {
+            (last - first) / (self.levels.len() - 1) as f64 / 2.0
+        } else {
+            first * 0.01
+        };
+        (first.min(self.price) - half, last.max(self.price) + half)
+    }
+
+    /// Each level's band, in price units: twice its distance to the nearer of the midpoints to its neighbors or the
+    /// edge of `domain`. Bands centered on their prices never overlap and stay inside `domain`, however unevenly the
+    /// levels are spaced and wherever the current price is.
+    pub fn bands(&self) -> Vec<f64> {
+        let (low, high) = self.domain();
+        let prices: Vec<f64> = self.levels.iter().map(|l| l.price).collect();
+        let last = prices.len() - 1;
+        (0..=last)
+            .map(|i| {
+                let below = if i == 0 {
+                    prices[0] - low
+                } else {
+                    (prices[i] - prices[i - 1]) / 2.0
+                };
+                let above = if i == last {
+                    high - prices[last]
+                } else {
+                    (prices[i + 1] - prices[i]) / 2.0
+                };
+                2.0 * below.min(above)
+            })
+            .collect()
     }
 }

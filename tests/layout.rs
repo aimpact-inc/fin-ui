@@ -2100,14 +2100,36 @@ mod chips_tests {
         assert_eq!(Chips::new(&levels(&pairs), 8.0).unwrap().profitable, 0.0);
     }
 
+    /// Asserts each level's band, centered on its price, is positive, inside the domain and clear of its neighbor.
+    fn assert_bands_fit(chips: &Chips) {
+        let (low, high) = chips.domain();
+        let spans: Vec<(f64, f64)> = chips
+            .levels
+            .iter()
+            .zip(chips.bands())
+            .map(|(l, band)| {
+                assert!(band > 0.0);
+                (l.price - band / 2.0, l.price + band / 2.0)
+            })
+            .collect();
+        assert!(spans[0].0 >= low - 1e-12 && spans[spans.len() - 1].1 <= high + 1e-12);
+        assert!(spans.windows(2).all(|w| w[0].1 <= w[1].0 + 1e-12));
+    }
+
     #[test]
-    fn the_narrowest_gap_between_levels_bounds_a_bar() {
-        let uneven = Chips::new(&levels(&[(9.0, 1.0), (10.0, 1.0), (12.0, 1.0)]), 100.0).unwrap();
-        assert_eq!(uneven.min_step(), Some(1.0));
-        assert_eq!(
-            Chips::new(&levels(&[(9.0, 1.0)]), 9.0).unwrap().min_step(),
-            None
-        );
+    fn uneven_levels_get_their_own_bands_clear_of_each_other_and_inside_the_plot() {
+        let chips = Chips::new(&levels(&[(9.0, 1.0), (9.01, 1.0), (12.0, 1.0)]), 10.0).unwrap();
+        assert_bands_fit(&chips);
+        // The 12.0 level is not squeezed to the 0.01 gap between the other two.
+        let bands = chips.bands();
+        assert!(bands[2] > 100.0 * bands[1]);
+    }
+
+    #[test]
+    fn a_current_price_far_from_the_levels_keeps_their_bands_inside_the_plot() {
+        let chips = Chips::new(&levels(&[(9.0, 1.0), (10.0, 1.0)]), 100.0).unwrap();
+        assert_bands_fit(&chips);
+        assert_eq!(chips.domain(), (8.5, 100.5));
     }
 
     #[test]
