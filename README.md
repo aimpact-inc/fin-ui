@@ -23,6 +23,18 @@ nsh add fin-ui
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
 names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
 
+## JS/TS contract package
+
+`packages/fin-ui-spec` (`@aimpact/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
+NSH: JSON Schema for every snapshot, its enums and the display props, TypeScript types (`FinanceSnapshotMap`,
+`FinancePropsMap`, `FinanceComponent`, ...), a validator with fin-ui's bounds and cross-field rules, and the finance
+limits as `FIN_UI_LIMITS`. It has no dependencies. Its contract files are generated from `src/cards/spec`, and
+`cargo test` fails when they are stale; regenerate them with:
+
+```sh
+FIN_UI_BLESS=1 cargo test --test spec_package
+```
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

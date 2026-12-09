@@ -1,13 +1,14 @@
-//! Finance snapshot and display types for Host-validated widget data.
+//! Finance snapshot and display types: the wire contract fin-ui owns.
 //!
-//! The Host owns scalar and collection bounds, date and currency formats, and
-//! cross-field refinements. A required nullable member uses `Option` because
-//! NSH decodes both null and absence as `None`. Such members emit explicit null;
-//! optional members use `skip_none` to omit absent values.
+//! [`contract`] states the value bounds, date and currency formats and cross-field rules of these types, and
+//! `packages/fin-ui-spec` projects all of it (JSON Schema, TypeScript types, a validator and the limits) for JS
+//! consumers. A required nullable member uses `Option` because NSH decodes both null and absence as `None`. Such
+//! members emit explicit null; optional members use `skip_none` to omit absent values.
 
 mod book;
 mod chips;
 mod companies;
+pub mod contract;
 mod crypto;
 mod derivatives;
 mod funding;

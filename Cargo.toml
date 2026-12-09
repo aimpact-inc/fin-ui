@@ -23,3 +23,5 @@ nsh-base = "0.9"
 nsh-core = { version = "0.9", features = ["declarations"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# Reads src/cards/spec for the packages/fin-ui-spec drift test; already in the tree through nsh-macros.
+syn = { version = "2", features = ["full"] }

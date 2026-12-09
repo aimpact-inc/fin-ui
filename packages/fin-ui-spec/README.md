@@ -1,0 +1,27 @@
+# @aimpact/fin-ui-spec
+
+The finance snapshot wire contract of [fin-ui](https://github.com/aimpact-inc/fin-ui), for JS and TS code that builds
+or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dependencies.
+
+- `schema` / `schema.json`: JSON Schema (2020-12) of every snapshot, enum and display props type, with exact wire
+  spellings. A required nullable member is in `required` and allows `null`; an optional member is left out of
+  `required` and never `null`. Cross-field rules are listed per type as `x-fin-ui-rules`, and
+  `x-fin-ui-components` maps each widget component to its props and snapshot types.
+- TypeScript types for all of them, plus `FinanceSnapshotMap`, `FinancePropsMap`, `FinanceComponent` and
+  `FinanceTypeMap`.
+- `validate(type, value)`, `validateSnapshot(component, snapshot)` and `validateProps(component, props)`: structure,
+  bounds, formats and cross-field rules (declared keys, unique IDs, date order, unit and currency, aligned series,
+  `missingReasons` pointers). Each returns `{ ok: true, value }` or `{ ok: false, issues }`, where an issue is
+  `{ path, keyword, message }`.
+- `FIN_UI_LIMITS`: fin-ui's finance data and rendering bounds. Host quotas are not part of it.
+
+```js
+import { validateSnapshot } from '@aimpact/fin-ui-spec';
+
+const result = validateSnapshot('metric_compare', snapshot);
+if (!result.ok) console.error(result.issues);
+```
+
+`contract.js`, `contract.d.ts` and `schema.json` are generated from fin-ui's Rust spec (`src/cards/spec`); edit the
+Rust and run `FIN_UI_BLESS=1 cargo test --test spec_package` from the repository root. `npm test` runs the validator
+tests with Node; `npm run check` type-checks the declarations with Deno.
