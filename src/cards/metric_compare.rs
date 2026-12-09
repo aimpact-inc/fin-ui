@@ -23,6 +23,18 @@ pub struct MetricCompareCardProps {
     pub convention: Prop<Option<PriceConvention>>,
 }
 
+/// A figure, followed by the cue explaining its blank when there is one.
+fn with_cue(figure: Text, cue: Option<Text>) -> AnyElement {
+    match cue {
+        Some(cue) => view()
+            .app_class(cls("flex-row items-center gap-1"))
+            .child(figure)
+            .child(cue)
+            .into_element(),
+        None => figure.into_element(),
+    }
+}
+
 /// Tiles of current and previous figures with their change.
 #[component]
 pub fn MetricCompareCard(props: MetricCompareCardProps, _cx: Scope<NoEvent>) -> impl IntoElement {
@@ -91,25 +103,16 @@ pub fn MetricCompareCard(props: MetricCompareCardProps, _cx: Scope<NoEvent>) -> 
                                 .number_of_lines(1)
                                 .app_class(cls("text-xs text-muted-foreground")),
                         )
-                        .child(
-                            view()
-                                .app_class(cls("flex-row items-center gap-1"))
-                                .child(
-                                    value_text(
-                                        figure,
-                                        "text-lg font-semibold text-foreground tabular-nums",
-                                        locale,
-                                    )
-                                    .number_of_lines(1),
-                                )
-                                .children(current_cue),
-                        )
-                        .child(
-                            view()
-                                .app_class(cls("flex-row items-center gap-1"))
-                                .child(earlier_text)
-                                .children(earlier_cue),
-                        )
+                        .child(with_cue(
+                            value_text(
+                                figure,
+                                "text-lg font-semibold text-foreground tabular-nums",
+                                locale,
+                            )
+                            .number_of_lines(1),
+                            current_cue,
+                        ))
+                        .child(with_cue(earlier_text, earlier_cue))
                         .child(delta_text(&change, locale, convention, "text-xs"))
                 })
                 .collect::<Vec<_>>();

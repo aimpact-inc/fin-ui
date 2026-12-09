@@ -402,6 +402,10 @@ fn as_of_discloses_only_stale_data() {
         Some("Out of date")
     );
     assert_eq!(
+        Locale::En.staleness(true, Some(1)).as_deref(),
+        Some("1 day old")
+    );
+    assert_eq!(
         Locale::ZhHans.staleness(true, Some(12)).as_deref(),
         Some("已 12 天未更新")
     );
