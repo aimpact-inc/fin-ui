@@ -40,7 +40,7 @@ pub struct RegimeQuadrantProps {
     pub price_dead_zone: Prop<Option<f64>>,
     /// An open-interest change at or below this size, in percent, names no regime (0 by default).
     pub open_interest_dead_zone: Prop<Option<f64>>,
-    /// What screen readers say of the chart.
+    /// What screen readers say of the chart, as one element; without it they read each asset and its regime.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
@@ -120,7 +120,8 @@ pub fn RegimeQuadrant(props: RegimeQuadrantProps, _cx: Scope<NoEvent>) -> impl I
     view()
         .relative()
         .overflow_hidden()
-        .accessible(true)
+        // Given a label, the chart is one element; otherwise each asset code is read with its regime.
+        .accessible(move || props.accessibility_label.with(Option::is_some))
         .label(move || props.accessibility_label.get().unwrap_or_default())
         .on_layout(move |b: &Bounds<Points>| size.set(b.size))
         // The zero axes.

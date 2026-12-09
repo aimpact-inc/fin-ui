@@ -15,8 +15,12 @@ use crate::core::format::{Direction, NO_VALUE};
 
 /// The arc's stroke width, in points.
 const STROKE: f32 = 10.0;
-/// The space under the arc's ends for the side labels, in points.
-const LABEL_SPACE: f32 = 18.0;
+/// A side label's line height (`text-xs`), in points.
+const LINE: f32 = 16.0;
+/// The gap between the arc's end and its side label, in points.
+const LABEL_GAP: f32 = 2.0;
+/// A side label's box width, centered under the arc's end, in points.
+const LABEL_WIDTH: f32 = 44.0;
 /// The angle of the top of the arc (canvas angles run clockwise with y down).
 const TOP: f32 = 3.0 * FRAC_PI_2;
 
@@ -43,7 +47,8 @@ struct Arc {
 impl Arc {
     fn fit(size: Size<Points>) -> Option<Self> {
         let (w, h) = (size.width.0, size.height.0);
-        let r = (w / 2.0).min(h - LABEL_SPACE) - STROKE / 2.0;
+        // The side labels hang under the arc's ends and are centered on them: both stay inside the view.
+        let r = (w / 2.0 - LABEL_WIDTH / 2.0).min(h - STROKE - LABEL_GAP - LINE);
         (r > STROKE).then_some(Self {
             cx: w / 2.0,
             cy: r + STROKE / 2.0,
@@ -118,7 +123,7 @@ pub fn BiasGauge(props: BiasGaugeProps, _cx: Scope<NoEvent>) -> impl IntoElement
         .on_layout(move |b: &Bounds<Points>| size.set(b.size))
         // The track, short to long.
         .child(layer(
-            || Some("text-muted".into()),
+            || Some("text-border".into()),
             move |p| match arc.get() {
                 Some(a) => p.begin_path().arc(a.cx, a.cy, a.r, PI, 2.0 * PI).stroke(),
                 None => p,
@@ -177,13 +182,12 @@ pub fn BiasGauge(props: BiasGaugeProps, _cx: Scope<NoEvent>) -> impl IntoElement
                                 "text-center text-xs text-muted-foreground".into(),
                             )))
                     };
-                let label_width = 2.0 * STROKE + 24.0;
                 view()
                     .absolute()
                     .inset_0()
                     .pointer_events(PointerEvents::None)
-                    .child(side(words.short, a.cx - a.r - label_width / 2.0))
-                    .child(side(words.long, a.cx + a.r - label_width / 2.0))
+                    .child(side(words.short, a.cx - a.r - LABEL_WIDTH / 2.0))
+                    .child(side(words.long, a.cx + a.r - LABEL_WIDTH / 2.0))
                     .child(
                         view()
                             .absolute()
