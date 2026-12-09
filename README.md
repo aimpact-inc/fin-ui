@@ -25,4 +25,4 @@ names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

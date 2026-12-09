@@ -69,6 +69,8 @@ fn figure(figure: Figure, had_value: bool) -> Value {
         Measure::Days => json!({ "kind": "days" }),
         Measure::Price { sig_digits } => json!({ "kind": "price", "sigDigits": sig_digits }),
         Measure::Quantity { decimals } => json!({ "kind": "quantity", "decimals": decimals }),
+        Measure::Rate { places } => json!({ "kind": "rate", "places": places }),
+        Measure::Points => json!({ "kind": "points" }),
     };
     // JSON drops an undefined property. Rust intentionally uses None for both.
     if figure.value.is_some() || had_value {
@@ -1378,6 +1380,34 @@ fn funding_snapshots_decode_and_write_the_rate_per_interval_or_annualized() {
 }
 
 #[test]
+fn funding_matrix_snapshots_decode_into_a_grid_on_one_basis() {
+    use fin_ui::core::funding::RateBasis;
+
+    let cell = |rate: f64, hours: u16| json!({ "ratePercent": rate, "intervalHours": hours });
+    let input = json!({
+        "asOf": "2026-12-04T00:00:48Z",
+        "venues": ["Binance", "Hyperliquid"],
+        "rows": [
+            { "asset": "BTC", "rates": [cell(0.01, 8), cell(0.00125, 1)] },
+            { "asset": "DOGE", "rates": [cell(-0.004, 8), null] }
+        ]
+    });
+    let snapshot: FundingMatrixSnapshot = decode(&input);
+    assert_eq!(snapshot.rows[1].rates[1], None);
+    let mut stray = input.clone();
+    stray["rows"][0]["rates"][0]["fundingRate"] = json!(0.01);
+    assert!(from_json::<FundingMatrixSnapshot>(&stray).is_err());
+
+    let grid = funding_matrix_grid(&snapshot, RateBasis::Per8h).unwrap();
+    assert_eq!(grid.rows(), ["BTC", "DOGE"]);
+    assert_eq!(grid.columns(), ["Binance", "Hyperliquid"]);
+    assert_eq!(
+        grid.values(),
+        [vec![Some(0.01), Some(0.01)], vec![Some(-0.004), None]]
+    );
+}
+
+#[test]
 fn funding_distribution_places_the_current_rate_in_its_history() {
     let snapshot: FundingSnapshot = decode(&btc_funding());
     let model = funding_distribution_model(&snapshot, 4, Locale::En);
@@ -1446,14 +1476,21 @@ fn funding_labels_read_in_every_locale() {
             l.predicted.to_owned(),
             l.annualized.to_owned(),
             (l.interval)(4),
+            l.spread.to_owned(),
         ]
     };
     assert_eq!(
         words(Locale::En),
-        ["Current", "Predicted", "Annualized", "4h"]
+        ["Current", "Predicted", "Annualized", "4h", "Spread"]
     );
-    assert_eq!(words(Locale::ZhHans), ["当期", "预测", "年化", "4小时"]);
-    assert_eq!(words(Locale::ZhHant), ["當期", "預測", "年化", "4小時"]);
+    assert_eq!(
+        words(Locale::ZhHans),
+        ["当期", "预测", "年化", "4小时", "费率差"]
+    );
+    assert_eq!(
+        words(Locale::ZhHant),
+        ["當期", "預測", "年化", "4小時", "費率差"]
+    );
     assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
 }
 
