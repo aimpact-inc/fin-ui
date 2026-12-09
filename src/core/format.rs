@@ -468,6 +468,16 @@ pub fn format_signed_percent(value: Option<f64>, places: u8, locale: Locale) -> 
     )
 }
 
+/// Formats a plain number with exactly `places` decimals and its sign always written, as a z-score reads: `1.84` at
+/// 1 place is `+1.8`, `-1.84` is `−1.8`, and a value that rounds to zero is `0.0`. Missing is [`NO_VALUE`].
+#[must_use]
+pub fn format_signed_number(value: Option<f64>, places: u8, locale: Locale) -> String {
+    value.map_or_else(
+        || NO_VALUE.to_owned(),
+        |value| fixed(value, usize::from(places), true, locale),
+    )
+}
+
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]
 /// (`formatDifference` in `byok-sdk`).
 ///

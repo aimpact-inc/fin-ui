@@ -62,6 +62,10 @@ pub use crate::charts::regime_quadrant::{RegimeQuadrant, RegimeQuadrantProps};
 pub use crate::cards::margin_summary::{MarginSummary, MarginSummaryProps};
 pub use crate::cards::position_table::{PositionTable, PositionTableProps};
 pub use crate::charts::performance::{PerformanceChart, PerformanceChartProps};
+// Funding (#33).
+pub use crate::charts::funding::{
+    FundingDistribution, FundingDistributionProps, FundingRate, FundingRateProps,
+};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
@@ -119,4 +123,8 @@ fn native(registry: &mut Registry) {
     registry.register::<PositionTable>();
     registry.register::<MarginSummary>();
     registry.register::<PerformanceChart>();
+
+    // Funding (#33).
+    registry.register::<FundingRate>();
+    registry.register::<FundingDistribution>();
 }

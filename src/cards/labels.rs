@@ -1053,3 +1053,86 @@ pub const fn derivatives(locale: Locale) -> &'static DerivativesLabels {
         Locale::ZhHk => &ZH_HK_DERIVATIVES,
     }
 }
+
+/// Localized funding labels: the current and predicted rates, the interval / annualized switch, a rate's percentile
+/// in its history, and what screen readers say of the two charts.
+#[derive(Debug)]
+pub struct FundingLabels {
+    pub current: &'static str,
+    pub predicted: &'static str,
+    pub annualized: &'static str,
+    pub history: &'static str,
+    pub distribution: &'static str,
+    /// The interval switch's label: `8h`.
+    pub interval: fn(u16) -> String,
+    /// A percentile rank `0..=100`: `92nd percentile`.
+    pub percentile: fn(u8) -> String,
+}
+
+fn en_interval(hours: u16) -> String {
+    format!("{hours}h")
+}
+
+fn en_percentile(rank: u8) -> String {
+    let suffix = match (rank % 10, rank % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{rank}{suffix} percentile")
+}
+
+fn zh_hans_interval(hours: u16) -> String {
+    format!("{hours}小时")
+}
+
+fn zh_hant_interval(hours: u16) -> String {
+    format!("{hours}小時")
+}
+
+fn zh_percentile(rank: u8) -> String {
+    format!("第 {rank} 百分位")
+}
+
+static EN_FUNDING: FundingLabels = FundingLabels {
+    current: "Current",
+    predicted: "Predicted",
+    annualized: "Annualized",
+    history: "Funding rate history",
+    distribution: "Funding rate distribution",
+    interval: en_interval,
+    percentile: en_percentile,
+};
+
+static ZH_HANS_FUNDING: FundingLabels = FundingLabels {
+    current: "当期",
+    predicted: "预测",
+    annualized: "年化",
+    history: "资金费率历史",
+    distribution: "资金费率分布",
+    interval: zh_hans_interval,
+    percentile: zh_percentile,
+};
+
+// zh-HK uses the same funding terms.
+static ZH_HANT_FUNDING: FundingLabels = FundingLabels {
+    current: "當期",
+    predicted: "預測",
+    annualized: "年化",
+    history: "資金費率歷史",
+    distribution: "資金費率分佈",
+    interval: zh_hant_interval,
+    percentile: zh_percentile,
+};
+
+/// Looks up the funding labels for a display locale.
+#[must_use]
+pub const fn funding(locale: Locale) -> &'static FundingLabels {
+    match locale {
+        Locale::En => &EN_FUNDING,
+        Locale::ZhHans => &ZH_HANS_FUNDING,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_FUNDING,
+    }
+}

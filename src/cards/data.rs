@@ -1,6 +1,7 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
 mod derivatives;
+mod funding;
 mod quote;
 mod signals;
 mod tables;
@@ -9,6 +10,10 @@ pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
     drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
     signed_amount,
+};
+pub use funding::{
+    FundingBasis, FundingDistributionModel, FundingRateModel, basis_text,
+    funding_distribution_model, funding_rate_model, funding_rate_text, rate_in,
 };
 pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{

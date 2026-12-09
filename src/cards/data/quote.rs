@@ -11,7 +11,7 @@ use crate::core::format::{
 use crate::core::kline::UtcDateTime;
 
 /// Decimal places of a funding rate in percent: `+0.0100%`.
-const FUNDING_PLACES: u8 = 4;
+pub(crate) const FUNDING_PLACES: u8 = 4;
 
 /// A crypto quote's display texts. Each `Option` is a field the snapshot may leave out; `None` renders nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,18 +56,36 @@ pub fn pair_text(pair: &Pair) -> String {
     format!("{}/{}", pair.base, pair.quote)
 }
 
+/// Whole seconds from `now` to `next`, two UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`), `0` once `next` has passed;
+/// `None` when either does not parse.
+pub(crate) fn seconds_left(next: &str, now: &str) -> Option<i64> {
+    let left = UtcDateTime::parse(next)?.unix_seconds() - UtcDateTime::parse(now)?.unix_seconds();
+    Some(left.max(0))
+}
+
 /// The time from `now` to `next`, two UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`), as `HH:MM:SS`; hours past a day keep
 /// counting (`26:00:00`). A time already passed reads `00:00:00`. `None` when either does not parse.
 #[must_use]
 pub fn countdown(next: &str, now: &str) -> Option<String> {
-    let left = UtcDateTime::parse(next)?.unix_seconds() - UtcDateTime::parse(now)?.unix_seconds();
-    let left = left.max(0);
+    let left = seconds_left(next, now)?;
     Some(format!(
         "{:02}:{:02}:{:02}",
         left / 3600,
         left % 3600 / 60,
         left % 60
     ))
+}
+
+/// The next funding at `next` as either a countdown from `now` (`07:59:12`) or, without a time now, its own UTC time
+/// (`08:00 UTC`): a countdown frozen at the data's time would go wrong while the screen stays open.
+pub(crate) fn funding_clock(next: &str, now: Option<&str>) -> (Option<String>, Option<String>) {
+    match now {
+        Some(now) => (countdown(next, now), None),
+        None => (
+            None,
+            UtcDateTime::parse(next).map(|t| format!("{:02}:{:02} UTC", t.hour, t.minute)),
+        ),
+    }
 }
 
 /// The display texts of `snapshot`. `now` is the UTC timestamp the next-funding countdown counts from: the component
@@ -94,14 +112,9 @@ pub fn quote_model(
     };
     let pair = &snapshot.pair;
     let contract = quote_labels(locale).contract(pair.contract);
-    let next = snapshot.next_funding_time.as_deref();
-    let (countdown, next_funding) = match now {
-        Some(now) => (next.and_then(|next| countdown(next, now)), None),
-        None => (
-            None,
-            next.and_then(UtcDateTime::parse)
-                .map(|t| format!("{:02}:{:02} UTC", t.hour, t.minute)),
-        ),
+    let (countdown, next_funding) = match snapshot.next_funding_time.as_deref() {
+        Some(next) => funding_clock(next, now),
+        None => (None, None),
     };
     QuoteModel {
         pair: pair_text(pair),
