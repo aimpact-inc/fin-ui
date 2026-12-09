@@ -1084,3 +1084,205 @@ mod valuation_band_tests {
         ));
     }
 }
+
+mod heatmap_tests {
+    use super::*;
+    use fin_ui::core::layout::{
+        HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, blend, contrast_ratio,
+        correlation_grid, ink_on, row_extremes, row_spread,
+    };
+    use fin_ui::core::stats::{Date, ReturnSeries, correlation_matrix};
+
+    fn labels(names: &[&str]) -> Vec<String> {
+        names.iter().map(ToString::to_string).collect()
+    }
+
+    fn grid(values: Vec<Vec<Option<f64>>>) -> HeatGrid {
+        let rows = (0..values.len()).map(|i| format!("r{i}")).collect();
+        let columns = (0..values[0].len()).map(|i| format!("c{i}")).collect();
+        HeatGrid::new(rows, columns, values).unwrap()
+    }
+
+    fn shade(side: HeatSide, level: u8) -> HeatShade {
+        HeatShade { side, level }
+    }
+
+    #[test]
+    fn diverging_scale_is_symmetric_around_its_center_and_clamps() {
+        // The half-span is the farthest value's distance from the center: |-0.8 - 0.2| = 1.0.
+        let g = grid(vec![vec![Some(-0.8), Some(0.25), Some(1.0)]]);
+        let s = HeatScale::diverging(&g, 0.2, None).unwrap();
+        assert_eq!(
+            s,
+            HeatScale::Diverging {
+                center: 0.2,
+                extent: 1.0
+            }
+        );
+        assert_eq!(s.shade(0.9), shade(HeatSide::High, 3));
+        assert_eq!(s.shade(-0.5), shade(HeatSide::Low, 3));
+        // Within the first step of the center: no fill.
+        assert_eq!(s.shade(0.25).level, 0);
+        assert_eq!(s.shade(-0.8), shade(HeatSide::Low, HEAT_LEVELS));
+
+        // A fixed extent clamps values beyond it to the strongest shade.
+        let fixed = HeatScale::diverging(&g, 0.0, Some(0.5)).unwrap();
+        assert_eq!(fixed.position(3.0), 1.0);
+        assert_eq!(fixed.position(-3.0), -1.0);
+        assert_eq!(fixed.shade(3.0), shade(HeatSide::High, HEAT_LEVELS));
+        assert_eq!(fixed.shade(-3.0), shade(HeatSide::Low, HEAT_LEVELS));
+
+        // Swatches run low to high through an unfilled center, and the ends sit an extent either side of it.
+        let legend = fixed.legend();
+        assert_eq!(legend.len(), 2 * usize::from(HEAT_LEVELS) + 1);
+        assert_eq!(legend[0], shade(HeatSide::Low, HEAT_LEVELS));
+        assert_eq!(legend[usize::from(HEAT_LEVELS)].level, 0);
+        assert_eq!(legend.last(), Some(&shade(HeatSide::High, HEAT_LEVELS)));
+        assert_eq!(fixed.legend_values(), vec![-0.5, 0.0, 0.5]);
+        assert_eq!(legend[0].alpha(), legend.last().unwrap().alpha());
+        assert_eq!(legend[usize::from(HEAT_LEVELS)].alpha(), 0.0);
+
+        assert!(matches!(
+            HeatScale::diverging(&g, 0.0, Some(0.0)),
+            Err(LayoutError::InvalidValue {
+                field: "extent",
+                ..
+            })
+        ));
+        assert_eq!(
+            HeatScale::diverging(&grid(vec![vec![Some(0.0), Some(0.0)]]), 0.0, None),
+            Err(LayoutError::DegenerateSpan { field: "values" })
+        );
+    }
+
+    #[test]
+    fn sequential_scale_shades_every_value_from_least_to_greatest() {
+        let g = grid(vec![
+            vec![Some(10.0), Some(20.0)],
+            vec![Some(30.0), Some(50.0)],
+        ]);
+        let s = HeatScale::sequential(&g).unwrap();
+        assert_eq!(
+            s,
+            HeatScale::Sequential {
+                min: 10.0,
+                max: 50.0
+            }
+        );
+        assert_eq!(s.position(30.0), 0.5);
+        // The least value still has a fill, so it never reads as a missing cell.
+        assert_eq!(s.shade(10.0), shade(HeatSide::High, 1));
+        assert_eq!(s.shade(30.0), shade(HeatSide::High, 3));
+        assert_eq!(s.shade(50.0), shade(HeatSide::High, HEAT_LEVELS));
+        assert_eq!(s.legend().len(), usize::from(HEAT_LEVELS));
+        assert_eq!(s.legend_values(), vec![10.0, 50.0]);
+        assert_eq!(
+            HeatScale::sequential(&grid(vec![vec![Some(4.0), Some(4.0)]])),
+            Err(LayoutError::DegenerateSpan { field: "values" })
+        );
+    }
+
+    #[test]
+    fn row_extremes_ring_every_tie_and_none_in_a_flat_row() {
+        let got = row_extremes(&[Some(2.0), Some(-1.0), Some(2.0), Some(-1.0), Some(0.5)]);
+        assert_eq!(got.max, vec![0, 2]);
+        assert_eq!(got.min, vec![1, 3]);
+        let flat = row_extremes(&[Some(3.0), Some(3.0)]);
+        assert!(flat.max.is_empty() && flat.min.is_empty());
+    }
+
+    #[test]
+    fn row_spread_keeps_its_operands_precision_and_needs_two_values() {
+        assert_eq!(
+            row_spread(&[Some(0.0125), Some(-0.01), Some(0.003)]),
+            Some(0.0225)
+        );
+        assert_eq!(row_spread(&[Some(0.1), Some(0.3)]), Some(0.2));
+        assert_eq!(row_spread(&[Some(0.0125), None]), None);
+    }
+
+    #[test]
+    fn missing_cells_take_no_part() {
+        let g = grid(vec![
+            vec![Some(1.0), None, Some(-3.0)],
+            vec![None, None, Some(2.0)],
+        ]);
+        assert_eq!(g.present().collect::<Vec<_>>(), vec![1.0, -3.0, 2.0]);
+        assert_eq!(
+            HeatScale::sequential(&g),
+            Ok(HeatScale::Sequential {
+                min: -3.0,
+                max: 2.0
+            })
+        );
+        let extremes = row_extremes(&g.values()[0]);
+        assert_eq!((extremes.max, extremes.min), (vec![0], vec![2]));
+        assert_eq!(row_spread(&g.values()[1]), None);
+        assert_eq!(
+            HeatScale::diverging(&grid(vec![vec![None, None]]), 0.0, None),
+            Err(LayoutError::EmptyInput { field: "values" })
+        );
+        // A present value must be finite, and the grid rectangular.
+        assert_eq!(
+            HeatGrid::new(labels(&["a"]), labels(&["x"]), vec![vec![Some(f64::NAN)]]),
+            Err(LayoutError::NonFinite { field: "values" })
+        );
+        assert!(matches!(
+            HeatGrid::new(labels(&["a"]), labels(&["x", "y"]), vec![vec![Some(1.0)]]),
+            Err(LayoutError::InvalidValue {
+                field: "values",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn correlation_grid_labels_both_axes_and_keeps_two_decimals() {
+        let dates = (1..=4)
+            .map(|d| Date::new(2026, 1, d).unwrap())
+            .collect::<Vec<_>>();
+        let a = ReturnSeries::new(dates.clone(), vec![0.01, -0.02, 0.03, 0.005]).unwrap();
+        let b = ReturnSeries::new(dates.clone(), vec![0.02, -0.01, 0.025, -0.004]).unwrap();
+        let c = ReturnSeries::new(dates, vec![-0.01, 0.02, -0.03, 0.001]).unwrap();
+        let m = correlation_matrix(&[&a, &b, &c]).unwrap();
+        let g = correlation_grid(&m, &labels(&["BTC", "ETH", "SOL"])).unwrap();
+        assert_eq!(g.rows(), labels(&["BTC", "ETH", "SOL"]).as_slice());
+        assert_eq!(g.columns(), g.rows());
+        let r = m.get(0, 1).unwrap();
+        assert_eq!(g.values()[0][1], Some((r * 100.0).round() / 100.0));
+        assert_eq!(g.values()[1][0], g.values()[0][1]);
+        assert_eq!(g.values()[2][2], Some(1.0));
+        assert!(matches!(
+            correlation_grid(&m, &labels(&["BTC", "ETH"])),
+            Err(LayoutError::InvalidValue {
+                field: "labels",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn cell_ink_is_whichever_of_black_and_white_reads_better() {
+        assert_eq!(ink_on([1.0, 1.0, 1.0]), HeatInk::Dark);
+        assert_eq!(ink_on([0.1, 0.1, 0.12]), HeatInk::Light);
+        // Every fill a token can blend to over any surface keeps its ink at WCAG AA (4.5:1) for small text.
+        let tokens = [
+            [0.243, 0.388, 0.867],
+            [0.671, 0.392, 0.0],
+            [1.0, 0.792, 0.086],
+        ];
+        let surfaces = [[1.0, 1.0, 1.0], [0.133, 0.133, 0.129]];
+        for hue in tokens {
+            for surface in surfaces {
+                for step in 0..=20 {
+                    let fill = blend(hue, surface, f64::from(step) / 20.0);
+                    let on = match ink_on(fill) {
+                        HeatInk::Dark => [0.0; 3],
+                        HeatInk::Light => [1.0; 3],
+                    };
+                    assert!(contrast_ratio(fill, on) >= 4.5, "{fill:?}");
+                }
+            }
+        }
+    }
+}
