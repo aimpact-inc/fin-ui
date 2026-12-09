@@ -3,7 +3,7 @@
 
 use nsh_core::prelude::*;
 
-use super::common::{caption, cls, delta_text, value_text};
+use super::common::{caption, cls, delta_text, tile, value_text};
 use super::data::margin_summary_model;
 use super::labels::derivatives;
 use super::spec::MarginSummarySnapshot;
@@ -24,18 +24,6 @@ pub struct MarginSummaryProps {
     pub locale: Prop<Locale>,
     /// Which color a rise takes; the locale's by default.
     pub convention: Prop<Option<PriceConvention>>,
-}
-
-/// A figure under its label.
-fn tile(label: &'static str, value: impl IntoElement) -> View {
-    view()
-        .app_class(cls("min-w-32 flex-1 basis-0 gap-0.5"))
-        .child(
-            text(label)
-                .number_of_lines(1)
-                .app_class(cls("text-xs text-muted-foreground")),
-        )
-        .child(value)
 }
 
 const FIGURE: &str = "text-base font-semibold tabular-nums text-foreground";

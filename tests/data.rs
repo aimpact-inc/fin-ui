@@ -1178,6 +1178,84 @@ fn registry_exports_all_helper_functions_and_declarations() {
     }
 }
 
+#[test]
+fn token_supply_decodes_optional_tiers_and_writes_its_figures() {
+    let snapshot: TokenSupplySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0,
+        "price": 0.2934, "circulating": 4_350_000_000.0, "total": 10_000_000_000.0, "max": 10_000_000_000.0,
+        "unlocks": [
+            { "date": "2026-12-16", "recipient": "Team", "amount": 56_130_000.0 },
+            { "date": "2026-12-16", "recipient": "Investors", "amount": 36_520_000.0 },
+            { "date": "2027-01-16", "recipient": "Team", "amount": 56_130_000.0 }
+        ]
+    }));
+    // Only the two December unlocks fall in the 30 days after 2026-12-08.
+    let model = supply_model(&snapshot, 30, Locale::En).unwrap();
+    let tiers: Vec<_> = model
+        .tiers
+        .iter()
+        .map(|t| {
+            (
+                t.kind,
+                t.label.as_str(),
+                t.amount.as_str(),
+                t.percent.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tiers,
+        [
+            (
+                SupplyTierKind::Circulating,
+                "Circulating",
+                "4,350,000,000",
+                "43.5%"
+            ),
+            (
+                SupplyTierKind::Unlocking,
+                "Unlocks in 30d",
+                "92,650,000",
+                "0.93%"
+            ),
+            (SupplyTierKind::Locked, "Locked", "5,557,350,000", "55.57%"),
+        ]
+    );
+    assert_eq!(model.market_cap.as_deref(), Some("1.28B"));
+    assert_eq!(model.fully_diluted_value.as_deref(), Some("2.93B"));
+    assert_eq!(model.max.as_deref(), Some("10,000,000,000"));
+    let rows = unlock_rows(&snapshot, Locale::En).unwrap();
+    assert_eq!(
+        (
+            rows[0].recipient.as_str(),
+            rows[0].amount.as_str(),
+            rows[0].share.as_str()
+        ),
+        ("Team", "56,130,000", "1.29%")
+    );
+
+    // Every figure is optional: an empty snapshot draws no tier, no figure and no row.
+    let bare: TokenSupplySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0
+    }));
+    let empty = supply_model(&bare, 30, Locale::En).unwrap();
+    assert!(empty.tiers.is_empty() && empty.market_cap.is_none() && empty.max.is_none());
+    assert!(unlock_rows(&bare, Locale::En).unwrap().is_empty());
+
+    // Without circulating supply an unlock has no share to show.
+    let mut uncirculated = snapshot.clone();
+    uncirculated.circulating = None;
+    assert_eq!(
+        unlock_rows(&uncirculated, Locale::En).unwrap()[0].share,
+        NO_VALUE
+    );
+
+    // A date that does not parse cannot be placed in the window: rejected, not skipped.
+    let mut undated = snapshot.clone();
+    undated.unlocks.as_mut().unwrap()[0].date = "2026-12-32".into();
+    assert!(supply_model(&undated, 30, Locale::En).is_err());
+}
+
 fn btc_funding() -> Value {
     let point = |time: &str, rate: f64| json!({ "time": time, "ratePercent": rate });
     json!({

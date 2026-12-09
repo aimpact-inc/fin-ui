@@ -4,6 +4,7 @@ mod derivatives;
 mod funding;
 mod quote;
 mod signals;
+mod supply;
 mod tables;
 
 pub use derivatives::{
@@ -23,6 +24,9 @@ pub use tables::{
 };
 
 pub use signals::{bias_text, regime_inputs, signal_age_text, signal_value_text, snapshot_bias};
+pub use supply::{
+    SupplyModel, SupplyTierKind, SupplyTierText, UnlockRow, supply_model, unlock_rows,
+};
 
 use super::labels::labels;
 use super::spec::{
@@ -74,6 +78,18 @@ pub fn count_text(value: Option<f64>, locale: Locale) -> String {
 #[must_use]
 pub fn percent_text(value: Option<f64>, locale: Locale) -> String {
     format_figure(Figure::new(Measure::Percent, value), locale.format())
+}
+
+/// A percent computed by fin-ui (`16.4216…`) to two places (`16.42%`): a computed value carries every binary digit
+/// `Measure::Percent` would print. One under 0.01% stays unrounded so it reads `<0.01%`, not 0%.
+#[must_use]
+pub fn computed_percent_text(percent: f64, locale: Locale) -> String {
+    let shown = if percent.abs() < 0.01 {
+        percent
+    } else {
+        (percent * 100.0).round() / 100.0
+    };
+    percent_text(Some(shown), locale)
 }
 
 /// A relative change since the first level in a series.
