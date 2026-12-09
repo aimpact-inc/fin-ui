@@ -3,6 +3,7 @@
 
 pub mod change_list;
 mod common;
+pub mod crypto_quote;
 pub mod data;
 pub mod event_timeline;
 pub mod kpi_strip;
