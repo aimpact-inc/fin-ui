@@ -1,17 +1,16 @@
-//! Golden parity with the BYOK finance data helpers and label catalog.
+//! Golden outputs of the finance data helpers and label catalog (see `golden` for `FIN_UI_BLESS`).
+
+mod golden;
 
 use fin_ui::base::Locale;
-use fin_ui::cards::{data::*, labels::labels, spec::*};
+use fin_ui::cards::{
+    data::*,
+    labels::{disclosures, labels},
+    spec::*,
+};
 use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
 use nsh_core::element::{JsValue, from_json};
-use serde::Deserialize;
 use serde_json::{Value, json};
-
-#[derive(Deserialize)]
-struct Case {
-    input: Value,
-    output: Value,
-}
 
 fn decode<T: JsValue>(value: &Value) -> T {
     from_json(value).unwrap_or_else(|error| panic!("cannot decode {value}: {error}"))
@@ -58,6 +57,7 @@ fn figure(figure: Figure, had_value: bool) -> Value {
                 AmountUnit::TenThousand => "ten_thousand",
                 AmountUnit::Million => "million",
                 AmountUnit::HundredMillion => "hundred_million",
+                AmountUnit::Trillion => "trillion",
             };
             json!({ "kind": "amount", "unit": unit })
         }
@@ -151,65 +151,13 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
     }
 }
 
-// JSON serialization may spell the same binary64 number differently. Compare
-// numeric bits and string bytes, then check array order and object membership.
-fn assert_parity(actual: &Value, expected: &Value, path: &str) {
-    match (actual, expected) {
-        (Value::String(actual), Value::String(expected)) => {
-            assert!(
-                actual.as_bytes() == expected.as_bytes(),
-                "{path}: {actual:?} != {expected:?}"
-            );
-        }
-        (Value::Number(actual), Value::Number(expected)) => {
-            assert_eq!(
-                actual.as_f64().unwrap().to_bits(),
-                expected.as_f64().unwrap().to_bits(),
-                "{path}: {actual} != {expected}"
-            );
-        }
-        (Value::Array(actual), Value::Array(expected)) => {
-            assert_eq!(actual.len(), expected.len(), "{path}: array length");
-            for (index, (actual, expected)) in actual.iter().zip(expected).enumerate() {
-                assert_parity(actual, expected, &format!("{path}[{index}]"));
-            }
-        }
-        (Value::Object(actual), Value::Object(expected)) => {
-            assert!(
-                actual.keys().eq(expected.keys()),
-                "{path}: object keys differ"
-            );
-            for (key, expected) in expected {
-                assert_parity(&actual[key], expected, &format!("{path}.{key}"));
-            }
-        }
-        _ => assert_eq!(actual, expected, "{path}"),
-    }
-}
-
-fn check(name: &str, fixture: &str, run: impl Fn(&Value) -> Value) {
-    let cases: Vec<Case> = serde_json::from_str(fixture).expect("valid generated fixture JSON");
-    assert!(!cases.is_empty());
-    for (index, case) in cases.into_iter().enumerate() {
-        let label = case.input["name"]
-            .as_str()
-            .or_else(|| case.input["item"]["name"].as_str())
-            .unwrap_or("");
-        assert_parity(
-            &run(&case.input),
-            &case.output,
-            &format!("{name}[{index}] {label}"),
-        );
-    }
-}
-
 macro_rules! golden {
     ($helper:ident, |$input:ident| $body:expr) => {
         #[test]
         fn $helper() {
-            check(
+            golden::check(
                 stringify!($helper),
-                include_str!(concat!("fixtures/data/", stringify!($helper), ".json")),
+                concat!("data/", stringify!($helper), ".json"),
                 |$input| $body,
             );
         }
@@ -392,6 +340,71 @@ fn snapshot_records_keep_data_defined_keys_and_nulls() {
         "cells": { "__proto__": { "constructor": null } }
     }));
     assert_eq!(snapshot.cells.0["__proto__"].0["constructor"], None);
+}
+
+#[test]
+fn quarterly_and_trailing_periods_decode_with_localized_labels() {
+    for (wire, kind, en, zh_hans, zh_hant) in [
+        ("Q1", PeriodType::Q1, "Q1", "第一季度", "第一季"),
+        ("Q2", PeriodType::Q2, "Q2", "第二季度", "第二季"),
+        ("Q3", PeriodType::Q3, "Q3", "第三季度", "第三季"),
+        ("Q4", PeriodType::Q4, "Q4", "第四季度", "第四季"),
+        ("9M", PeriodType::NineMonths, "9M", "前三季度", "首九個月"),
+        ("TTM", PeriodType::Ttm, "TTM", "近十二个月", "過去十二個月"),
+    ] {
+        assert_eq!(decode::<PeriodType>(&json!(wire)), kind);
+        assert_eq!(labels(Locale::En).periods.get(kind), en);
+        assert_eq!(labels(Locale::ZhHans).periods.get(kind), zh_hans);
+        assert_eq!(labels(Locale::ZhHant).periods.get(kind), zh_hant);
+    }
+    assert_eq!(decode::<Unit>(&json!("trillion")), Unit::Trillion);
+}
+
+#[test]
+fn zh_hk_uses_hong_kong_terms_over_zh_hant() {
+    let locale: Locale = decode(&json!("zh-HK"));
+    assert_eq!(locale, Locale::ZhHk);
+    assert_eq!(locale.format(), fin_ui::core::format::Locale::ZhHant);
+    assert_eq!(locale.no_value(), "無數據");
+    assert_eq!(locale.as_of("2025-12-31"), "數據截至 2025-12-31");
+    assert_eq!(
+        fin_ui::base::PriceConvention::resolve(None, locale),
+        fin_ui::base::PriceConvention::GreenUp
+    );
+
+    let (hk, hant) = (labels(Locale::ZhHk), labels(Locale::ZhHant));
+    let col = &hk.columns;
+    assert_eq!(
+        [
+            col.open,
+            col.close,
+            col.revenue,
+            col.parent_net_income,
+            col.code
+        ],
+        ["開市", "收市", "收益", "股東應佔溢利", "代號"]
+    );
+    assert_eq!(hk.indicators.boll, "BOLL 保力加通道");
+    assert_eq!(hk.base_case, "基準情形");
+    let events = &hk.events;
+    assert_eq!(
+        [events.insider, events.ipo, events.lockup, hk.issued_shares],
+        ["權益披露", "首次公開招股", "禁售期屆滿", "已發行股份"]
+    );
+    assert_eq!(locale.staleness(true, None).as_deref(), Some("數據已過時"));
+    // Everything else is zh-Hant.
+    assert_eq!(hk.format, hant.format);
+    assert_eq!(hk.columns.volume, hant.columns.volume);
+    assert_eq!(hk.events.earnings, hant.events.earnings);
+    assert_eq!(hk.other_holders, hant.other_holders);
+    assert!(std::ptr::eq(
+        disclosures(locale),
+        disclosures(Locale::ZhHant)
+    ));
+    assert_eq!(
+        hk.periods.get(PeriodType::Ttm),
+        hant.periods.get(PeriodType::Ttm)
+    );
 }
 
 #[test]

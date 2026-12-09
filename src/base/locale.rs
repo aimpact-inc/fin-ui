@@ -4,7 +4,7 @@ use nsh_core::prelude::*;
 
 use crate::core::format;
 
-/// The language of a card's figures and words (`RoleLocale` in byok-sdk).
+/// The language of a card's figures and words. `en`, `zh-Hans` and `zh-Hant` match `RoleLocale` in byok-sdk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
 pub enum Locale {
     /// English: K / M / B scales.
@@ -13,9 +13,12 @@ pub enum Locale {
     /// Simplified Chinese: 万 / 亿 scales, and a rise is red by default.
     #[prop(rename = "zh-Hans")]
     ZhHans,
-    /// Traditional Chinese: 萬 / 億 scales.
+    /// Traditional Chinese: 萬 / 億 / 萬億 scales.
     #[prop(rename = "zh-Hant")]
     ZhHant,
+    /// Traditional Chinese in Hong Kong market terms (開市, 股東應佔溢利): the zh-Hant scales.
+    #[prop(rename = "zh-HK")]
+    ZhHk,
 }
 
 impl Locale {
@@ -25,7 +28,7 @@ impl Locale {
         match self {
             Self::En => format::Locale::En,
             Self::ZhHans => format::Locale::ZhHans,
-            Self::ZhHant => format::Locale::ZhHant,
+            Self::ZhHant | Self::ZhHk => format::Locale::ZhHant,
         }
     }
 
@@ -36,6 +39,7 @@ impl Locale {
             Self::En => "No value",
             Self::ZhHans => "无数据",
             Self::ZhHant => "無資料",
+            Self::ZhHk => "無數據",
         }
     }
 
@@ -52,6 +56,7 @@ impl Locale {
             Self::En => format!("As of {date}"),
             Self::ZhHans => format!("数据截至 {date}"),
             Self::ZhHant => format!("資料截至 {date}"),
+            Self::ZhHk => format!("數據截至 {date}"),
         }
     }
 
@@ -66,7 +71,8 @@ impl Locale {
             (Self::ZhHans, None) => "数据已过时".to_owned(),
             (Self::ZhHans, Some(n)) => format!("已 {n} 天未更新"),
             (Self::ZhHant, None) => "資料已過時".to_owned(),
-            (Self::ZhHant, Some(n)) => format!("已 {n} 天未更新"),
+            (Self::ZhHant | Self::ZhHk, Some(n)) => format!("已 {n} 天未更新"),
+            (Self::ZhHk, None) => "數據已過時".to_owned(),
         })
     }
 }

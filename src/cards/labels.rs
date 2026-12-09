@@ -36,6 +36,12 @@ pub struct ReportLabels {
 pub struct PeriodLabels {
     pub fy: &'static str,
     pub h1: &'static str,
+    pub q1: &'static str,
+    pub q2: &'static str,
+    pub q3: &'static str,
+    pub q4: &'static str,
+    pub nine_months: &'static str,
+    pub ttm: &'static str,
 }
 
 /// Localized event labels.
@@ -151,6 +157,12 @@ impl PeriodLabels {
         match kind {
             PeriodType::Fy => self.fy,
             PeriodType::H1 => self.h1,
+            PeriodType::Q1 => self.q1,
+            PeriodType::Q2 => self.q2,
+            PeriodType::Q3 => self.q3,
+            PeriodType::Q4 => self.q4,
+            PeriodType::NineMonths => self.nine_months,
+            PeriodType::Ttm => self.ttm,
         }
     }
 }
@@ -200,7 +212,16 @@ static EN: FinanceLabels = FinanceLabels {
         cash_flow: "Cash flow statement",
         ratios: "Financial ratios",
     },
-    periods: PeriodLabels { fy: "FY", h1: "H1" },
+    periods: PeriodLabels {
+        fy: "FY",
+        h1: "H1",
+        q1: "Q1",
+        q2: "Q2",
+        q3: "Q3",
+        q4: "Q4",
+        nine_months: "9M",
+        ttm: "TTM",
+    },
     events: EventLabels {
         dividend: "Dividend",
         buyback: "Buyback",
@@ -304,6 +325,12 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
     periods: PeriodLabels {
         fy: "财年",
         h1: "上半年",
+        q1: "第一季度",
+        q2: "第二季度",
+        q3: "第三季度",
+        q4: "第四季度",
+        nine_months: "前三季度",
+        ttm: "近十二个月",
     },
     events: EventLabels {
         dividend: "派息",
@@ -378,7 +405,8 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
     against: |change, reference| format!("较{reference} {change}"),
 };
 
-static ZH_HANT: FinanceLabels = FinanceLabels {
+// A const, so that zh-HK can take it as the base of a struct update.
+const ZH_HANT: FinanceLabels = FinanceLabels {
     format: format::labels(format::Locale::ZhHant),
     components: ComponentLabels {
         metric_compare: "指標對比",
@@ -404,6 +432,12 @@ static ZH_HANT: FinanceLabels = FinanceLabels {
     periods: PeriodLabels {
         fy: "財年",
         h1: "上半年",
+        q1: "第一季",
+        q2: "第二季",
+        q3: "第三季",
+        q4: "第四季",
+        nine_months: "首九個月",
+        ttm: "過去十二個月",
     },
     events: EventLabels {
         dividend: "派息",
@@ -478,6 +512,31 @@ static ZH_HANT: FinanceLabels = FinanceLabels {
     against: |change, reference| format!("較{reference} {change}"),
 };
 
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK: FinanceLabels = FinanceLabels {
+    columns: ColumnLabels {
+        open: "開市",
+        close: "收市",
+        revenue: "收益",
+        parent_net_income: "股東應佔溢利",
+        code: "代號",
+        ..ZH_HANT.columns
+    },
+    events: EventLabels {
+        insider: "權益披露",
+        ipo: "首次公開招股",
+        lockup: "禁售期屆滿",
+        ..ZH_HANT.events
+    },
+    indicators: IndicatorLabels {
+        boll: "BOLL 保力加通道",
+        ..ZH_HANT.indicators
+    },
+    issued_shares: "已發行股份",
+    base_case: "基準情形",
+    ..ZH_HANT
+};
+
 // ECMAScript trimEnd also trims the BOM and preserves U+0085 (NEL).
 fn js_whitespace(ch: char) -> bool {
     matches!(
@@ -494,13 +553,13 @@ pub const fn labels(locale: Locale) -> &'static FinanceLabels {
         Locale::En => &EN,
         Locale::ZhHans => &ZH_HANS,
         Locale::ZhHant => &ZH_HANT,
+        Locale::ZhHk => &ZH_HK,
     }
 }
 
 use super::spec::{AdjustmentBasis, MissingReason};
 
-/// Localized disclosure labels: a price series' adjustment basis and why a figure is missing. They are fin-ui's own,
-/// apart from the catalog [`FinanceLabels`] shares with byok-sdk.
+/// Localized disclosure labels: a price series' adjustment basis and why a figure is missing.
 #[derive(Debug)]
 pub struct DisclosureLabels {
     pub unadjusted: &'static str,
@@ -566,6 +625,6 @@ pub const fn disclosures(locale: Locale) -> &'static DisclosureLabels {
     match locale {
         Locale::En => &EN_DISCLOSURES,
         Locale::ZhHans => &ZH_HANS_DISCLOSURES,
-        Locale::ZhHant => &ZH_HANT_DISCLOSURES,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_DISCLOSURES,
     }
 }

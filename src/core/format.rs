@@ -1,7 +1,8 @@
 //! Finance figure, delta, and CSV value formatting.
 //!
-//! Ported from `byok-sdk`'s finance formatter (`format.ts`, `labels.ts`, and `noValue.ts`,
-//! our own MIT code), mirroring JavaScript `Intl.NumberFormat` and IEEE 754 decimal
+//! First ported from `byok-sdk`'s finance formatter (`format.ts`, `labels.ts`, and `noValue.ts`,
+//! our own MIT code); fin-ui now owns these rules and their expected outputs in
+//! `tests/fixtures/format.json`. Numbers follow JavaScript `Intl.NumberFormat` and IEEE 754 decimal
 //! rounding semantics across `en`, `zh-Hans`, and `zh-Hant` without external ICU crates.
 
 mod decimal;
@@ -19,9 +20,9 @@ pub const NO_VALUE: &str = "";
 pub enum Locale {
     /// English (`en`): K / M / B / T scales, ` d`, ` pp`.
     En,
-    /// Simplified Chinese (`zh-Hans`): 万 / 亿 scales, ` 天`, ` 个百分点`.
+    /// Simplified Chinese (`zh-Hans`): 万 / 亿 / 万亿 scales, ` 天`, ` 个百分点`.
     ZhHans,
-    /// Traditional Chinese (`zh-Hant`): 萬 / 億 scales, ` 天`, ` 個百分點`.
+    /// Traditional Chinese (`zh-Hant`): 萬 / 億 / 萬億 scales, ` 天`, ` 個百分點`.
     ZhHant,
 }
 
@@ -66,13 +67,13 @@ const EN_LABELS: FormatLabels = FormatLabels {
 };
 
 const ZH_HANS_LABELS: FormatLabels = FormatLabels {
-    scales: &[(1e4, "万"), (1e8, "亿")],
+    scales: &[(1e4, "万"), (1e8, "亿"), (1e12, "万亿")],
     days: " 天",
     points: " 个百分点",
 };
 
 const ZH_HANT_LABELS: FormatLabels = FormatLabels {
-    scales: &[(1e4, "萬"), (1e8, "億")],
+    scales: &[(1e4, "萬"), (1e8, "億"), (1e12, "萬億")],
     days: " 天",
     points: " 個百分點",
 };
@@ -100,6 +101,8 @@ pub enum AmountUnit {
     Million,
     /// Hundred-millions (`1e8`, 亿 / 億).
     HundredMillion,
+    /// Trillions (`1e12`, 万亿 / 萬億).
+    Trillion,
 }
 
 impl AmountUnit {
@@ -112,6 +115,7 @@ impl AmountUnit {
             Self::TenThousand => 1e4,
             Self::Million => 1e6,
             Self::HundredMillion => 1e8,
+            Self::Trillion => 1e12,
         }
     }
 }
@@ -209,7 +213,7 @@ pub enum ChangeUnit {
 
 /// Shortens a non-negative magnitude using the locale's scale thresholds, rounding to 2 decimals.
 ///
-/// Mirrors `scaled` in `byok-sdk`: after rounding at each threshold, `shown = rounded * size`
+/// After rounding at each threshold, `shown = rounded * size`
 /// determines whether the figure promotes into the next scale (e.g. `999,999` -> `1M`, not `1,000K`).
 fn scaled(magnitude: f64, locale: Locale) -> String {
     let mut text = format_number(magnitude, locale);
@@ -283,15 +287,22 @@ pub fn figure_value(figure: Figure) -> Option<f64> {
 ///
 /// Uses Unicode minus sign U+2212 (`−`) for negative values, returns [`NO_VALUE`] (`""`) when
 /// missing, and applies locale-specific scaling for [`Measure::Amount`] and [`Measure::Count`].
+/// A non-zero [`Measure::Percent`] below 0.01 in magnitude shows as `<0.01%` / `−<0.01%`.
 #[must_use]
 pub fn format_figure(figure: Figure, locale: Locale) -> String {
     let Some(value) = figure.value else {
         return NO_VALUE.to_owned();
     };
     let sign = if value < 0.0 { "−" } else { "" };
+    let magnitude = value.abs();
+    // A disclosed level such as a 0.004% stake must not read as no stake. Display only: figure_value
+    // stays raw, and deltas keep their digits because the ▲ / ▼ mark already carries the direction.
+    if figure.measure == Measure::Percent && magnitude > 0.0 && magnitude < 0.01 {
+        return format!("{sign}<0.01%");
+    }
     format!(
         "{sign}{}",
-        format_magnitude(figure.measure, value.abs(), locale)
+        format_magnitude(figure.measure, magnitude, locale)
     )
 }
 
