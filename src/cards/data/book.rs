@@ -1,6 +1,6 @@
 //! Text of the depth chart: the book as `core::book` checks it, a level's fill summary and the liquidation bands.
 
-use super::{amount_text, crypto_price_text};
+use super::{amount_text, count_text, crypto_price_text};
 use crate::base::Locale;
 use crate::cards::labels::depth;
 use crate::cards::spec::{BookLevel, LiquidationLevels, OrderBookSnapshot};
@@ -39,14 +39,10 @@ pub fn liquidation_bands(levels: &LiquidationLevels) -> Vec<PriceBand> {
         .collect()
 }
 
-/// An estimated liquidation size with its asset (`12.5M USDT`).
+/// An estimated liquidation size, shortened in the locale's scales, with its asset (`12.5M USDT`, `1,250万 USDT`).
 #[must_use]
 pub fn liquidation_size_text(levels: &LiquidationLevels, size: f64, locale: Locale) -> String {
-    format!(
-        "{} {}",
-        amount_text(Some(size), levels.size_decimals, locale),
-        levels.size_asset
-    )
+    format!("{} {}", count_text(Some(size), locale), levels.size_asset)
 }
 
 /// A level's distance from the mid, a fraction (`-0.00123`), as a signed percent to two places (`-0.12%`): the

@@ -1213,13 +1213,17 @@ fn order_books_decode_and_write_the_hovered_level_and_liquidation_sizes() {
     assert_eq!(distance_text(None, Locale::En), NO_VALUE);
 
     let levels: LiquidationLevels = decode(&json!({
-        "asOf": "2026-12-04T08:00:00Z", "sizeAsset": "USDT", "sizeDecimals": 0,
+        "asOf": "2026-12-04T08:00:00Z", "sizeAsset": "USDT",
         "levels": [{ "low": 95.0, "high": 97.0, "size": 12500000.4 }]
     }));
     assert_eq!(liquidation_bands(&levels)[0].size, 12500000.4);
     assert_eq!(
         liquidation_size_text(&levels, 12500000.4, Locale::En),
-        "12,500,000 USDT"
+        "12.5M USDT"
+    );
+    assert_eq!(
+        liquidation_size_text(&levels, 12500000.4, Locale::ZhHans),
+        "1,250万 USDT"
     );
     assert_eq!(
         [Locale::En, Locale::ZhHans, Locale::ZhHant, Locale::ZhHk].map(|l| depth(l).liquidation),

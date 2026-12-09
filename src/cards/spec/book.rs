@@ -50,8 +50,8 @@ pub struct LiquidationLevel {
 
 /// Estimated liquidation levels of one instrument, drawn as price bands over a chart.
 ///
-/// The Host bounds `size_decimals` to `0..=100`. A level with bounds not finite and ascending, or a size not finite
-/// and non-negative, makes the components draw no band.
+/// Sizes are estimates, written shortened in the locale's scales (`12.5M USDT`). A level with bounds not finite and
+/// ascending, or a size not finite and non-negative, makes the components draw no band.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
 #[prop(exact)]
 pub struct LiquidationLevels {
@@ -59,8 +59,6 @@ pub struct LiquidationLevels {
     pub as_of: SharedString,
     /// Code of the asset the sizes count, such as `USDT` for notional or `BTC` for contracts in the base asset.
     pub size_asset: SharedString,
-    /// Decimal places of `size_asset`.
-    pub size_decimals: u16,
     /// The ranges, in tool order.
     pub levels: Vec<LiquidationLevel>,
 }
