@@ -54,7 +54,7 @@ fn short_date(date: &str) -> String {
     date.get(2..10).unwrap_or(date).to_owned()
 }
 
-const GROWS: [f32; 11] = [1.5, 0.9, 0.8, 0.8, 1.0, 1.4, 0.8, 1.0, 0.8, 0.8, 0.9];
+const GROWS: [f32; 11] = [1.4, 0.9, 0.8, 0.8, 1.25, 1.4, 0.8, 1.0, 0.8, 0.8, 0.85];
 
 /// Code and issuer, kind, strike, call level, expiry, outstanding share (with a bar), premium, effective gearing,
 /// implied volatility, last price and today's change, under a kind filter with counts.

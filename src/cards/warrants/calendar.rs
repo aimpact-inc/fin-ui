@@ -131,41 +131,44 @@ pub fn CalledCalendar(props: CalledCalendarProps, _cx: Scope<NoEvent>) -> impl I
                     })
                     .collect::<Vec<_>>(),
             );
-            let grid = weeks(&month.month).into_iter().map(|week| {
-                view().app_class(cls("flex-row gap-1")).children(
-                    week.iter()
-                        .map(|slot| {
-                            let cell = view().flex_grow(1.0).basis(px(0.0)).app_class(cls("h-11"));
-                            match slot {
-                                None => cell,
-                                Some(day) => {
-                                    let count = count_on(month, *day);
-                                    let (bg, ink) = shade(count.unwrap_or(0), most);
-                                    cell.app_class(classes(format!(
-                                        "h-11 justify-between rounded-md px-1.5 py-1 {bg}"
-                                    )))
-                                    .child(text(day.to_string()).app_class(classes(format!(
-                                        "text-xs tabular-nums opacity-80 {ink}"
-                                    ))))
-                                    .child(
-                                        text(
-                                            count
-                                                .filter(|c| *c > 0)
-                                                .map(|c| c.to_string())
-                                                .unwrap_or_default(),
-                                        )
-                                        .app_class(
-                                            classes(format!(
+            let grid =
+                weeks(&month.month).into_iter().map(|week| {
+                    view().app_class(cls("flex-row gap-1")).children(
+                        week.iter()
+                            .map(|slot| {
+                                // Every slot carries the same padding, so a padded day and an empty slot share a row evenly.
+                                let cell = view()
+                                    .flex_grow(1.0)
+                                    .basis(px(0.0))
+                                    .app_class(cls("h-11 px-1.5 py-1"));
+                                match slot {
+                                    None => cell,
+                                    Some(day) => {
+                                        let count = count_on(month, *day);
+                                        let (bg, ink) = shade(count.unwrap_or(0), most);
+                                        cell.app_class(classes(format!(
+                                            "h-11 justify-between rounded-md px-1.5 py-1 {bg}"
+                                        )))
+                                        .child(text(day.to_string()).app_class(classes(format!(
+                                            "text-xs tabular-nums opacity-80 {ink}"
+                                        ))))
+                                        .child(
+                                            text(
+                                                count
+                                                    .filter(|c| *c > 0)
+                                                    .map(|c| c.to_string())
+                                                    .unwrap_or_default(),
+                                            )
+                                            .app_class(classes(format!(
                                                 "self-end text-sm font-semibold tabular-nums {ink}"
-                                            )),
-                                        ),
-                                    )
+                                            ))),
+                                        )
+                                    }
                                 }
-                            }
-                        })
-                        .collect::<Vec<_>>(),
-                )
-            });
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                });
             view()
                 .app_class(cls("gap-2"))
                 .child(segmented(options, chosen))
