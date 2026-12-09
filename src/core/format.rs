@@ -424,29 +424,48 @@ pub fn format_figure(figure: Figure, locale: Locale) -> String {
     )
 }
 
+/// `value` rounded to exactly `places` decimals and grouped, trailing zeros kept: a `−` before a negative value
+/// that survives rounding, and a `+` before a positive one when `signed`.
+fn fixed(value: f64, places: usize, signed: bool, locale: Locale) -> String {
+    let rounded = to_fixed_number(value.abs(), places);
+    let sign = if value < 0.0 && rounded > 0.0 {
+        "−"
+    } else if signed && rounded > 0.0 {
+        "+"
+    } else {
+        ""
+    };
+    let mut digits = format_number(rounded, locale);
+    let shown = digits.split_once('.').map(|(_, fraction)| fraction.len());
+    if shown.is_none() && places > 0 {
+        digits.push('.');
+    }
+    digits.extend(std::iter::repeat_n('0', places - shown.unwrap_or(0)));
+    format!("{sign}{digits}")
+}
+
 /// Formats a sum of money in ones of its currency, as a statement shows it: never shortened, grouped, always two
 /// decimals (`8,412.60`). `signed` writes a `+` before a gain, as a gain or loss column does; a loss always has its
 /// `−`. Missing is [`NO_VALUE`].
 #[must_use]
 pub fn format_money(value: Option<f64>, signed: bool, locale: Locale) -> String {
-    let Some(value) = value else {
-        return NO_VALUE.to_owned();
-    };
-    let cents = to_fixed_number(value.abs(), 2);
-    let sign = if value < 0.0 && cents > 0.0 {
-        "−"
-    } else if signed && cents > 0.0 {
-        "+"
-    } else {
-        ""
-    };
-    let digits = format_number(cents, locale);
-    let padded = match digits.split_once('.') {
-        Some((_, fraction)) if fraction.len() == 1 => format!("{digits}0"),
-        Some(_) => digits,
-        None => format!("{digits}.00"),
-    };
-    format!("{sign}{padded}")
+    value.map_or_else(
+        || NO_VALUE.to_owned(),
+        |value| fixed(value, 2, signed, locale),
+    )
+}
+
+/// Formats a rate already in percent with exactly `places` decimals and its sign always written: a funding rate of
+/// `0.01` at 4 places is `+0.0100%`, `-0.005` is `−0.0050%`, and zero is `0.0000%`.
+///
+/// Unlike [`Measure::Percent`] it keeps trailing zeros, so rates line up, and has no `<0.01%` floor, which would
+/// hide a typical funding rate. It is a level, not a change, so it carries no ▲ / ▼ mark.
+#[must_use]
+pub fn format_signed_percent(value: Option<f64>, places: u8, locale: Locale) -> String {
+    value.map_or_else(
+        || NO_VALUE.to_owned(),
+        |value| format!("{}%", fixed(value, usize::from(places), true, locale)),
+    )
 }
 
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]

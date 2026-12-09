@@ -628,3 +628,115 @@ pub const fn disclosures(locale: Locale) -> &'static DisclosureLabels {
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_DISCLOSURES,
     }
 }
+
+use super::spec::ContractKind;
+
+/// Localized labels of a crypto quote. The `*_term` definitions are the tooltips of the terms that need one.
+#[derive(Debug)]
+pub struct QuoteLabels {
+    pub spot: &'static str,
+    pub perpetual: &'static str,
+    pub future: &'static str,
+    pub change_24h: &'static str,
+    pub high_24h: &'static str,
+    pub low_24h: &'static str,
+    pub volume_24h: &'static str,
+    pub turnover_24h: &'static str,
+    pub mark: &'static str,
+    pub index: &'static str,
+    pub funding: &'static str,
+    pub next_funding: &'static str,
+    pub open_interest: &'static str,
+    pub mark_term: &'static str,
+    pub index_term: &'static str,
+    pub funding_term: &'static str,
+}
+
+impl QuoteLabels {
+    /// The label of a contract kind.
+    #[must_use]
+    pub const fn contract(&self, kind: ContractKind) -> &'static str {
+        match kind {
+            ContractKind::Spot => self.spot,
+            ContractKind::Perpetual => self.perpetual,
+            ContractKind::Future => self.future,
+        }
+    }
+}
+
+static EN_QUOTE: QuoteLabels = QuoteLabels {
+    spot: "Spot",
+    perpetual: "Perpetual",
+    future: "Future",
+    change_24h: "24h",
+    high_24h: "24h high",
+    low_24h: "24h low",
+    volume_24h: "24h volume",
+    turnover_24h: "24h turnover",
+    mark: "Mark",
+    index: "Index",
+    funding: "Funding",
+    next_funding: "Next funding",
+    open_interest: "Open interest",
+    mark_term: "The price margin and liquidation use",
+    index_term: "Average spot price across venues",
+    funding_term: "Paid between longs and shorts each interval; positive: longs pay",
+};
+
+static ZH_HANS_QUOTE: QuoteLabels = QuoteLabels {
+    spot: "现货",
+    perpetual: "永续",
+    future: "交割",
+    change_24h: "24小时",
+    high_24h: "24小时最高",
+    low_24h: "24小时最低",
+    volume_24h: "24小时成交量",
+    turnover_24h: "24小时成交额",
+    mark: "标记价格",
+    index: "指数价格",
+    funding: "资金费率",
+    next_funding: "距下次结算",
+    open_interest: "持仓量",
+    mark_term: "计算保证金与强平所用的价格",
+    index_term: "多家交易所现货价格的均值",
+    funding_term: "多空双方每期互付；为正时多头支付空头",
+};
+
+// A const, so that zh-HK can take it as the base of a struct update.
+const ZH_HANT_QUOTE: QuoteLabels = QuoteLabels {
+    spot: "現貨",
+    perpetual: "永續",
+    future: "交割",
+    change_24h: "24小時",
+    high_24h: "24小時最高",
+    low_24h: "24小時最低",
+    volume_24h: "24小時成交量",
+    turnover_24h: "24小時成交額",
+    mark: "標記價格",
+    index: "指數價格",
+    funding: "資金費率",
+    next_funding: "距下次結算",
+    open_interest: "未平倉量",
+    mark_term: "計算保證金與強平所用的價格",
+    index_term: "多家交易所現貨價格的均值",
+    funding_term: "多空雙方每期互付；為正時多頭支付空頭",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_QUOTE: QuoteLabels = QuoteLabels {
+    future: "期貨",
+    open_interest: "未平倉合約",
+    mark_term: "計算保證金及強制平倉所用的價格",
+    ..ZH_HANT_QUOTE
+};
+
+/// Looks up the crypto quote labels for a display locale.
+#[must_use]
+pub const fn quote_labels(locale: Locale) -> &'static QuoteLabels {
+    match locale {
+        Locale::En => &EN_QUOTE,
+        Locale::ZhHans => &ZH_HANS_QUOTE,
+        Locale::ZhHant => &ZH_HANT_QUOTE,
+        Locale::ZhHk => &ZH_HK_QUOTE,
+    }
+}

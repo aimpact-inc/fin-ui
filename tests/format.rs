@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use fin_ui::core::format::{
     AmountUnit, ChangeUnit, Comparison, Delta, Direction, Figure, Locale, Measure, NO_VALUE,
     figure_value, format_change, format_difference, format_figure, format_percent_change,
-    spoken_digits,
+    format_signed_percent, spoken_digits,
 };
 use serde_json::{Map, Value as Json, json};
 
@@ -231,4 +231,19 @@ fn spoken_digits_write_out_subscript_zero_counts() {
     assert_eq!(spoken_digits(&delta.text).as_deref(), Some("▲ +0.00000012"));
     let plain = format_figure(Figure::new(price, Some(0.000_183)), Locale::En);
     assert_eq!(spoken_digits(&plain), None);
+}
+
+#[test]
+fn signed_percent_keeps_its_places_and_sign() {
+    let rate = |value| format_signed_percent(value, 4, Locale::En);
+    assert_eq!(rate(Some(0.01)), "+0.0100%");
+    assert_eq!(rate(Some(-0.005)), "−0.0050%");
+    // No <0.01% floor, and a level that rounds to nothing has no sign.
+    assert_eq!(rate(Some(0.0003)), "+0.0003%");
+    assert_eq!(rate(Some(-0.00001)), "0.0000%");
+    assert_eq!(rate(Some(0.0)), "0.0000%");
+    // An exact binary tie rounds away from zero, as toFixed does.
+    assert_eq!(rate(Some(0.03125)), "+0.0313%");
+    assert_eq!(rate(Some(1.5)), "+1.5000%");
+    assert_eq!(rate(None), NO_VALUE);
 }

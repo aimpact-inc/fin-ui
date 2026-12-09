@@ -12,6 +12,7 @@ use nsh_core::prelude::*;
 
 pub use crate::base::{AsOf, AsOfProps};
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
+pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
     EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
 };
@@ -49,6 +50,7 @@ fn native(registry: &mut Registry) {
     registry.register::<EventTimelineCard>();
     registry.register::<ChangeListCard>();
     registry.register::<ValuationSensitivityCard>();
+    registry.register::<CryptoQuote>();
     registry.register::<Sankey>();
     registry.register::<PriceChart>();
     registry.register::<PriceTrendChart>();

@@ -1,7 +1,7 @@
 import { mount, Scroll, Text, View } from "nsh";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
-  ChangeListCard, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
+  ChangeListCard, CryptoQuote, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures.ts";
@@ -61,6 +61,38 @@ const PERP_BARS = Array.from({ length: 192 }, (_, h) => {
     openInterest: 5.2e9 + 3e8 * Math.sin(h / 40),
   };
 });
+
+/** A perpetual with every field, and a spot pair whose tiny price writes its zeros as a subscript. */
+const BTC_PERP = {
+  asOf: "2026-12-04T00:00:48Z",
+  pair: { base: "BTC", quote: "USDT", venue: "Binance", contract: "perpetual" },
+  priceDigits: 6,
+  baseDecimals: 2,
+  last: 97_412.3,
+  open24h: 96_180.1,
+  high24h: 98_020,
+  low24h: 95_744.5,
+  baseVolume24h: 182_345.678,
+  quoteVolume24h: 17_612_000_000,
+  mark: 97_410.87,
+  index: 97_405.12,
+  fundingRatePercent: 0.01,
+  nextFundingTime: "2026-12-04T08:00:00Z",
+  openInterest: 8_420_000_000,
+} as const;
+
+const PEPE_SPOT = {
+  asOf: "2026-12-04T00:00:48Z",
+  pair: { base: "PEPE", quote: "USDT", venue: "OKX", contract: "spot" },
+  priceDigits: 4,
+  baseDecimals: 0,
+  last: 0.00001834,
+  open24h: 0.00001912,
+  high24h: 0.00001951,
+  low24h: 0.00001802,
+  baseVolume24h: 4_812_330_000_000,
+  quoteVolume24h: 89_120_000,
+} as const;
 
 const PERP_PANES = [
   { key: "funding", label: "资金费率" },
@@ -147,6 +179,10 @@ function App() {
             labelClass="text-xs text-muted-foreground"
             tagClass="bg-muted px-1 rounded-sm"
           />
+        </Frame>
+        <Frame title="加密报价">
+          <CryptoQuote snapshot={BTC_PERP} now="2026-12-04T00:00:48Z" locale={locale} />
+          <CryptoQuote snapshot={PEPE_SPOT} locale={locale} />
         </Frame>
         <Frame title="BTC-USDT 永续 · 1 小时" asOf="2026-12-04">
           <KLine

@@ -5,7 +5,7 @@ mod golden;
 use fin_ui::base::Locale;
 use fin_ui::cards::{
     data::*,
-    labels::{disclosures, labels},
+    labels::{disclosures, labels, quote_labels},
     spec::*,
 };
 use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
@@ -543,4 +543,177 @@ fn disclosure_events_read_and_label_in_every_locale() {
             "其他股東 / 公眾"
         ]
     );
+}
+
+fn perpetual_quote() -> Value {
+    json!({
+        "asOf": "2026-12-04T00:00:48Z",
+        "pair": { "base": "BTC", "quote": "USDT", "venue": "Binance", "contract": "perpetual" },
+        "priceDigits": 6, "baseDecimals": 2,
+        "last": 97_412.3, "open24h": 96_180.1, "high24h": 98_020.0, "low24h": 95_744.5,
+        "baseVolume24h": 182_345.678, "quoteVolume24h": 17_612_000_000.0,
+        "mark": 97_410.87, "index": 97_405.12, "fundingRatePercent": 0.01,
+        "nextFundingTime": "2026-12-04T08:00:00Z", "openInterest": 8_420_000_000.0
+    })
+}
+
+#[test]
+fn pairs_decode_every_contract_kind_with_localized_labels() {
+    let pair: Pair = decode(&json!({
+        "base": "ETH", "quote": "BTC", "venue": "Deribit", "contract": "future", "expiry": "2026-12-25"
+    }));
+    assert_eq!(
+        (pair.quote.as_str(), pair.contract, pair.expiry.as_deref()),
+        ("BTC", ContractKind::Future, Some("2026-12-25"))
+    );
+    let kinds: Vec<ContractKind> = ["spot", "perpetual", "future"]
+        .iter()
+        .map(|kind| decode(&json!(kind)))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ContractKind::Spot,
+            ContractKind::Perpetual,
+            ContractKind::Future
+        ]
+    );
+    let words = |locale: Locale| {
+        kinds
+            .iter()
+            .map(|&kind| quote_labels(locale).contract(kind))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(words(Locale::En), ["Spot", "Perpetual", "Future"]);
+    assert_eq!(words(Locale::ZhHans), ["现货", "永续", "交割"]);
+    assert_eq!(words(Locale::ZhHant), ["現貨", "永續", "交割"]);
+    assert_eq!(words(Locale::ZhHk), ["現貨", "永續", "期貨"]);
+}
+
+#[test]
+fn pairs_reject_unknown_contracts_and_members() {
+    let pair = |value: Value| from_json::<Pair>(&value).is_err();
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "venue": "OKX", "contract": "option" })
+    ));
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "venue": "OKX", "contract": "spot", "currency": "USD" })
+    ));
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "contract": "spot" })
+    ));
+}
+
+#[test]
+fn perpetual_quote_writes_every_field() {
+    let model = quote_model(&decode(&perpetual_quote()), None, Locale::En);
+    assert_eq!(
+        model,
+        QuoteModel {
+            pair: "BTC/USDT".into(),
+            venue: "Binance".into(),
+            contract: "Perpetual".into(),
+            last: "97,412.3".into(),
+            change: Delta {
+                direction: Some(Direction::Up),
+                text: "▲ +1,232.2".into()
+            },
+            change_percent: Delta {
+                direction: Some(Direction::Up),
+                text: "▲ +1.281%".into()
+            },
+            high: "98,020".into(),
+            low: "95,744.5".into(),
+            base_volume: "182,345.67 BTC".into(),
+            quote_volume: "17.61B USDT".into(),
+            mark: Some("97,410.9".into()),
+            index: Some("97,405.1".into()),
+            funding: Some("+0.0100%".into()),
+            next_funding: Some("08:00 UTC".into()),
+            open_interest: Some("8.42B USDT".into()),
+        }
+    );
+}
+
+#[test]
+fn spot_quote_renders_no_perpetual_fields() {
+    let mut snapshot = perpetual_quote();
+    let object = snapshot.as_object_mut().unwrap();
+    for field in [
+        "mark",
+        "index",
+        "fundingRatePercent",
+        "nextFundingTime",
+        "openInterest",
+    ] {
+        object.remove(field);
+    }
+    object["pair"]["contract"] = json!("spot");
+    let model = quote_model(
+        &decode(&snapshot),
+        Some("2026-12-04T00:00:48Z"),
+        Locale::ZhHans,
+    );
+    assert_eq!(model.contract, "现货");
+    assert_eq!(
+        [
+            model.mark,
+            model.index,
+            model.funding,
+            model.next_funding,
+            model.open_interest
+        ],
+        [None, None, None, None, None]
+    );
+}
+
+#[test]
+fn funding_countdown_counts_from_the_time_the_app_passes() {
+    assert_eq!(
+        countdown("2026-12-04T08:00:00Z", "2026-12-04T00:00:48Z").as_deref(),
+        Some("07:59:12")
+    );
+    // Across midnight, and past a day.
+    assert_eq!(
+        countdown("2026-12-05T00:00:00Z", "2026-12-04T23:59:59Z").as_deref(),
+        Some("00:00:01")
+    );
+    assert_eq!(
+        countdown("2026-12-05T02:00:00Z", "2026-12-04T00:00:00Z").as_deref(),
+        Some("26:00:00")
+    );
+    // A funding already passed does not count up.
+    assert_eq!(
+        countdown("2026-12-04T08:00:00Z", "2026-12-04T08:00:05Z").as_deref(),
+        Some("00:00:00")
+    );
+    assert_eq!(
+        countdown("2026-12-04T08:00:00+08:00", "2026-12-04T00:00:00Z"),
+        None
+    );
+    let model = quote_model(
+        &decode(&perpetual_quote()),
+        Some("2026-12-04T00:00:48Z"),
+        Locale::En,
+    );
+    assert_eq!(model.next_funding.as_deref(), Some("07:59:12"));
+}
+
+#[test]
+fn tiny_prices_speak_their_zeros() {
+    let mut snapshot = perpetual_quote();
+    snapshot["last"] = json!(0.00000183);
+    snapshot["open24h"] = json!(0.00000171);
+    let model = quote_model(&decode(&snapshot), None, Locale::En);
+    assert_eq!(model.last, "0.0₅183");
+    assert_eq!(
+        Locale::En.spoken(&model.last).as_deref(),
+        Some("0.00000183")
+    );
+    assert_eq!(
+        Locale::En.spoken(&model.change.text).as_deref(),
+        Some("▲ +0.00000012")
+    );
+    assert_eq!(Locale::En.spoken("97,412.3"), None);
+    assert_eq!(Locale::ZhHk.spoken("").as_deref(), Some("無數據"));
 }
