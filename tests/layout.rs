@@ -2015,3 +2015,190 @@ mod book_tests {
         );
     }
 }
+
+mod ladder_tests {
+    use fin_ui::core::book::{Depth, Level, Side};
+
+    fn book() -> Depth {
+        let levels = |pairs: &[(f64, f64)]| -> Vec<Level> {
+            pairs
+                .iter()
+                .map(|&(price, quantity)| Level { price, quantity })
+                .collect()
+        };
+        Depth::new(
+            &levels(&[(100.0, 1.0), (99.0, 2.0), (98.0, 3.0)]),
+            &levels(&[(101.0, 1.5), (102.0, 0.5)]),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_ladder_runs_asks_down_to_the_best_then_bids_out() {
+        let book = book();
+        assert_eq!(
+            book.ladder(usize::MAX),
+            [
+                (Side::Ask, 1),
+                (Side::Ask, 0),
+                (Side::Bid, 0),
+                (Side::Bid, 1),
+                (Side::Bid, 2)
+            ]
+        );
+        assert_eq!(book.max_cum_base_within(usize::MAX), 6.0);
+    }
+
+    #[test]
+    fn a_capped_ladder_keeps_the_nearest_levels_and_scales_to_them() {
+        let book = book();
+        assert_eq!(
+            book.ladder(1),
+            [(Side::Ask, 0), (Side::Bid, 0)],
+            "one level a side"
+        );
+        assert_eq!(book.cum_base_within(Side::Bid, 2), Some(3.0));
+        assert_eq!(book.cum_base_within(Side::Ask, 2), Some(2.0));
+        assert_eq!(book.max_cum_base_within(2), 3.0);
+        assert_eq!(book.cum_base_within(Side::Bid, 0), None);
+        assert_eq!(book.max_cum_base_within(0), 0.0);
+    }
+}
+
+mod chips_tests {
+    use fin_ui::core::chips::{ChipError, Chips, CostLevel};
+
+    use super::assert_approx;
+
+    fn levels(pairs: &[(f64, f64)]) -> Vec<CostLevel> {
+        pairs
+            .iter()
+            .map(|&(price, share)| CostLevel { price, share })
+            .collect()
+    }
+
+    #[test]
+    fn shares_weigh_against_their_total_and_profit_is_below_the_price() {
+        // Percents summing to 50, not 100: each counts against the total.
+        let chips = Chips::new(&levels(&[(9.0, 10.0), (10.0, 15.0), (11.0, 25.0)]), 10.0).unwrap();
+        let shares: Vec<f64> = chips.levels.iter().map(|l| l.share).collect();
+        assert_eq!(shares, [0.2, 0.3, 0.5]);
+        // The level at the current price breaks even: only the 9.0 level is in profit.
+        assert_approx(chips.profitable, 0.2, 1e-12);
+        assert_approx(
+            chips.average_cost,
+            9.0 * 0.2 + 10.0 * 0.3 + 11.0 * 0.5,
+            1e-12,
+        );
+        assert_eq!(chips.max_share, 0.5);
+    }
+
+    #[test]
+    fn a_price_beyond_the_levels_puts_every_holding_in_profit_or_none() {
+        let pairs = [(9.0, 1.0), (10.0, 0.0), (11.0, 3.0)];
+        assert_eq!(Chips::new(&levels(&pairs), 12.0).unwrap().profitable, 1.0);
+        assert_eq!(Chips::new(&levels(&pairs), 8.0).unwrap().profitable, 0.0);
+    }
+
+    #[test]
+    fn a_distribution_it_cannot_read_is_rejected() {
+        let ok = levels(&[(9.0, 1.0), (10.0, 2.0)]);
+        assert_eq!(Chips::new(&[], 10.0), Err(ChipError::Empty));
+        assert_eq!(Chips::new(&ok, 0.0), Err(ChipError::InvalidPrice));
+        assert_eq!(Chips::new(&ok, f64::NAN), Err(ChipError::InvalidPrice));
+        assert_eq!(
+            Chips::new(&levels(&[(9.0, 1.0), (10.0, f64::INFINITY)]), 10.0),
+            Err(ChipError::NonFinite { index: 1 })
+        );
+        assert_eq!(
+            Chips::new(&levels(&[(9.0, -1.0)]), 10.0),
+            Err(ChipError::OutOfRange { index: 0 })
+        );
+        assert_eq!(
+            Chips::new(&levels(&[(0.0, 1.0)]), 10.0),
+            Err(ChipError::OutOfRange { index: 0 })
+        );
+        // A repeated price is out of order too.
+        assert_eq!(
+            Chips::new(&levels(&[(9.0, 1.0), (9.0, 1.0)]), 10.0),
+            Err(ChipError::Unsorted { index: 1 })
+        );
+        assert_eq!(
+            Chips::new(&levels(&[(9.0, 0.0), (10.0, 0.0)]), 10.0),
+            Err(ChipError::NoHoldings)
+        );
+    }
+}
+
+mod marker_tests {
+    use fin_ui::core::kline::{Session, marker_bar};
+
+    #[test]
+    fn a_trading_marker_sits_on_its_session_and_a_closed_day_has_none() {
+        let dates = ["2026-12-23", "2026-12-24", "2026-12-28"];
+        assert_eq!(
+            marker_bar(&dates, "2026-12-24", Session::TradingDay),
+            Some(1)
+        );
+        assert_eq!(marker_bar(&dates, "2026-12-25", Session::TradingDay), None);
+        assert_eq!(marker_bar(&dates, "2026-12-22", Session::TradingDay), None);
+    }
+
+    #[test]
+    fn a_continuous_date_is_the_first_bar_of_its_utc_day() {
+        let hours = [
+            "2026-12-15T22:00:00Z",
+            "2026-12-16T02:00:00Z",
+            "2026-12-16T06:00:00Z",
+        ];
+        assert_eq!(
+            marker_bar(&hours, "2026-12-16", Session::Continuous),
+            Some(1)
+        );
+        assert_eq!(marker_bar(&hours, "2026-12-17", Session::Continuous), None);
+        assert_eq!(marker_bar(&hours, "2026-02-30", Session::Continuous), None);
+    }
+
+    #[test]
+    fn a_continuous_timestamp_sits_on_the_bar_whose_interval_holds_it() {
+        // Four-hour bars with the 08:00 bar missing.
+        let bars = [
+            "2026-12-04T00:00:00Z",
+            "2026-12-04T04:00:00Z",
+            "2026-12-04T12:00:00Z",
+        ];
+        let at = |time| marker_bar(&bars, time, Session::Continuous);
+        assert_eq!(at("2026-12-04T05:30:00Z"), Some(1));
+        assert_eq!(
+            at("2026-12-04T15:59:59Z"),
+            Some(2),
+            "the last bar keeps one interval"
+        );
+        assert_eq!(at("2026-12-04T09:00:00Z"), None, "in the gap");
+        assert_eq!(at("2026-12-04T16:00:00Z"), None, "after the last bar");
+        assert_eq!(at("2026-12-03T23:00:00Z"), None, "before the first bar");
+        // A lone bar holds its own time only.
+        let lone = ["2026-12-04T00:00:00Z"];
+        assert_eq!(
+            marker_bar(&lone, "2026-12-04T00:00:00Z", Session::Continuous),
+            Some(0)
+        );
+        assert_eq!(
+            marker_bar(&lone, "2026-12-04T00:30:00Z", Session::Continuous),
+            None
+        );
+    }
+}
+
+mod next_unlock_tests {
+    use fin_ui::core::layout::next_unlock;
+    use fin_ui::core::stats::Date;
+
+    #[test]
+    fn the_next_unlock_is_the_first_after_the_snapshot() {
+        let date = |iso| Date::from_iso(iso).unwrap();
+        let unlocks = [date("2026-11-16"), date("2026-12-08"), date("2026-12-16")];
+        assert_eq!(next_unlock(date("2026-12-08"), &unlocks), Some(2));
+        assert_eq!(next_unlock(date("2026-12-16"), &unlocks), None);
+    }
+}

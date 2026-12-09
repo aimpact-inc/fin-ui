@@ -12,6 +12,7 @@ pub mod margin_summary;
 pub mod metric_compare;
 pub mod metric_table;
 pub mod options;
+pub mod order_book;
 pub mod portfolio;
 pub mod position_table;
 pub mod print;

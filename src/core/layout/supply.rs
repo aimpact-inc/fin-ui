@@ -128,6 +128,13 @@ pub fn unlocking_within(
     })
 }
 
+/// The index of the first of `unlocks` (dates in schedule order) after `as_of`, the next unlock: the same "after"
+/// [`unlocking_within`] counts from. `None` when every unlock is on or before `as_of`.
+#[must_use]
+pub fn next_unlock(as_of: Date, unlocks: &[Date]) -> Option<usize> {
+    unlocks.iter().position(|&date| as_of.days_until(date) > 0)
+}
+
 /// Each unlock's percent of the circulating supply (`2.5` is 2.5%); `None` for every row when circulating is
 /// unknown or zero.
 ///

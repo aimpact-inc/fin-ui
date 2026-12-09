@@ -6,12 +6,14 @@
 //! members emit explicit null; optional members use `skip_none` to omit absent values.
 
 mod book;
+mod chips;
 mod companies;
 pub mod contract;
 mod crypto;
 mod derivatives;
 mod funding;
 mod limits;
+mod markers;
 mod props;
 mod signals;
 mod snapshots;
@@ -21,11 +23,13 @@ mod valuation;
 mod wire;
 
 pub use book::*;
+pub use chips::*;
 pub use companies::*;
 pub use crypto::*;
 pub use derivatives::*;
 pub use funding::*;
 pub use limits::*;
+pub use markers::*;
 pub use props::*;
 pub use signals::*;
 pub use snapshots::*;

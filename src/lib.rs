@@ -85,6 +85,9 @@ pub use crate::charts::funding::{
 };
 // Order-book depth.
 pub use crate::charts::depth::{DepthChart, DepthChartProps};
+// Order book ladder, chip distribution (#25).
+pub use crate::cards::order_book::{OrderBook, OrderBookProps};
+pub use crate::charts::chips::{ChipDistribution, ChipDistributionProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
@@ -170,4 +173,7 @@ fn native(registry: &mut Registry) {
     registry.register::<FundingMatrix>();
     // Order-book depth.
     registry.register::<DepthChart>();
+    // Order book ladder, chip distribution (#25).
+    registry.register::<OrderBook>();
+    registry.register::<ChipDistribution>();
 }
