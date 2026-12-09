@@ -710,7 +710,7 @@ mod tests {
 
 use crate::base::segmented;
 use crate::cards::spec::{PriceIndicator, PriceOverlay, PriceTrendSnapshot};
-use crate::charts::kline::{KLineIndicator, KLineOverlay, KLineProps, kline_view};
+use crate::charts::kline::{KLineIndicator, KLineOverlay, KLineProps, KLineSession, kline_view};
 
 /// The props of [`PriceTrendChart`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -842,8 +842,11 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
         .child(
             kline_view(
                 bars,
+                computed(Vec::new),
                 KLineProps {
                     data: Prop::new(Rows::from_columns(0, [])),
+                    session: Prop::new(KLineSession::Trading),
+                    panes: Prop::new(Vec::new()),
                     overlay: Prop::bind(move || overlay_of(OVERLAYS[overlay.get()])),
                     indicator: Prop::bind(move || pane_of(PANES[pane.get()])),
                     volume: Prop::new(true),

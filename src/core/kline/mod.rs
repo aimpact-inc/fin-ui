@@ -1,5 +1,5 @@
 //! Everything the chart computes, in plain Rust with no NSH types: [`Bar`]s, [`Viewport`], [`Scale`],
-//! trading-day date ticks, KLineChart-compatible technical [`indicators`], platform-neutral [`gesture`] recognition,
+//! trading-day date ticks and continuous-session UTC clock ticks, KLineChart-compatible technical [`indicators`], platform-neutral [`gesture`] recognition,
 //! and paintable [`layout`] geometry. The view paints what this module returns.
 
 #![warn(missing_docs)]
@@ -31,14 +31,14 @@ impl Point {
     }
 }
 
-pub use axis::{DateTick, DateTickKind, date_ticks};
-pub use bars::{Bar, Direction, bars_from_columns};
+pub use axis::{DateTick, DateTickKind, Session, UtcDateTime, date_ticks, time_ticks};
+pub use bars::{Bar, Direction, bars_from_columns, series_from_columns};
 pub use gesture::{Action, Claim, GestureOutput, GestureRecognizer, InputEvent, Key};
 pub use indicators::{BollOutput, Indicator, IndicatorOutput, KdjOutput, MacdOutput, compute};
 pub use layout::{
     Candle, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice, LayoutOptions, Pane,
-    PaneRatios, Polyline, PositionedDateTick, Readout, Rect, SeriesKind, Sign, Size, ValueTick,
-    VolumeBar, VolumePane, layout, readout,
+    PaneRatios, PaneSeries, Polyline, PositionedDateTick, Readout, Rect, SeriesKind, SeriesPane,
+    SeriesStyle, Sign, Size, ValueTick, VolumeBar, VolumePane, layout, readout,
 };
 pub use scale::{Scale, nice_ticks, target_ticks};
 pub use viewport::{Fling, Viewport};
