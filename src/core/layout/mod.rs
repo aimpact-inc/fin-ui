@@ -33,7 +33,8 @@ pub use scale::{
     LinearScale, LogScale, NiceTicks, Scale, nice_linear_ticks, nice_log_ticks, nice_number,
 };
 pub use supply::{
-    SupplyInput, SupplyLayout, SupplyTier, supply_layout, unlock_shares, unlocking_within,
+    SupplyInput, SupplyLayout, SupplyTier, next_unlock, supply_layout, unlock_shares,
+    unlocking_within,
 };
 pub use treemap::{TreemapRect, squarify};
 pub use valuation_band::{EpsPoint, ValuationBandLayout, ValuationBandLine, valuation_bands};

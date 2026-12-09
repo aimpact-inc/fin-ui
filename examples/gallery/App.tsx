@@ -15,6 +15,8 @@ import { TokenSupply, TokenUnlock } from "fin-ui";
 import { FundingDistribution, FundingMatrix, FundingRate } from "fin-ui";
 import type { LiquidationLevels, OrderBookSnapshot } from "fin-ui";
 import { DepthChart } from "fin-ui";
+import type { ChipDistributionSnapshot, KLineMarker } from "fin-ui";
+import { ChipDistribution, OrderBook, countText } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 
@@ -256,6 +258,54 @@ const PERP_LIQUIDATIONS: LiquidationLevels = {
   ],
 };
 
+/** Corporate actions and crossover signals on the daily bars of `w04`. */
+const TREND_MARKERS: KLineMarker[] = [
+  { date: "2026-08-20", event: "dividend", label: "派息 0.85" },
+  { date: "2026-09-15", signal: "long", label: "金叉" },
+  { date: "2026-10-13", event: "split", label: "拆股 1:2" },
+  { date: "2026-11-10", signal: "short", label: "死叉" },
+];
+
+/** Daily ARB-USDT bars from 2026-10-20 to 2026-12-20 UTC, past the next unlock of `TOKEN_SUPPLY`. */
+const ARB_BARS = Array.from({ length: 62 }, (_, d) => {
+  const price = (k: number) => 0.3 + 0.025 * Math.sin(k / 6) + 0.008 * Math.sin(k / 2);
+  const open = price(d - 1);
+  const close = price(d);
+  return {
+    date: new Date(Date.UTC(2026, 9, 20) + d * 86_400_000).toISOString(),
+    open,
+    high: Math.max(open, close) + 0.004,
+    low: Math.min(open, close) - 0.004,
+    close,
+    volume: 2.1e8 + 6e7 * Math.abs(Math.sin(d / 5)),
+  };
+});
+
+/** The chart frame's as-of date is its last bar's UTC day, which is after the unlock it marks. */
+const ARB_AS_OF = ARB_BARS[ARB_BARS.length - 1].date.slice(0, 10);
+
+/** The next unlock as a lock-up marker, mapped as `KLineMarker` documents: the first unlock dated after `asOf`. */
+const UNLOCK_MARKERS: KLineMarker[] = (() => {
+  const unlocks = TOKEN_SUPPLY.unlocks ?? [];
+  const next = unlocks.find((u) => u.date > TOKEN_SUPPLY.asOf);
+  if (!next) return [];
+  const amount = unlocks.filter((u) => u.date === next.date).reduce((sum, u) => sum + u.amount, 0);
+  return [{ date: next.date, event: "lockup", label: `解锁 ${countText(amount, locale)} ${TOKEN_SUPPLY.symbol}` }];
+})();
+
+/** A two-humped cost distribution from 8.40 to 12.16 CNY, the price at 10.20 between the humps. */
+const CHIPS: ChipDistributionSnapshot = {
+  asOf: "2026-12-08",
+  currency: "CNY",
+  priceDigits: 4,
+  price: 10.2,
+  levels: Array.from({ length: 48 }, (_, i) => {
+    const price = Math.round((8.4 + 0.08 * i) * 100) / 100;
+    const hump = (center: number, width: number, height: number) => height * Math.exp(-(((price - center) / width) ** 2));
+    return { price, percent: Math.round((hump(9.6, 0.45, 3.2) + hump(11.2, 0.35, 2.1) + 0.15) * 100) / 100 };
+  }),
+};
+
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
@@ -413,6 +463,45 @@ function App() {
             session="continuous"
             liquidations={PERP_LIQUIDATIONS}
             liquidationClass="fill-warning text-warning"
+            class="h-80"
+            upClass="fill-price-down stroke-price-down"
+            downClass="fill-price-up stroke-price-up"
+            flatClass="fill-muted-foreground stroke-muted-foreground"
+            seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+            gridClass="stroke-border"
+            crosshairClass="stroke-muted-foreground"
+            labelClass="text-xs text-muted-foreground"
+            tagClass="bg-muted px-1 rounded-sm"
+          />
+        </Frame>
+        <Frame title="BTC-USDT 永续 · 订单簿" asOf={BOOK.asOf}>
+          <OrderBook snapshot={BOOK} levels={10} locale={locale} />
+        </Frame>
+        <Frame title="筹码分布" asOf={CHIPS.asOf}>
+          <ChipDistribution snapshot={CHIPS} locale={locale} />
+        </Frame>
+        <Frame title="K 线 · 公司行动与信号" asOf={trend.snapshot.asOf}>
+          <KLine
+            data={trend.snapshot.bars}
+            markers={TREND_MARKERS}
+            markerClass="fill-chart-3 text-chart-3"
+            class="h-80"
+            upClass="fill-price-down stroke-price-down"
+            downClass="fill-price-up stroke-price-up"
+            flatClass="fill-muted-foreground stroke-muted-foreground"
+            seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+            gridClass="stroke-border"
+            crosshairClass="stroke-muted-foreground"
+            labelClass="text-xs text-muted-foreground"
+            tagClass="bg-muted px-1 rounded-sm"
+          />
+        </Frame>
+        <Frame title="ARB-USDT · 日线 · 解锁" asOf={ARB_AS_OF}>
+          <KLine
+            data={ARB_BARS}
+            session="continuous"
+            markers={UNLOCK_MARKERS}
+            markerClass="fill-chart-4 text-chart-4"
             class="h-80"
             upClass="fill-price-down stroke-price-down"
             downClass="fill-price-up stroke-price-up"

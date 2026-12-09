@@ -1,6 +1,7 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
 mod book;
+mod chips;
 mod derivatives;
 mod funding;
 mod quote;
@@ -11,6 +12,7 @@ mod tables;
 pub use book::{
     BookRowText, book_depth, book_row_text, distance_text, liquidation_bands, liquidation_size_text,
 };
+pub use chips::{ChipModel, chip_model};
 pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
     drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
@@ -29,7 +31,8 @@ pub use tables::{
 
 pub use signals::{bias_text, regime_inputs, signal_age_text, signal_value_text, snapshot_bias};
 pub use supply::{
-    SupplyModel, SupplyTierKind, SupplyTierText, UnlockRow, supply_model, unlock_rows,
+    SupplyModel, SupplyTierKind, SupplyTierText, UnlockRow, supply_model, unlock_marker,
+    unlock_rows,
 };
 
 use super::labels::labels;

@@ -9,6 +9,7 @@ pub mod bars;
 pub mod gesture;
 pub mod indicators;
 pub mod layout;
+pub mod markers;
 pub mod scale;
 pub mod viewport;
 
@@ -40,5 +41,6 @@ pub use layout::{
     PaneRatios, PaneSeries, Polyline, PositionedDateTick, Readout, Rect, SeriesKind, SeriesPane,
     SeriesStyle, Sign, Size, ValueTick, VolumeBar, VolumePane, layout, readout,
 };
+pub use markers::marker_bar;
 pub use scale::{Scale, nice_ticks, target_ticks};
 pub use viewport::{Fling, Viewport};

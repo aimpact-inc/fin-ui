@@ -2,12 +2,13 @@
 
 use nsh_core::prelude::*;
 
-use super::{amount_text, computed_percent_text, currency_text, percent_text};
+use super::{amount_text, computed_percent_text, count_text, currency_text, percent_text};
 use crate::base::Locale;
 use crate::cards::labels::supply;
-use crate::cards::spec::TokenSupplySnapshot;
+use crate::cards::spec::{EventType, KLineMarker, TokenSupplySnapshot};
 use crate::core::layout::{
-    LayoutError, SupplyInput, SupplyTier, supply_layout, unlock_shares, unlocking_within,
+    LayoutError, SupplyInput, SupplyTier, next_unlock, supply_layout, unlock_shares,
+    unlocking_within,
 };
 use crate::core::stats::Date;
 
@@ -158,4 +159,44 @@ pub fn unlock_rows(
             ),
         })
         .collect())
+}
+
+/// The next unlock of `snapshot` as a K-line marker: a lock-up expiry on the first unlock date after its `as_of`
+/// ([`next_unlock`]), labeled with every token released that day (`Unlock 92.65M ARB`). `None` without a schedule or
+/// with nothing ahead.
+///
+/// # Errors
+/// [`LayoutError::InvalidValue`] for a date that does not parse.
+pub fn unlock_marker(
+    snapshot: &TokenSupplySnapshot,
+    locale: Locale,
+) -> Result<Option<KLineMarker>, LayoutError> {
+    let unlocks = snapshot.unlocks.as_deref().unwrap_or_default();
+    let dates = unlocks
+        .iter()
+        .map(|u| date(&u.date))
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(next) = next_unlock(date(&snapshot.as_of)?, &dates) else {
+        return Ok(None);
+    };
+    let day = &unlocks[next].date;
+    let amount: f64 = unlocks
+        .iter()
+        .filter(|u| u.date == *day)
+        .map(|u| u.amount)
+        .sum();
+    Ok(Some(KLineMarker {
+        date: day.clone(),
+        event: Some(EventType::Lockup),
+        signal: None,
+        label: Some(
+            format!(
+                "{} {} {}",
+                supply(locale).unlock,
+                count_text(Some(amount), locale),
+                snapshot.symbol
+            )
+            .into(),
+        ),
+    }))
 }

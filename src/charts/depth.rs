@@ -78,7 +78,7 @@ impl Fit {
 }
 
 /// The fill colors of a bid and an ask (`price-up`, `price-down`) under `convention`.
-fn side_colors(convention: PriceConvention) -> (&'static str, &'static str) {
+pub(crate) fn side_colors(convention: PriceConvention) -> (&'static str, &'static str) {
     let color = |d| direction_class(Some(d), convention).trim_start_matches("text-");
     (color(Direction::Up), color(Direction::Down))
 }
@@ -184,14 +184,14 @@ fn legend(
         .children(banded.then(|| swatch("bg-warning/30".to_owned(), words.liquidation)))
 }
 
-fn stat(label: &'static str, value: String, value_class: String) -> View {
+pub(crate) fn stat(label: &'static str, value: String, value_class: String) -> View {
     view()
         .app_class(cls("flex-row items-baseline gap-1"))
         .child(text(label).app_class(cls("text-xs text-muted-foreground")))
         .child(text(value).app_class(owned(format!("text-xs tabular-nums {value_class}"))))
 }
 
-fn stat_line(label: &'static str, value: String) -> AnyElement {
+pub(crate) fn stat_line(label: &'static str, value: String) -> AnyElement {
     view()
         .app_class(cls(
             "min-h-4 flex-row flex-wrap items-baseline gap-x-3 gap-y-1",
@@ -202,7 +202,11 @@ fn stat_line(label: &'static str, value: String) -> AnyElement {
 
 /// Filling the book through the level under the pointer: its side and price, its distance from the mid, the
 /// average fill price and the size and value through it.
-fn row_line(words: &DepthLabels, row: &BookRowText, convention: PriceConvention) -> AnyElement {
+pub(crate) fn row_line(
+    words: &DepthLabels,
+    row: &BookRowText,
+    convention: PriceConvention,
+) -> AnyElement {
     let direction = if row.side == words.bid {
         Direction::Up
     } else {
@@ -229,7 +233,7 @@ fn row_line(words: &DepthLabels, row: &BookRowText, convention: PriceConvention)
 }
 
 /// What a screen reader says of the level under the pointer.
-fn spoken(words: &DepthLabels, row: &BookRowText) -> String {
+pub(crate) fn spoken(words: &DepthLabels, row: &BookRowText) -> String {
     format!(
         "{} {}, {} {}, {} {}, {} {}, {}",
         row.side,
