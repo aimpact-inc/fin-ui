@@ -1,4 +1,8 @@
-import { mount, Scroll, Text, View } from "nsh";
+import { mount, Scroll, Text, View, type JSX } from "nsh";
+import type {
+  CryptoQuoteSnapshot, KLinePaneSpec, Locale, MarginSummarySnapshot, PerformanceSnapshot, PositionSnapshot, RegimeSnapshot,
+  SankeyLinkSpec, SankeyNodeSpec, SignalSnapshot,
+} from "fin-ui";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
   ChangeListCard, CryptoQuote, EventTimelineCard, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
@@ -6,25 +10,25 @@ import {
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
-import { FIXTURES } from "./fixtures.ts";
+import { FIXTURES } from "./fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
-const locale = "zh-Hans" as const;
+const locale = "zh-Hans" as Locale;
 
 /** The frame an app puts around a widget body: its title and the data's date. */
-function Frame(props: { title: string; asOf?: string; children: unknown }) {
+function Frame(props: { title: string; asOf?: string; children?: JSX.Element }) {
   return (
     <View class="gap-3 rounded-xl border border-border bg-card p-4">
       <Text class="text-sm font-semibold text-card-foreground">{props.title}</Text>
       {props.children}
-      {props.asOf ? <Text class="text-xs text-muted-foreground">数据截至 {props.asOf}</Text> : null}
+      {props.asOf ? <AsOf date={props.asOf} locale={locale} /> : null}
     </View>
   );
 }
 
 const fx = (name: string) => FIXTURES[name]!;
 
-const FLOW_NODES = [
+const FLOW_NODES: SankeyNodeSpec[] = [
   { id: "rev", label: "营业收入" },
   { id: "cogs", label: "营业成本" },
   { id: "gross", label: "毛利", tone: "accent" },
@@ -34,9 +38,9 @@ const FLOW_NODES = [
   { id: "op", label: "营业利润", tone: "accent" },
   { id: "tax", label: "所得税" },
   { id: "net", label: "净利润", tone: "accent" },
-] as const;
+];
 
-const FLOW_LINKS = [
+const FLOW_LINKS: SankeyLinkSpec[] = [
   { source: "rev", target: "cogs", value: 895.7 },
   { source: "rev", target: "gross", value: 627.7 },
   { source: "gross", target: "sell", value: 121.3 },
@@ -65,7 +69,7 @@ const PERP_BARS = Array.from({ length: 192 }, (_, h) => {
 });
 
 /** A perpetual with every field, and a spot pair whose tiny price writes its zeros as a subscript. */
-const BTC_PERP = {
+const BTC_PERP: CryptoQuoteSnapshot = {
   asOf: "2026-12-04T00:00:48Z",
   pair: { base: "BTC", quote: "USDT", venue: "Binance", contract: "perpetual" },
   priceDigits: 6,
@@ -81,9 +85,9 @@ const BTC_PERP = {
   fundingRatePercent: 0.01,
   nextFundingTime: "2026-12-04T08:00:00Z",
   openInterest: 8_420_000_000,
-} as const;
+};
 
-const PEPE_SPOT = {
+const PEPE_SPOT: CryptoQuoteSnapshot = {
   asOf: "2026-12-04T00:00:48Z",
   pair: { base: "PEPE", quote: "USDT", venue: "OKX", contract: "spot" },
   priceDigits: 4,
@@ -94,12 +98,12 @@ const PEPE_SPOT = {
   low24h: 0.00001802,
   baseVolume24h: 4_812_330_000_000,
   quoteVolume24h: 89_120_000,
-} as const;
+};
 
-const PERP_PANES = [
+const PERP_PANES: KLinePaneSpec[] = [
   { key: "funding", label: "资金费率" },
   { key: "openInterest", label: "持仓量", kind: "line" },
-] as const;
+];
 
 const ASSETS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
 
@@ -123,7 +127,7 @@ const SECTOR_RETURNS = [
   [5.1, 11.8, 19.4, 26.5, 31.2],
 ];
 /** Signals an app computed for BTC-USDT perpetuals; the list and the gauge read the same snapshot. */
-const SIGNALS = {
+const SIGNALS: SignalSnapshot = {
   asOf: "2026-12-04T08:00:00Z",
   signals: [
     { direction: "long", category: "open_interest", name: "持仓量放大", timeframe: "4h", value: 6.8, kind: "percent", unit: "one", strength: 4, weight: 2, firedAt: "2026-12-04T06:00:00Z" },
@@ -131,10 +135,10 @@ const SIGNALS = {
     { direction: "long", category: "liquidation", name: "空头强平", timeframe: "1h", value: 3.2, kind: "amount", unit: "hundred_million", strength: 2, weight: 1, firedAt: "2026-12-04T07:42:00Z" },
     { direction: "long", category: "technical", name: "RSI", timeframe: "1d", value: 61.4, kind: "per_share", unit: "one", strength: 1, weight: 0.5, firedAt: "2026-12-02T00:00:00Z" },
   ],
-} as const;
+};
 
 /** 24-hour price and open-interest changes of perpetuals, open interest in USD. */
-const REGIMES = {
+const REGIMES: RegimeSnapshot = {
   asOf: "2026-12-04",
   assets: [
     { code: "BTC", priceChangePercent: 2.4, openInterestChangePercent: 5.1, openInterest: 5.2e10 },
@@ -146,7 +150,7 @@ const REGIMES = {
 };
 
 /** A derivatives account on 2026-12-08: two open perpetual positions, its margin and 120 days of value. */
-const POSITIONS = {
+const POSITIONS: PositionSnapshot = {
   asOf: "2026-12-08",
   settleAsset: "USDC",
   settleDecimals: 2,
@@ -161,9 +165,9 @@ const POSITIONS = {
       positionValue: 21.96, entryPrice: 0.00000175, markPrice: 0.00000183, unrealizedPnl: -0.96,
     },
   ],
-} as const;
+};
 
-const MARGIN = {
+const MARGIN: MarginSummarySnapshot = {
   asOf: "2026-12-08",
   settleAsset: "USDC",
   settleDecimals: 2,
@@ -174,7 +178,7 @@ const MARGIN = {
   marginUsagePercent: 54.4,
 };
 
-const PERFORMANCE = {
+const PERFORMANCE: PerformanceSnapshot = {
   asOf: "2026-12-08",
   settleAsset: "USDC",
   settleDecimals: 2,

@@ -371,6 +371,10 @@ fn zh_hk_uses_hong_kong_terms_over_zh_hant() {
     assert_eq!(locale.no_value(), "無數據");
     assert_eq!(locale.as_of("2025-12-31"), "數據截至 2025-12-31");
     assert_eq!(
+        locale.as_of("2026-12-04T08:00:00Z"),
+        "數據截至 2026-12-04 08:00 UTC"
+    );
+    assert_eq!(
         fin_ui::base::PriceConvention::resolve(None, locale),
         fin_ui::base::PriceConvention::GreenUp
     );

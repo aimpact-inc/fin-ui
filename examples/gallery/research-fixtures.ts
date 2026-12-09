@@ -1,5 +1,24 @@
+import type {
+  AnalystSnapshot, DividendHistorySnapshot, IntradaySnapshot, MoneyFlowSnapshot, NewsSnapshot, PeerTableSnapshot, QuoteSnapshot,
+  ScatterSnapshot, TreemapSnapshot, ValuationHistorySnapshot, WaterfallSnapshot,
+} from "fin-ui";
+
+export interface ResearchFixtures {
+  quote: QuoteSnapshot;
+  analyst: AnalystSnapshot;
+  news: NewsSnapshot;
+  treemap: TreemapSnapshot;
+  peers: PeerTableSnapshot;
+  waterfall: WaterfallSnapshot;
+  peBand: ValuationHistorySnapshot;
+  scatter: ScatterSnapshot;
+  moneyFlow: MoneyFlowSnapshot;
+  intraday: IntradaySnapshot;
+  dividends: DividendHistorySnapshot;
+}
+
 /** Sample research data for the gallery, in English or Chinese names (the data tool's own words). */
-export function researchFixtures(lang: "en" | "zh") {
+export function researchFixtures(lang: "en" | "zh"): ResearchFixtures {
   const n = (en: string, zh: string) => (lang === "en" ? en : zh);
   let seed = 11;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
@@ -105,5 +124,5 @@ export function researchFixtures(lang: "en" | "zh") {
       asOf, currency: "HKD", yieldPercent: 1.8,
       years: [{ label: "2021", value: 1.2 }, { label: "2022", value: 1.35 }, { label: "2023", value: 1.1 }, { label: "2024", value: 1.62 }, { label: "2025", value: 2.05 }, { label: "2026", value: 2.31 }],
     },
-  } as const;
+  };
 }

@@ -1,15 +1,16 @@
-import { mount, Scroll, Text, View } from "nsh";
+import { mount, Scroll, Text, View, type JSX } from "nsh";
+import type { Locale } from "fin-ui";
 import {
   AnalystRange, DeltaBadge, DividendHistory, Intraday, MoneyFlow, NewsFeed, PeBand, PeerTable, QuoteHeader, RangeBar, Scatter,
   SentimentTag, Sparkline, Treemap, Waterfall, WeightBar,
 } from "fin-ui";
-import { researchFixtures } from "./research-fixtures.ts";
+import { researchFixtures } from "./research-fixtures";
 
 /** The research cards and the more charts. Change `locale` to see the others. */
-const locale = "zh-Hans" as const;
+const locale = "zh-Hans" as Locale;
 const r = researchFixtures(locale === "en" ? "en" : "zh");
 
-function Frame(props: { title: string; children: unknown }) {
+function Frame(props: { title: string; children?: JSX.Element }) {
   return (
     <View class="gap-3 rounded-xl border border-border bg-card p-4">
       <Text class="text-sm font-semibold text-card-foreground">{props.title}</Text>

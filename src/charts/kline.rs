@@ -1018,10 +1018,7 @@ fn date_label(date: &str, kind: DateTickKind, session: KLineSession) -> String {
 /// A bar's date as the reader sees it: as written for a trading session, `2026-12-04 08:00 UTC` for a continuous one.
 fn bar_date(date: &str, session: KLineSession) -> String {
     match (session, UtcDateTime::parse(date)) {
-        (KLineSession::Continuous, Some(t)) => format!(
-            "{:04}-{:02}-{:02} {:02}:{:02} UTC",
-            t.year, t.month, t.day, t.hour, t.minute
-        ),
+        (KLineSession::Continuous, Some(t)) => t.minute_text(),
         _ => date.to_owned(),
     }
 }

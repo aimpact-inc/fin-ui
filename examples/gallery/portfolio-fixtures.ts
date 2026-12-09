@@ -1,5 +1,22 @@
+import type {
+  AllocationSnapshot, CashflowSnapshot, ContributionSnapshot, HoldingsSnapshot, NavSnapshot, PortfolioSummarySnapshot,
+  RebalanceSnapshot, RiskSnapshot, YieldCurveSnapshot,
+} from "fin-ui";
+
+export interface PortfolioFixtures {
+  summary: PortfolioSummarySnapshot;
+  nav: NavSnapshot;
+  allocation: AllocationSnapshot;
+  holdings: HoldingsSnapshot;
+  contribution: ContributionSnapshot;
+  risk: RiskSnapshot;
+  rebalance: RebalanceSnapshot;
+  cashflow: CashflowSnapshot;
+  yieldCurve: YieldCurveSnapshot;
+}
+
 /** Sample portfolio data for the gallery, in English or Chinese names (the data tool's own words). */
-export function portfolioFixtures(lang: "en" | "zh") {
+export function portfolioFixtures(lang: "en" | "zh"): PortfolioFixtures {
   const n = (en: string, zh: string) => (lang === "en" ? en : zh);
   const dates: string[] = [];
   const own: number[] = [];
@@ -119,5 +136,5 @@ export function portfolioFixtures(lang: "en" | "zh") {
         { label: n("1 month ago", "1 个月前"), yields: [1.41, 1.44, 1.5, 1.56, 1.74, 2.01, 2.28] },
       ],
     },
-  } as const;
+  };
 }

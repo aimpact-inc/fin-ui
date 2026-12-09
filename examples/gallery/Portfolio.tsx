@@ -1,12 +1,13 @@
-import { mount, Scroll, Text, View } from "nsh";
+import { mount, Scroll, Text, View, type JSX } from "nsh";
+import type { Locale } from "fin-ui";
 import { Allocation, CashflowList, Contribution, Holdings, NavChart, PortfolioSummary, Rebalance, RiskPanel, YieldCurve } from "fin-ui";
-import { portfolioFixtures } from "./portfolio-fixtures.ts";
+import { portfolioFixtures } from "./portfolio-fixtures";
 
 /** The asset-management cards. Change `locale` to see the others. */
-const locale = "zh-Hans" as const;
+const locale = "zh-Hans" as Locale;
 const p = portfolioFixtures(locale === "en" ? "en" : "zh");
 
-function Frame(props: { title: string; children: unknown }) {
+function Frame(props: { title: string; children?: JSX.Element }) {
   return (
     <View class="gap-3 rounded-xl border border-border bg-card p-4">
       <Text class="text-sm font-semibold text-card-foreground">{props.title}</Text>

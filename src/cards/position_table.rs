@@ -97,7 +97,7 @@ pub fn PositionTable(props: PositionTableProps, _cx: Scope<NoEvent>) -> impl Int
                 .child(
                     scroll().horizontal().child(
                         view()
-                            .app_class(cls("min-w-232"))
+                            .app_class(cls("min-w-232 grow"))
                             .child(table(&columns, rows)),
                     ),
                 )

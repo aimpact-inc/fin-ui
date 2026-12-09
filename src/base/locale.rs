@@ -3,6 +3,7 @@
 use nsh_core::prelude::*;
 
 use crate::core::format;
+use crate::core::kline::UtcDateTime;
 
 /// The language of a card's figures and words. `en`, `zh-Hans` and `zh-Hant` match `RoleLocale` in byok-sdk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
@@ -53,9 +54,12 @@ impl Locale {
         format::spoken_digits(text).map(SharedString::from)
     }
 
-    /// The footnote under every card: when its data is from (ISO date, as the data tool gave it).
+    /// The footnote under every card: when its data is from. A date reads as the data tool gave it; a UTC instant
+    /// (`2026-12-04T08:00:00Z`) reads to the minute, `2026-12-04 08:00 UTC`.
     #[must_use]
     pub fn as_of(self, date: &str) -> String {
+        let date =
+            UtcDateTime::parse(date).map_or_else(|| date.to_owned(), UtcDateTime::minute_text);
         match self {
             Self::En => format!("As of {date}"),
             Self::ZhHans => format!("数据截至 {date}"),
