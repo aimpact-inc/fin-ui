@@ -688,4 +688,14 @@ fn performance_shades_the_account_value_drawdown_inside_the_period() {
         decode::<PerformancePeriod>(&json!("90d")),
         PerformancePeriod::Quarter
     );
+
+    // A date that cannot be placed leaves no curve rather than a window other than the one selected.
+    let mut broken = snapshot.clone();
+    broken.points[2].date = "2026-11-31".into();
+    let none = performance_model(
+        &broken,
+        PerformanceMetric::AccountValue,
+        PerformancePeriod::Week,
+    );
+    assert!(none.dates.is_empty() && none.values.is_empty() && none.drawdown.is_none());
 }
