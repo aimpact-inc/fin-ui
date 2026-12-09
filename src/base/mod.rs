@@ -5,6 +5,7 @@
 //! classes resolve against the app's `nsh.json` at run time, so fin-ui ships no colors of its own.
 
 mod as_of;
+mod atoms;
 mod badge;
 mod card;
 mod cue;
@@ -15,6 +16,11 @@ mod table;
 mod weight_bar;
 
 pub use as_of::{AsOf, AsOfProps};
+pub use atoms::{
+    DeltaBadge, DeltaBadgeProps, DeltaUnit, RangeBar, RangeBarProps, SentimentTag,
+    SentimentTagProps, Sparkline, SparklineProps, Tilt, WeightBar, WeightBarProps,
+    position as range_position, range_track, tilt_tag, trend_direction, trend_line,
+};
 pub use badge::{Tone, badge};
 pub use card::{card, footnote};
 pub use cue::info_cue;
@@ -22,4 +28,4 @@ pub use delta::{delta, direction_class};
 pub use locale::{Locale, PriceConvention};
 pub use segmented::segmented;
 pub use table::{Align, Cell, Column, table};
-pub use weight_bar::weight_bar;
+pub use weight_bar::share_bar;
