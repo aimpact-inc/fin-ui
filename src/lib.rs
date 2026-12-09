@@ -23,6 +23,8 @@ pub use crate::cards::event_timeline::{
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
+pub use crate::cards::options::chain::{OptionChain, OptionChainProps};
+pub use crate::cards::options::greeks::{OptionGreeks, OptionGreeksProps};
 pub use crate::cards::portfolio::allocation::{Allocation, AllocationProps};
 pub use crate::cards::portfolio::cashflow::{CashflowList, CashflowListProps};
 pub use crate::cards::portfolio::contribution::{Contribution, ContributionProps};
@@ -39,6 +41,10 @@ pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
 };
+pub use crate::cards::warrants::calendar::{CalledCalendar, CalledCalendarProps};
+pub use crate::cards::warrants::levels::{CallLevelMap, CallLevelMapProps};
+pub use crate::cards::warrants::quote::{WarrantQuote, WarrantQuoteProps};
+pub use crate::cards::warrants::table::{WarrantTable, WarrantTableProps};
 pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
@@ -51,8 +57,15 @@ pub use crate::charts::more::{
     DividendHistory, DividendHistoryProps, Intraday, IntradayProps, MoneyFlow, MoneyFlowProps,
     PeBand, PeBandProps, Scatter, ScatterProps, Waterfall, WaterfallProps,
 };
+pub use crate::charts::options::{
+    OpenInterest, OpenInterestProps, StrategyPayoff, StrategyPayoffProps, VolSmile, VolSmileProps,
+};
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
+pub use crate::charts::warrants::{
+    CalledCbbc, CalledCbbcProps, CbbcPayoff, CbbcPayoffProps, GearingScatter, GearingScatterProps,
+    IssuerVol, IssuerVolProps,
+};
 
 // Signals (#35).
 pub use crate::cards::signal_list::{SignalList, SignalListProps};
@@ -131,6 +144,23 @@ fn native(registry: &mut Registry) {
     registry.register::<PositionTable>();
     registry.register::<MarginSummary>();
     registry.register::<PerformanceChart>();
+
+    // Options.
+    registry.register::<OptionChain>();
+    registry.register::<OptionGreeks>();
+    registry.register::<VolSmile>();
+    registry.register::<OpenInterest>();
+    registry.register::<StrategyPayoff>();
+
+    // Warrants and CBBCs.
+    registry.register::<WarrantQuote>();
+    registry.register::<WarrantTable>();
+    registry.register::<CallLevelMap>();
+    registry.register::<CbbcPayoff>();
+    registry.register::<GearingScatter>();
+    registry.register::<IssuerVol>();
+    registry.register::<CalledCbbc>();
+    registry.register::<CalledCalendar>();
 
     // Token supply (#37).
     registry.register::<TokenSupply>();

@@ -13,7 +13,7 @@ use nsh_core::{
 
 use super::finance::{
     LegendEntry, TICK, band, caption, cls, dash, date_axis, gapped_line, key, legend, nan, owned,
-    right_axis,
+    right_axis, series,
 };
 use crate::base::{Locale, PriceConvention, direction_class};
 use crate::cards::data::{currency_text, percent_text, price_text};
@@ -600,7 +600,7 @@ pub fn MoneyFlow(props: MoneyFlowProps, _cx: Scope<NoEvent>) -> impl IntoElement
                 )
                 .child(legend(vec![LegendEntry {
                     label: w.cumulative.into(),
-                    color: 0,
+                    color: series(0),
                     dashed: false,
                     delta: None,
                 }]))
@@ -739,7 +739,7 @@ pub fn Intraday(props: IntradayProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                         }))
                         .child(legend(vec![LegendEntry {
                             label: w.average.into(),
-                            color: 3,
+                            color: series(3),
                             dashed: false,
                             delta: None,
                         }]))
