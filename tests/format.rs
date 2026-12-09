@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use fin_ui::core::format::{
     AmountUnit, ChangeUnit, Comparison, Delta, Direction, Figure, Locale, Measure, NO_VALUE,
     figure_value, format_change, format_difference, format_figure, format_percent_change,
-    spoken_digits,
+    format_signed_percent, spoken_digits,
 };
 use serde_json::{Map, Value as Json, json};
 
@@ -231,4 +231,98 @@ fn spoken_digits_write_out_subscript_zero_counts() {
     assert_eq!(spoken_digits(&delta.text).as_deref(), Some("▲ +0.00000012"));
     let plain = format_figure(Figure::new(price, Some(0.000_183)), Locale::En);
     assert_eq!(spoken_digits(&plain), None);
+}
+
+#[test]
+fn signed_percent_keeps_its_places_and_sign() {
+    let rate = |value| format_signed_percent(value, 4, Locale::En);
+    assert_eq!(rate(Some(0.01)), "+0.0100%");
+    assert_eq!(rate(Some(-0.005)), "−0.0050%");
+    // No <0.01% floor, and a level that rounds to nothing has no sign.
+    assert_eq!(rate(Some(0.0003)), "+0.0003%");
+    assert_eq!(rate(Some(-0.00001)), "0.0000%");
+    assert_eq!(rate(Some(0.0)), "0.0000%");
+    // An exact binary tie rounds away from zero, as toFixed does.
+    assert_eq!(rate(Some(0.03125)), "+0.0313%");
+    assert_eq!(rate(Some(1.5)), "+1.5000%");
+    assert_eq!(rate(None), NO_VALUE);
+}
+
+#[test]
+fn format_module_exports_match_core_functions() {
+    use fin_ui::base::Locale as DisplayLocale;
+    use fin_ui::cards::spec::ChangeKind;
+    use fin_ui::exports::{FigureValue, FinanceExports};
+    use nsh_core::element::from_json;
+
+    let amount = Figure::new(Measure::Amount(AmountUnit::Trillion), Some(1.5));
+    let tiny = Figure::new(Measure::Percent, Some(0.004));
+    let comparison = Comparison::new(Measure::Percent, Some(1.2), Some(1.1));
+
+    for locale in [
+        DisplayLocale::En,
+        DisplayLocale::ZhHans,
+        DisplayLocale::ZhHant,
+        DisplayLocale::ZhHk,
+    ] {
+        assert_eq!(
+            FinanceExports::format_figure(amount, locale),
+            format_figure(amount, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_figure(tiny, locale),
+            format_figure(tiny, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_difference(comparison, locale),
+            format_difference(comparison, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_change(
+                Measure::Percent,
+                FigureValue(Some(-2.0)),
+                ChangeKind::Pp,
+                locale
+            ),
+            format_change(
+                Measure::Percent,
+                Some(-2.0),
+                ChangeUnit::Pp,
+                locale.format()
+            )
+        );
+    }
+
+    assert_eq!(
+        FinanceExports::format_percent_change(Some(1.23)),
+        format_percent_change(Some(1.23))
+    );
+    assert_eq!(
+        FinanceExports::format_percent_change(None),
+        format_percent_change(None)
+    );
+    assert_eq!(FinanceExports::figure_value(amount), figure_value(amount));
+    assert_eq!(
+        FinanceExports::figure_value(Figure::new(Measure::Percent, None)),
+        None
+    );
+
+    // Unknown kind is rejected even when value is missing.
+    assert!(from_json::<Figure>(&json!({ "kind": "constructor", "value": null })).is_err());
+    assert!(from_json::<Figure>(&json!({ "kind": "amount", "value": 1.0 })).is_err());
+    assert_eq!(
+        from_json::<Figure>(&json!({ "kind": "amount", "unit": "trillion", "value": 1.5 }))
+            .unwrap(),
+        amount
+    );
+
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "price", "sigDigits": 4 })).unwrap(),
+        Measure::Price { sig_digits: 4 }
+    );
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "quantity", "decimals": 8 })).unwrap(),
+        Measure::Quantity { decimals: 8 }
+    );
+    assert!(from_json::<Measure>(&json!({ "kind": "quantity", "decimals": 101 })).is_err());
 }

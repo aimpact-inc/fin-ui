@@ -115,7 +115,7 @@ pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
 }
 
 /// The x axis over dates: the first and the last.
-pub(super) fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
+pub(crate) fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
     let last = dates.len().saturating_sub(1) as f64;
     plot_axis()
         .tick_values(Some(vec![0.0, last]))
@@ -125,7 +125,7 @@ pub(super) fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
         .label_class(owned(format!("pt-2 {TICK}")))
 }
 
-pub(super) fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoElement {
+pub(crate) fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoElement {
     plot_axis()
         .placement(AxisPlacement::Right)
         .ticks(Some(4))
@@ -133,7 +133,7 @@ pub(super) fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoE
         .label_class(owned(format!("pl-2 {TICK}")))
 }
 
-fn band(
+pub(super) fn band(
     padding_inner: f32,
     padding_outer: f32,
     group_padding: f32,
@@ -147,12 +147,12 @@ fn band(
     Scale::Band(b)
 }
 
-pub(super) fn key(name: &'static str) -> Option<RowAccessor> {
+pub(crate) fn key(name: &'static str) -> Option<RowAccessor> {
     Some(RowAccessor::Key(name.into()))
 }
 
 /// Gaps for missing values: NaN, which the plot skips.
-fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
+pub(super) fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
     values.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect()
 }
 
@@ -835,9 +835,9 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                 }))
                 .child(view().app_class(cls("flex-1")))
                 .child(text(w.main).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(o, overlay))
+                .child(segmented(o.into_iter().enumerate(), overlay))
                 .child(text(w.pane).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(p, pane))
+                .child(segmented(p.into_iter().enumerate(), pane))
         }))
         .child(
             kline_view(

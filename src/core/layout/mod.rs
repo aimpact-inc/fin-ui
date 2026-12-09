@@ -7,14 +7,23 @@
 
 use std::fmt;
 
+pub mod derivatives;
 pub mod donut;
+pub mod heatmap;
 pub mod sankey;
 pub mod scale;
 pub mod treemap;
 pub mod valuation_band;
 pub mod waterfall;
 
+pub use derivatives::{
+    DrawdownInterval, MarginLevel, MarginThresholds, drawdown_interval, margin_level, period_start,
+};
 pub use donut::{DonutConfig, DonutSlice, donut_layout};
+pub use heatmap::{
+    HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, Rgb, RowExtremes, blend,
+    contrast_ratio, correlation_grid, ink_on, relative_luminance, row_extremes, row_spread,
+};
 pub use sankey::{
     SankeyConfig, SankeyLayout, SankeyLink, SankeyLinkInput, SankeyNode, sankey_layout,
 };

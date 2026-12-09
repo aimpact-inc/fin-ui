@@ -1,9 +1,11 @@
 import { mount, Scroll, Text, View } from "nsh";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
-  ChangeListCard, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
+  ChangeListCard, CryptoQuote, EventTimelineCard, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
+import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
+import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import { FIXTURES } from "./fixtures.ts";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
@@ -62,10 +64,129 @@ const PERP_BARS = Array.from({ length: 192 }, (_, h) => {
   };
 });
 
+/** A perpetual with every field, and a spot pair whose tiny price writes its zeros as a subscript. */
+const BTC_PERP = {
+  asOf: "2026-12-04T00:00:48Z",
+  pair: { base: "BTC", quote: "USDT", venue: "Binance", contract: "perpetual" },
+  priceDigits: 6,
+  baseDecimals: 2,
+  last: 97_412.3,
+  open24h: 96_180.1,
+  high24h: 98_020,
+  low24h: 95_744.5,
+  baseVolume24h: 182_345.678,
+  quoteVolume24h: 17_612_000_000,
+  mark: 97_410.87,
+  index: 97_405.12,
+  fundingRatePercent: 0.01,
+  nextFundingTime: "2026-12-04T08:00:00Z",
+  openInterest: 8_420_000_000,
+} as const;
+
+const PEPE_SPOT = {
+  asOf: "2026-12-04T00:00:48Z",
+  pair: { base: "PEPE", quote: "USDT", venue: "OKX", contract: "spot" },
+  priceDigits: 4,
+  baseDecimals: 0,
+  last: 0.00001834,
+  open24h: 0.00001912,
+  high24h: 0.00001951,
+  low24h: 0.00001802,
+  baseVolume24h: 4_812_330_000_000,
+  quoteVolume24h: 89_120_000,
+} as const;
+
 const PERP_PANES = [
   { key: "funding", label: "资金费率" },
   { key: "openInterest", label: "持仓量", kind: "line" },
 ] as const;
+
+const ASSETS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
+
+/** Daily return correlation, as `core::stats::correlation_matrix` and `correlation_grid` give it. */
+const CORRELATION = [
+  [1, 0.86, 0.78, 0.71, 0.58, 0.66],
+  [0.86, 1, 0.81, 0.74, 0.55, 0.62],
+  [0.78, 0.81, 1, 0.64, 0.49, 0.6],
+  [0.71, 0.74, 0.64, 1, 0.46, 0.52],
+  [0.58, 0.55, 0.49, 0.46, 1, 0.41],
+  [0.66, 0.62, 0.6, 0.52, 0.41, 1],
+];
+
+const SECTORS = ["电子", "医药生物", "银行", "食品饮料", "有色金属"];
+const PERIODS = ["1月", "3月", "6月", "今年", "1年"];
+const SECTOR_RETURNS = [
+  [3.42, 8.15, 12.6, 18.3, 24.7],
+  [-1.25, -4.8, -2.1, 1.35, -6.4],
+  [0.8, 2.45, 5.9, 9.2, 14.1],
+  [-2.6, -5.35, -8.7, null, -12.3],
+  [5.1, 11.8, 19.4, 26.5, 31.2],
+];
+/** Signals an app computed for BTC-USDT perpetuals; the list and the gauge read the same snapshot. */
+const SIGNALS = {
+  asOf: "2026-12-04T08:00:00Z",
+  signals: [
+    { direction: "long", category: "open_interest", name: "持仓量放大", timeframe: "4h", value: 6.8, kind: "percent", unit: "one", strength: 4, weight: 2, firedAt: "2026-12-04T06:00:00Z" },
+    { direction: "short", category: "funding", name: "资金费率偏高", timeframe: "8h", value: 0.045, kind: "percent", unit: "one", strength: 3, weight: 1.5, firedAt: "2026-12-04T00:00:00Z" },
+    { direction: "long", category: "liquidation", name: "空头强平", timeframe: "1h", value: 3.2, kind: "amount", unit: "hundred_million", strength: 2, weight: 1, firedAt: "2026-12-04T07:42:00Z" },
+    { direction: "long", category: "technical", name: "RSI", timeframe: "1d", value: 61.4, kind: "per_share", unit: "one", strength: 1, weight: 0.5, firedAt: "2026-12-02T00:00:00Z" },
+  ],
+} as const;
+
+/** 24-hour price and open-interest changes of perpetuals, open interest in USD. */
+const REGIMES = {
+  asOf: "2026-12-04",
+  assets: [
+    { code: "BTC", priceChangePercent: 2.4, openInterestChangePercent: 5.1, openInterest: 5.2e10 },
+    { code: "ETH", priceChangePercent: 1.1, openInterestChangePercent: -3.8, openInterest: 2.1e10 },
+    { code: "SOL", priceChangePercent: -4.6, openInterestChangePercent: 7.9, openInterest: 6.4e9 },
+    { code: "DOGE", priceChangePercent: -2.2, openInterestChangePercent: -6.3, openInterest: 1.9e9 },
+    { code: "XRP", priceChangePercent: 0.1, openInterestChangePercent: 1.4, openInterest: 3.3e9 },
+  ],
+};
+
+/** A derivatives account on 2026-12-08: two open perpetual positions, its margin and 120 days of value. */
+const POSITIONS = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  positions: [
+    {
+      market: "BTC-PERP", side: "long", baseAsset: "BTC", size: 0.5, sizeDecimals: 4, priceSigDigits: 5,
+      positionValue: 48_250.5, entryPrice: 95_000, markPrice: 96_501, unrealizedPnl: 750.5, roePercent: 15.55,
+      liquidationPrice: 61_234.5, margin: 4_825.05, funding: -12.34,
+    },
+    {
+      market: "PEPE-PERP", side: "short", baseAsset: "PEPE", size: 12_000_000, sizeDecimals: 0, priceSigDigits: 3,
+      positionValue: 21.96, entryPrice: 0.00000175, markPrice: 0.00000183, unrealizedPnl: -0.96,
+    },
+  ],
+} as const;
+
+const MARGIN = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  equity: 12_500.25,
+  unrealizedPnl: 749.54,
+  maintenanceMargin: 6_800,
+  availableBalance: 2_100,
+  marginUsagePercent: 54.4,
+};
+
+const PERFORMANCE = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  points: Array.from({ length: 120 }, (_, d) => {
+    const accountValue = 10_000 + 25 * d + 1_400 * Math.sin(d / 11) - 900 * Math.max(0, Math.sin((d - 60) / 9));
+    return {
+      date: new Date(Date.UTC(2026, 7, 11) + d * 86_400_000).toISOString().slice(0, 10),
+      accountValue,
+      pnl: accountValue - 10_000,
+    };
+  }),
+};
 
 function App() {
   const compare = fx("w01");
@@ -134,6 +255,20 @@ function App() {
             showPercent
           />
         </Frame>
+        <Frame title="收益相关性 · 日度" asOf="2026-12-08">
+          <Heatmap rows={ASSETS} columns={ASSETS} values={CORRELATION} kind="per_share" extent={1} locale={locale} />
+        </Frame>
+        <Frame title="行业涨跌幅" asOf="2026-12-08">
+          <Heatmap
+            rows={SECTORS}
+            columns={PERIODS}
+            values={SECTOR_RETURNS}
+            kind="percent"
+            extremes
+            spreadLabel="区间差"
+            locale={locale}
+          />
+        </Frame>
         <Frame title="K 线" asOf={trend.snapshot.asOf}>
           <KLine
             data={trend.snapshot.bars}
@@ -147,6 +282,10 @@ function App() {
             labelClass="text-xs text-muted-foreground"
             tagClass="bg-muted px-1 rounded-sm"
           />
+        </Frame>
+        <Frame title="加密报价">
+          <CryptoQuote snapshot={BTC_PERP} now="2026-12-04T00:00:48Z" locale={locale} />
+          <CryptoQuote snapshot={PEPE_SPOT} locale={locale} />
         </Frame>
         <Frame title="BTC-USDT 永续 · 1 小时" asOf="2026-12-04">
           <KLine
@@ -163,6 +302,24 @@ function App() {
             labelClass="text-xs text-muted-foreground"
             tagClass="bg-muted px-1 rounded-sm"
           />
+        </Frame>
+        <Frame title="信号" asOf={SIGNALS.asOf}>
+          <SignalList snapshot={SIGNALS} locale={locale} />
+        </Frame>
+        <Frame title="多空倾向" asOf={SIGNALS.asOf}>
+          <BiasGauge snapshot={SIGNALS} locale={locale} class="h-36" />
+        </Frame>
+        <Frame title="价格 × 持仓量 · 24 小时" asOf={REGIMES.asOf}>
+          <RegimeQuadrant snapshot={REGIMES} locale={locale} priceDeadZone={0.2} class="h-80" />
+        </Frame>
+        <Frame title="持仓" asOf={POSITIONS.asOf}>
+          <PositionTable snapshot={POSITIONS} locale={locale} />
+        </Frame>
+        <Frame title="账户保证金" asOf={MARGIN.asOf}>
+          <MarginSummary snapshot={MARGIN} locale={locale} />
+        </Frame>
+        <Frame title="账户表现" asOf={PERFORMANCE.asOf}>
+          <PerformanceChart snapshot={PERFORMANCE} period="90d" locale={locale} />
         </Frame>
       </View>
     </Scroll>

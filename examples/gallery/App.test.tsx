@@ -9,3 +9,8 @@ test("opens the portfolio cards", async () => {
   const app = await open("./Portfolio.tsx");
   expect(app.texts()).toContain("调仓建议");
 });
+
+test("opens the research cards", async () => {
+  const app = await open("./Research.tsx");
+  expect(app.texts()).toContain("同行对比");
+});

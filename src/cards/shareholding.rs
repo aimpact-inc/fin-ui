@@ -6,7 +6,7 @@ use super::common::{caption, cls};
 use super::data::{count_text, percent_text};
 use super::labels::labels;
 use super::spec::ShareholdingSnapshot;
-use crate::base::{Locale, weight_bar};
+use crate::base::{Locale, share_bar};
 
 /// The props of [`ShareholdingCard`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -102,7 +102,7 @@ fn holding_row(
                         .app_class(cls("text-xs text-muted-foreground"))
                 })),
         )
-        .child(weight_bar(percent, fill_class, "w-16 shrink-0"))
+        .child(share_bar(percent, fill_class, "w-16 shrink-0"))
         .child(text(percent_text(Some(percent), locale)).app_class(cls(
             "w-16 shrink-0 text-right text-sm tabular-nums text-foreground",
         )))

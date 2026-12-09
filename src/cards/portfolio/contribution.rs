@@ -145,7 +145,7 @@ pub fn Contribution(props: ContributionProps, _cx: Scope<NoEvent>) -> impl IntoE
                 .app_class(cls("gap-3"))
                 .children((s.periods.len() > 1).then(|| {
                     segmented(
-                        s.periods.iter().map(|p| p.label.clone()).collect(),
+                        s.periods.iter().map(|p| p.label.clone()).enumerate(),
                         selected,
                     )
                 }))

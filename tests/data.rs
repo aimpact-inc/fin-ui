@@ -5,10 +5,11 @@ mod golden;
 use fin_ui::base::Locale;
 use fin_ui::cards::{
     data::*,
-    labels::{disclosures, labels},
+    labels::{disclosures, labels, quote_labels},
     spec::*,
 };
-use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
+use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure, NO_VALUE};
+use fin_ui::core::layout::{MarginLevel, MarginThresholds};
 use nsh_core::element::{JsValue, from_json};
 use serde_json::{Value, json};
 
@@ -543,4 +544,632 @@ fn disclosure_events_read_and_label_in_every_locale() {
             "其他股東 / 公眾"
         ]
     );
+}
+
+fn perpetual_quote() -> Value {
+    json!({
+        "asOf": "2026-12-04T00:00:48Z",
+        "pair": { "base": "BTC", "quote": "USDT", "venue": "Binance", "contract": "perpetual" },
+        "priceDigits": 6, "baseDecimals": 2,
+        "last": 97_412.3, "open24h": 96_180.1, "high24h": 98_020.0, "low24h": 95_744.5,
+        "baseVolume24h": 182_345.678, "quoteVolume24h": 17_612_000_000.0,
+        "mark": 97_410.87, "index": 97_405.12, "fundingRatePercent": 0.01,
+        "nextFundingTime": "2026-12-04T08:00:00Z", "openInterest": 8_420_000_000.0
+    })
+}
+
+#[test]
+fn pairs_decode_every_contract_kind_with_localized_labels() {
+    let pair: Pair = decode(&json!({
+        "base": "ETH", "quote": "BTC", "venue": "Deribit", "contract": "future", "expiry": "2026-12-25"
+    }));
+    assert_eq!(
+        (pair.quote.as_str(), pair.contract, pair.expiry.as_deref()),
+        ("BTC", ContractKind::Future, Some("2026-12-25"))
+    );
+    let kinds: Vec<ContractKind> = ["spot", "perpetual", "future"]
+        .iter()
+        .map(|kind| decode(&json!(kind)))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ContractKind::Spot,
+            ContractKind::Perpetual,
+            ContractKind::Future
+        ]
+    );
+    let words = |locale: Locale| {
+        kinds
+            .iter()
+            .map(|&kind| quote_labels(locale).contract(kind))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(words(Locale::En), ["Spot", "Perpetual", "Future"]);
+    assert_eq!(words(Locale::ZhHans), ["现货", "永续", "交割"]);
+    assert_eq!(words(Locale::ZhHant), ["現貨", "永續", "交割"]);
+    assert_eq!(words(Locale::ZhHk), ["現貨", "永續", "期貨"]);
+}
+
+#[test]
+fn pairs_reject_unknown_contracts_and_members() {
+    let pair = |value: Value| from_json::<Pair>(&value).is_err();
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "venue": "OKX", "contract": "option" })
+    ));
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "venue": "OKX", "contract": "spot", "currency": "USD" })
+    ));
+    assert!(pair(
+        json!({ "base": "BTC", "quote": "USDT", "contract": "spot" })
+    ));
+}
+
+#[test]
+fn perpetual_quote_writes_every_field() {
+    let model = quote_model(&decode(&perpetual_quote()), None, Locale::En);
+    assert_eq!(
+        model,
+        QuoteModel {
+            pair: "BTC/USDT".into(),
+            venue: "Binance".into(),
+            contract: "Perpetual".into(),
+            last: "97,412.3".into(),
+            change: Delta {
+                direction: Some(Direction::Up),
+                text: "▲ +1,232.2".into()
+            },
+            change_percent: Delta {
+                direction: Some(Direction::Up),
+                text: "▲ +1.281%".into()
+            },
+            high: "98,020".into(),
+            low: "95,744.5".into(),
+            base_volume: "182,345.67 BTC".into(),
+            quote_volume: "17.61B USDT".into(),
+            mark: Some("97,410.9".into()),
+            index: Some("97,405.1".into()),
+            funding: Some("+0.0100%".into()),
+            countdown: None,
+            next_funding: Some("08:00 UTC".into()),
+            open_interest: Some("8.42B USDT".into()),
+        }
+    );
+}
+
+#[test]
+fn spot_quote_renders_no_perpetual_fields() {
+    let mut snapshot = perpetual_quote();
+    let object = snapshot.as_object_mut().unwrap();
+    for field in [
+        "mark",
+        "index",
+        "fundingRatePercent",
+        "nextFundingTime",
+        "openInterest",
+    ] {
+        object.remove(field);
+    }
+    object["pair"]["contract"] = json!("spot");
+    let model = quote_model(
+        &decode(&snapshot),
+        Some("2026-12-04T00:00:48Z"),
+        Locale::ZhHans,
+    );
+    assert_eq!(model.contract, "现货");
+    assert_eq!(
+        [
+            model.mark,
+            model.index,
+            model.funding,
+            model.countdown,
+            model.next_funding,
+            model.open_interest
+        ],
+        [None, None, None, None, None, None]
+    );
+}
+
+#[test]
+fn funding_countdown_counts_from_the_time_the_app_passes() {
+    assert_eq!(
+        countdown("2026-12-04T08:00:00Z", "2026-12-04T00:00:48Z").as_deref(),
+        Some("07:59:12")
+    );
+    // Across midnight, and past a day.
+    assert_eq!(
+        countdown("2026-12-05T00:00:00Z", "2026-12-04T23:59:59Z").as_deref(),
+        Some("00:00:01")
+    );
+    assert_eq!(
+        countdown("2026-12-05T02:00:00Z", "2026-12-04T00:00:00Z").as_deref(),
+        Some("26:00:00")
+    );
+    // A funding already passed does not count up.
+    assert_eq!(
+        countdown("2026-12-04T08:00:00Z", "2026-12-04T08:00:05Z").as_deref(),
+        Some("00:00:00")
+    );
+    assert_eq!(
+        countdown("2026-12-04T08:00:00+08:00", "2026-12-04T00:00:00Z"),
+        None
+    );
+    let model = quote_model(
+        &decode(&perpetual_quote()),
+        Some("2026-12-04T00:00:48Z"),
+        Locale::En,
+    );
+    assert_eq!(
+        (model.countdown.as_deref(), model.next_funding),
+        (Some("07:59:12"), None)
+    );
+    let labels = quote_labels(Locale::ZhHans);
+    assert_eq!(
+        (labels.countdown, labels.next_funding),
+        ("倒计时", "下次结算")
+    );
+}
+
+#[test]
+fn tiny_prices_speak_their_zeros() {
+    let mut snapshot = perpetual_quote();
+    snapshot["last"] = json!(0.00000183);
+    snapshot["open24h"] = json!(0.00000171);
+    let model = quote_model(&decode(&snapshot), None, Locale::En);
+    assert_eq!(model.last, "0.0₅183");
+    assert_eq!(
+        Locale::En.spoken(&model.last).as_deref(),
+        Some("0.00000183")
+    );
+    assert_eq!(
+        Locale::En.spoken(&model.change.text).as_deref(),
+        Some("▲ +0.00000012")
+    );
+    assert_eq!(Locale::En.spoken("97,412.3"), None);
+    assert_eq!(Locale::ZhHk.spoken("").as_deref(), Some("無數據"));
+}
+
+#[test]
+fn signal_snapshots_decode_and_show_their_readings_ages_and_bias() {
+    let snapshot: SignalSnapshot = decode(&json!({
+        "asOf": "2026-12-09T12:00:00Z",
+        "signals": [
+            { "direction": "long", "category": "open_interest", "name": "OI surge", "timeframe": "4h",
+              "value": 12.5, "kind": "percent", "unit": "one", "strength": 4, "weight": 2.0,
+              "firedAt": "2026-12-09T09:15:00Z" },
+            { "direction": "short", "category": "liquidation", "name": "Long liquidations", "timeframe": "1h",
+              "value": 2.4, "kind": "amount", "unit": "million", "strength": 2, "weight": 1.0,
+              "firedAt": "2026-12-09T13:00:00Z" }
+        ]
+    }));
+    let [oi, liq] = [&snapshot.signals[0], &snapshot.signals[1]];
+    assert_eq!(
+        (oi.direction, oi.category, liq.direction, liq.category),
+        (
+            SignalSide::Long,
+            SignalCategory::OpenInterest,
+            SignalSide::Short,
+            SignalCategory::Liquidation
+        )
+    );
+    assert_eq!(
+        decode::<SignalCategory>(&json!("funding")),
+        SignalCategory::Funding
+    );
+    assert_eq!(
+        decode::<SignalCategory>(&json!("technical")),
+        SignalCategory::Technical
+    );
+    assert_eq!(signal_value_text(oi, Locale::En), "12.5%");
+    assert_eq!(signal_value_text(liq, Locale::ZhHans), "240万");
+    assert_eq!(signal_age_text(oi, &snapshot.as_of, Locale::En), "2h ago");
+    assert_eq!(
+        signal_age_text(oi, &snapshot.as_of, Locale::ZhHk),
+        "2 小時前"
+    );
+    // Dated after the snapshot: blank.
+    assert_eq!(signal_age_text(liq, &snapshot.as_of, Locale::En), "");
+    // 100 × (2 × 4/5 − 1 × 2/5) / 3 = 40.
+    let score = snapshot_bias(&snapshot);
+    assert_eq!(bias_text(score, Locale::En), "+40");
+    assert_eq!(bias_text(Some(-12.6), Locale::En), "−13");
+    assert_eq!(bias_text(Some(-0.4), Locale::En), "0");
+    assert_eq!(bias_text(None, Locale::En), "");
+    // One signal out of range: no score rather than a partial one.
+    let mut invalid = snapshot.clone();
+    invalid.signals[1].strength = 6;
+    assert_eq!(snapshot_bias(&invalid), None);
+}
+
+#[test]
+fn regime_snapshots_decode_into_quadrant_inputs() {
+    let snapshot: RegimeSnapshot = decode(&json!({
+        "asOf": "2026-12-09",
+        "assets": [{ "code": "BTC", "priceChangePercent": 2.1, "openInterestChangePercent": -3.5, "openInterest": 5.2e9 }]
+    }));
+    let inputs = regime_inputs(&snapshot);
+    assert_eq!(
+        (
+            inputs[0].price_change,
+            inputs[0].open_interest_change,
+            inputs[0].open_interest
+        ),
+        (2.1, -3.5, 5.2e9)
+    );
+}
+
+#[test]
+fn signal_labels_use_position_terms_in_every_locale() {
+    use fin_ui::cards::labels::signals;
+    use fin_ui::core::signals::Regime;
+    let words = |locale| {
+        let s = signals(locale);
+        [
+            s.side(SignalSide::Long),
+            s.side(SignalSide::Short),
+            s.category(SignalCategory::Funding),
+            s.category(SignalCategory::OpenInterest),
+            s.category(SignalCategory::Liquidation),
+            s.category(SignalCategory::Technical),
+            s.regime(Regime::LongBuildUp),
+            s.regime(Regime::ShortCovering),
+            s.regime(Regime::ShortBuildUp),
+            s.regime(Regime::LongLiquidation),
+        ]
+    };
+    assert_eq!(
+        words(Locale::En),
+        [
+            "Long",
+            "Short",
+            "Funding",
+            "Open interest",
+            "Liquidation",
+            "Technical",
+            "Long build-up",
+            "Short covering",
+            "Short build-up",
+            "Long liquidation"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHans),
+        [
+            "多头",
+            "空头",
+            "资金费率",
+            "持仓量",
+            "强平",
+            "技术指标",
+            "多头增仓",
+            "空头回补",
+            "空头增仓",
+            "多头平仓"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHant),
+        [
+            "多頭",
+            "空頭",
+            "資金費率",
+            "持倉量",
+            "強平",
+            "技術指標",
+            "多頭增倉",
+            "空頭回補",
+            "空頭增倉",
+            "多頭平倉"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHk),
+        [
+            "好倉",
+            "淡倉",
+            "資金費率",
+            "未平倉合約",
+            "強制平倉",
+            "技術指標",
+            "好倉增加",
+            "淡倉回補",
+            "淡倉增加",
+            "好倉平倉"
+        ]
+    );
+}
+
+#[test]
+fn positions_decode_with_side_colors_signed_amounts_and_blank_optional_fields() {
+    let snapshot: PositionSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "positions": [
+            {
+                "market": "BTC-PERP", "side": "long", "baseAsset": "BTC", "size": 0.5,
+                "sizeDecimals": 4, "priceSigDigits": 5, "positionValue": 48250.5,
+                "entryPrice": 95000.0, "markPrice": 96501.0, "unrealizedPnl": 750.5,
+                "roePercent": 15.55, "liquidationPrice": 61234.5, "margin": 4825.05, "funding": -12.34
+            },
+            {
+                "market": "PEPE-PERP", "side": "short", "baseAsset": "PEPE", "size": 12000000.0,
+                "sizeDecimals": 0, "priceSigDigits": 3, "positionValue": 21.96,
+                "entryPrice": 0.00000175, "markPrice": 0.00000183, "unrealizedPnl": -0.96
+            }
+        ]
+    }));
+    let long = position_row(&snapshot.positions[0], snapshot.settle_decimals, Locale::En);
+    assert_eq!((long.side, long.side_direction), ("Long", Direction::Up));
+    assert_eq!(
+        [
+            long.size.as_str(),
+            &long.position_value,
+            &long.entry_price,
+            &long.mark_price,
+            &long.liquidation_price,
+            &long.margin
+        ],
+        [
+            "0.5 BTC", "48,250.5", "95,000", "96,501", "61,235", "4,825.05"
+        ]
+    );
+    assert_eq!(
+        [
+            long.pnl.direction,
+            long.roe.direction,
+            long.funding.direction
+        ],
+        [
+            Some(Direction::Up),
+            Some(Direction::Up),
+            Some(Direction::Down)
+        ]
+    );
+    assert_eq!(
+        [long.pnl.text, long.roe.text, long.funding.text],
+        ["▲ +750.5", "▲ +15.55%", "▼ −12.34"]
+    );
+
+    let short = position_row(
+        &snapshot.positions[1],
+        snapshot.settle_decimals,
+        Locale::ZhHk,
+    );
+    assert_eq!(
+        (short.side, short.side_direction),
+        ("淡倉", Direction::Down)
+    );
+    assert_eq!(short.mark_price, "0.0₅183");
+    assert_eq!(short.pnl.direction, Some(Direction::Down));
+    // What the venue did not report reads as nothing, not as zero.
+    assert_eq!(
+        [
+            &short.liquidation_price,
+            &short.margin,
+            &short.roe.text,
+            &short.funding.text
+        ],
+        [NO_VALUE; 4]
+    );
+    assert_eq!([short.roe.direction, short.funding.direction], [None, None]);
+}
+
+#[test]
+fn margin_summary_levels_usage_against_the_caller_thresholds() {
+    let snapshot: MarginSummarySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "equity": 12500.25, "unrealizedPnl": -320.5, "maintenanceMargin": 6800.0,
+        "availableBalance": 2100.0, "marginUsagePercent": 54.4
+    }));
+    let model = margin_summary_model(&snapshot, MarginThresholds::default(), Locale::En);
+    assert_eq!(
+        [
+            model.equity.as_str(),
+            &model.maintenance_margin,
+            &model.available_balance,
+            &model.margin_usage
+        ],
+        ["12,500.25", "6,800", "2,100", "54.4%"]
+    );
+    assert_eq!(model.unrealized_pnl.text, "▼ −320.5");
+    assert_eq!(model.level, MarginLevel::Warning);
+    let lenient = MarginThresholds {
+        warning: 60.0,
+        danger: 90.0,
+    };
+    assert_eq!(
+        margin_summary_model(&snapshot, lenient, Locale::En).level,
+        MarginLevel::Normal
+    );
+}
+
+#[test]
+fn data_and_label_module_exports_match_core_helpers() {
+    use fin_ui::exports::{
+        FigureValue, FinanceExports, MetricKindInput, OwnedFinanceItem, PeriodInput,
+    };
+
+    assert_eq!(
+        FinanceExports::metric_figure(
+            MetricKindInput {
+                kind: MetricKind::Amount
+            },
+            Some(Unit::Trillion),
+            Some(1.5),
+        )
+        .unwrap(),
+        metric_figure(MetricKind::Amount, Some(Unit::Trillion), Some(1.5))
+    );
+    assert!(
+        FinanceExports::metric_figure(
+            MetricKindInput {
+                kind: MetricKind::Amount
+            },
+            None,
+            Some(1.0),
+        )
+        .is_err()
+    );
+
+    for locale in [Locale::En, Locale::ZhHans, Locale::ZhHant, Locale::ZhHk] {
+        assert_eq!(
+            FinanceExports::price_text(FigureValue(Some(12.345)), locale),
+            price_text(Some(12.345), locale)
+        );
+        assert_eq!(
+            FinanceExports::currency_text(FigureValue(Some(1.5e12)), locale),
+            currency_text(Some(1.5e12), locale)
+        );
+        assert_eq!(
+            FinanceExports::count_text(FigureValue(Some(999_999.0)), locale),
+            count_text(Some(999_999.0), locale)
+        );
+        assert_eq!(
+            FinanceExports::percent_text(FigureValue(Some(0.004)), locale),
+            percent_text(Some(0.004), locale)
+        );
+        // PeriodInput accepts StatementPeriod (with extra `metrics` field).
+        let period: PeriodInput = decode(&json!({
+            "periodEnd": "2026-09-30",
+            "periodType": "TTM",
+            "metrics": { "revenue": 100.0 }
+        }));
+        assert_eq!(
+            FinanceExports::period_text(period.clone(), locale),
+            period_text(&period.0, locale)
+        );
+        let values = vec![Some(100.0), Some(112.5)];
+        assert_eq!(
+            FinanceExports::rebased(values.clone(), 1),
+            rebased(&values, 1)
+        );
+        assert_eq!(
+            FinanceExports::relative_change(values.clone(), 1, locale),
+            relative_change(&values, 1, locale)
+        );
+        assert!(std::ptr::eq(
+            FinanceExports::finance_labels(locale),
+            labels(locale)
+        ));
+        assert_eq!(
+            FinanceExports::qualified_label("Revenue".into(), "HKD".into(), locale),
+            (labels(locale).qualified)("Revenue", "HKD")
+        );
+    }
+
+    // OwnedFinanceItem ignores Host envelope fields while validating props/snapshot.
+    let item: OwnedFinanceItem = decode(&json!({
+        "kind": "widget",
+        "specVersion": 1,
+        "id": "w_trend",
+        "rev": 1,
+        "state": "degraded",
+        "source": { "label": "Tool", "asOf": "2026-03-27" },
+        "component": "financial_trend",
+        "props": { "title": "Trend" },
+        "snapshot": {
+            "asOf": "2026-03-27",
+            "currency": "HKD",
+            "periods": [{ "periodEnd": "2025-12-31", "revenue": 1.5e12, "parentNetIncome": null }]
+        }
+    }));
+    assert_eq!(
+        FinanceExports::finance_tables(item.clone(), Locale::ZhHk),
+        finance_tables(item.as_item(), Locale::ZhHk)
+    );
+    assert_eq!(
+        FinanceExports::finance_missing_values(item.clone()),
+        finance_missing_values(item.as_item())
+    );
+}
+
+#[test]
+fn performance_shades_the_account_value_drawdown_inside_the_period() {
+    let point = |date: &str, value: f64| json!({ "date": date, "accountValue": value, "pnl": value - 1000.0 });
+    let snapshot: PerformanceSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "points": [
+            point("2026-11-01", 1000.0),
+            point("2026-11-02", 600.0),
+            point("2026-11-03", 900.0),
+            point("2026-12-01", 1200.0),
+            point("2026-12-03", 900.0),
+            point("2026-12-05", 1000.0),
+            point("2026-12-08", 1100.0)
+        ]
+    }));
+    // The whole series' worst fall is November's -40%.
+    let all = performance_model(
+        &snapshot,
+        PerformanceMetric::AccountValue,
+        PerformancePeriod::All,
+    );
+    let worst = all.drawdown.unwrap();
+    assert_eq!((worst.peak, worst.trough), (0, 1));
+    assert!((worst.value + 0.4).abs() < 1e-12);
+    assert_eq!(drawdown_text(-0.164_216_9, Locale::En), "\u{2212}16.42%");
+    assert_eq!(drawdown_text(-0.000_01, Locale::En), "\u{2212}<0.01%");
+
+    // The last 7 days start on 2026-12-03; the PNL curve shades the account value's fall from 12-03 on.
+    let week = performance_model(&snapshot, PerformanceMetric::Pnl, PerformancePeriod::Week);
+    assert_eq!(week.dates, ["2026-12-03", "2026-12-05", "2026-12-08"]);
+    assert_eq!(week.values, [-100.0, 0.0, 100.0]);
+    assert_eq!(week.drawdown, None);
+    let month = performance_model(&snapshot, PerformanceMetric::Pnl, PerformancePeriod::Month);
+    assert_eq!(month.dates.len(), 4);
+    let fall = month.drawdown.unwrap();
+    assert_eq!((fall.peak, fall.trough), (0, 1));
+    assert_eq!(month.values[fall.peak], 200.0);
+    assert_eq!(
+        decode::<PerformancePeriod>(&json!("90d")),
+        PerformancePeriod::Quarter
+    );
+
+    // A date that cannot be placed leaves no curve rather than a window other than the one selected.
+    let mut broken = snapshot.clone();
+    broken.points[2].date = "2026-11-31".into();
+    let none = performance_model(
+        &broken,
+        PerformanceMetric::AccountValue,
+        PerformancePeriod::Week,
+    );
+    assert!(none.dates.is_empty() && none.values.is_empty() && none.drawdown.is_none());
+}
+
+#[test]
+fn registry_exports_all_helper_functions_and_declarations() {
+    let registry = fin_ui::registry();
+    let specs = registry.module_specs();
+    let names: Vec<_> = specs
+        .iter()
+        .flat_map(|spec| spec.functions.iter().map(|f| f.name))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "formatFigure",
+            "formatDifference",
+            "formatPercentChange",
+            "formatChange",
+            "figureValue",
+            "metricFigure",
+            "priceText",
+            "currencyText",
+            "countText",
+            "percentText",
+            "periodText",
+            "rebased",
+            "relativeChange",
+            "financeTables",
+            "financeMissingValues",
+            "financeLabels",
+            "qualifiedLabel",
+        ]
+    );
+    let declarations = nsh_core::element::declarations(&registry, &[]);
+    for name in names {
+        assert!(
+            declarations.contains(&format!("export declare function {name}(")),
+            "missing declaration for {name}"
+        );
+    }
 }

@@ -45,13 +45,16 @@ pub fn months_before(date: &str, months: u32) -> String {
     )
 }
 
+/// The id of the window that covers all the dates.
+const ALL: usize = 5;
+
 /// The windows the switch offers, as `(label index, first date index)`: 1M, 3M, 6M, YTD and 1Y when the dates reach
 /// back past their start, and always all of them. A window starts on the last date on or before its cutoff, so its
 /// change is counted from the close before it.
 #[must_use]
 pub fn windows(dates: &[SharedString]) -> Vec<(usize, usize)> {
     let (Some(first), Some(last)) = (dates.first(), dates.last()) else {
-        return vec![(5, 0)];
+        return vec![(ALL, 0)];
     };
     let cutoffs = [
         months_before(last, 1),
@@ -72,7 +75,7 @@ pub fn windows(dates: &[SharedString]) -> Vec<(usize, usize)> {
             (i, start)
         })
         .collect();
-    found.push((5, 0));
+    found.push((ALL, 0));
     found
 }
 
@@ -89,15 +92,19 @@ fn change_since_start(values: &[Option<f64>]) -> Vec<Option<f64>> {
 /// and a switch of windows (1M to all).
 #[component]
 pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
-    let chosen = signal(props.snapshot.with(|s| windows(&s.dates).len() - 1));
+    // The window's id, so the choice holds when the history grows or shrinks.
+    let chosen = signal(ALL);
     dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let words = portfolio_labels(locale);
         props.snapshot.with(|s| {
             let offered = windows(&s.dates);
-            let at = chosen.get().min(offered.len() - 1);
-            let start = offered[at].1;
+            let want = chosen.get();
+            let start = offered
+                .iter()
+                .find(|(id, _)| *id == want)
+                .map_or(0, |(_, start)| *start);
             let dates: Vec<SharedString> = s.dates[start..].to_vec();
             let last = dates.len().saturating_sub(1);
             let own = s.portfolio.values.get(start..).unwrap_or_default();
@@ -155,8 +162,7 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                     segmented(
                         offered
                             .iter()
-                            .map(|(label, _)| SharedString::from(words.ranges[*label]))
-                            .collect(),
+                            .map(|(id, _)| (*id, SharedString::from(words.ranges[*id]))),
                         chosen,
                     )
                 }))

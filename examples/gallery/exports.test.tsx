@@ -1,0 +1,96 @@
+import { expect, test } from "nsh/test";
+import {
+  countText,
+  currencyText,
+  figureValue,
+  financeLabels,
+  financeMissingValues,
+  financeTables,
+  formatChange,
+  formatDifference,
+  formatFigure,
+  formatPercentChange,
+  metricFigure,
+  percentText,
+  periodText,
+  priceText,
+  qualifiedLabel,
+  rebased,
+  relativeChange,
+  type FinanceItem,
+} from "fin-ui";
+import { FIXTURES } from "./fixtures";
+
+test("formatter exports match fin-ui rules", () => {
+  expect(formatFigure({ kind: "amount", unit: "one", value: 1.5e12 }, "zh-Hans")).toBe("1.5万亿");
+  expect(formatFigure({ kind: "amount", unit: "trillion", value: 1.5 }, "zh-HK")).toBe("1.5萬億");
+  expect(formatFigure({ kind: "percent", value: 0.004 }, "en")).toBe("<0.01%");
+  expect(formatFigure({ kind: "percent", value: -0.004 }, "en")).toBe("−<0.01%");
+  expect(formatFigure({ kind: "amount", unit: "million", value: null }, "en")).toBe("");
+
+  expect(formatDifference({ kind: "percent", current: 1.2, previous: 1.1 }, "en")).toEqual({
+    direction: "up",
+    text: "▲ +0.1 pp",
+  });
+  expect(formatPercentChange(1.23)).toEqual({ direction: "up", text: "▲ +1.23%" });
+  expect(formatPercentChange(undefined)).toEqual({ direction: null, text: "" });
+  expect(formatChange({ kind: "percent" }, -2, "pp", "zh-Hans")).toEqual({
+    direction: "down",
+    text: "▼ −2 个百分点",
+  });
+
+  expect(figureValue({ kind: "amount", unit: "hundred_million", value: 1.5 })).toBe(150_000_000);
+  expect(figureValue({ kind: "percent", value: null })).toBeNull();
+  expect(() => formatFigure({ kind: "unknown", value: null } as never, "en")).toThrow();
+});
+
+test("data helper exports handle periods, scales, rebasing and tables", () => {
+  expect(metricFigure({ kind: "amount" }, "million", 1234)).toEqual({
+    kind: "amount",
+    unit: "million",
+    value: 1234,
+  });
+  expect(formatFigure(metricFigure({ kind: "percent" }, undefined, 0.004), "en")).toBe("<0.01%");
+  expect(() => metricFigure({ kind: "amount" }, undefined, 1)).toThrow();
+
+  expect(priceText(12345.678, "en")).toBe("12,345.678");
+  expect(currencyText(1.5e12, "zh-Hans")).toBe("1.5万亿");
+  expect(countText(999_999, "en")).toBe("1M");
+  expect(percentText(0.004, "en")).toBe("<0.01%");
+
+  expect(periodText({ periodType: "TTM", periodEnd: "2026-09-30" }, "zh-HK")).toBe("過去十二個月 2026-09-30");
+  // StatementPeriod carries extra `metrics` fields and must still pass.
+  expect(periodText(FIXTURES["w02"]!.snapshot.periods[0], "zh-Hans")).toBe("财年 2025-12-31");
+
+  expect(rebased([100, 112.5], 1)).toEqual({ value: 12.5 });
+  expect(rebased([1e-10, 1e300], 1)).toEqual({ value: null, outOfRange: "up" });
+  expect(relativeChange([100, 112.5], 1, "en")).toEqual({ direction: "up", text: "▲ +12.5%" });
+  expect(relativeChange([1e-10, 1e300], 1, "zh-HK")).toEqual({ direction: "up", text: "▲ + 超出範圍" });
+
+  // Extra Host envelope fields are accepted alongside `{ component, props, snapshot }`.
+  const w01 = { kind: "widget", specVersion: 1, id: "w01", rev: 1, ...FIXTURES["w01"]! } as FinanceItem;
+  const tables = financeTables(w01, "en");
+  expect(tables).toHaveLength(1);
+  expect(tables[0]!.title).toBe("FY2025 vs FY2024 · Income statement · HKD");
+  expect(tables[0]!.rows[0]![0]!.value).toBeUndefined();
+  expect(tables[0]!.rows[0]![1]!.value).toBe(48_210_000_000);
+
+  expect(financeMissingValues(FIXTURES["w06"]! as FinanceItem)).toBe(3);
+  expect(financeMissingValues(w01)).toBe(0);
+});
+
+test("label exports expose localized chrome and qualified labels", () => {
+  const hk = financeLabels("zh-HK");
+  expect(hk.components.price_chart).toBe("股價");
+  expect(hk.reports.income_statement).toBe("損益表");
+  expect(hk.periods.TTM).toBe("過去十二個月");
+  expect(hk.periods["9M"]).toBe("首九個月");
+  expect(hk.events.insider).toBe("權益披露");
+  expect(hk.columns.close).toBe("收市");
+  expect(hk.columns.revenue).toBe("收益");
+  expect(hk.columns.parentNetIncome).toBe("股東應佔溢利");
+  expect(hk.benchmark).toBe("基準");
+
+  expect(qualifiedLabel("Revenue", "HKD", "en")).toBe("Revenue (HKD)");
+  expect(qualifiedLabel("收益", "HKD", "zh-HK")).toBe("收益（HKD）");
+});
