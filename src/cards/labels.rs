@@ -744,3 +744,156 @@ pub const fn quote_labels(locale: Locale) -> &'static QuoteLabels {
         Locale::ZhHk => &ZH_HK_QUOTE,
     }
 }
+
+use super::spec::{SignalCategory, SignalSide};
+use crate::core::signals::{Age, Regime};
+
+/// Localized signal labels: sides, categories, regimes and ages. Position terms only: none reads as advice.
+#[derive(Debug)]
+pub struct SignalLabels {
+    pub long: &'static str,
+    pub short: &'static str,
+    pub funding: &'static str,
+    pub open_interest: &'static str,
+    pub liquidation: &'static str,
+    pub technical: &'static str,
+    pub long_build_up: &'static str,
+    pub short_covering: &'static str,
+    pub short_build_up: &'static str,
+    pub long_liquidation: &'static str,
+    /// What the gauge is to a screen reader.
+    pub bias: &'static str,
+    pub just_now: &'static str,
+    pub minutes_ago: fn(u32) -> String,
+    pub hours_ago: fn(u32) -> String,
+    pub days_ago: fn(u32) -> String,
+    /// A strength step out of the steps, for screen readers.
+    pub strength: fn(u32, u32) -> String,
+}
+
+impl SignalLabels {
+    /// The label of a side.
+    #[must_use]
+    pub const fn side(&self, side: SignalSide) -> &'static str {
+        match side {
+            SignalSide::Long => self.long,
+            SignalSide::Short => self.short,
+        }
+    }
+
+    /// The tag of a category.
+    #[must_use]
+    pub const fn category(&self, category: SignalCategory) -> &'static str {
+        match category {
+            SignalCategory::Funding => self.funding,
+            SignalCategory::OpenInterest => self.open_interest,
+            SignalCategory::Liquidation => self.liquidation,
+            SignalCategory::Technical => self.technical,
+        }
+    }
+
+    /// The label of a regime.
+    #[must_use]
+    pub const fn regime(&self, regime: Regime) -> &'static str {
+        match regime {
+            Regime::LongBuildUp => self.long_build_up,
+            Regime::ShortCovering => self.short_covering,
+            Regime::ShortBuildUp => self.short_build_up,
+            Regime::LongLiquidation => self.long_liquidation,
+        }
+    }
+
+    /// How long ago, in its largest whole unit.
+    #[must_use]
+    pub fn age(&self, age: Age) -> String {
+        match age {
+            Age::JustNow => self.just_now.to_owned(),
+            Age::Minutes(n) => (self.minutes_ago)(n),
+            Age::Hours(n) => (self.hours_ago)(n),
+            Age::Days(n) => (self.days_ago)(n),
+        }
+    }
+}
+
+static EN_SIGNALS: SignalLabels = SignalLabels {
+    long: "Long",
+    short: "Short",
+    funding: "Funding",
+    open_interest: "Open interest",
+    liquidation: "Liquidation",
+    technical: "Technical",
+    long_build_up: "Long build-up",
+    short_covering: "Short covering",
+    short_build_up: "Short build-up",
+    long_liquidation: "Long liquidation",
+    bias: "Bias",
+    just_now: "Just now",
+    minutes_ago: |n| format!("{n}m ago"),
+    hours_ago: |n| format!("{n}h ago"),
+    days_ago: |n| format!("{n}d ago"),
+    strength: |step, steps| format!("Strength {step} of {steps}"),
+};
+
+static ZH_HANS_SIGNALS: SignalLabels = SignalLabels {
+    long: "多头",
+    short: "空头",
+    funding: "资金费率",
+    open_interest: "持仓量",
+    liquidation: "强平",
+    technical: "技术指标",
+    long_build_up: "多头增仓",
+    short_covering: "空头回补",
+    short_build_up: "空头增仓",
+    long_liquidation: "多头平仓",
+    bias: "多空倾向",
+    just_now: "刚刚",
+    minutes_ago: |n| format!("{n} 分钟前"),
+    hours_ago: |n| format!("{n} 小时前"),
+    days_ago: |n| format!("{n} 天前"),
+    strength: |step, steps| format!("强度 {step}/{steps}"),
+};
+
+// A const, so that zh-HK can take it as the base of a struct update.
+const ZH_HANT_SIGNALS: SignalLabels = SignalLabels {
+    long: "多頭",
+    short: "空頭",
+    funding: "資金費率",
+    open_interest: "持倉量",
+    liquidation: "強平",
+    technical: "技術指標",
+    long_build_up: "多頭增倉",
+    short_covering: "空頭回補",
+    short_build_up: "空頭增倉",
+    long_liquidation: "多頭平倉",
+    bias: "多空傾向",
+    just_now: "剛剛",
+    minutes_ago: |n| format!("{n} 分鐘前"),
+    hours_ago: |n| format!("{n} 小時前"),
+    days_ago: |n| format!("{n} 天前"),
+    strength: |step, steps| format!("強度 {step}/{steps}"),
+};
+
+// Hong Kong market terms (好倉 / 淡倉, 未平倉合約); everything else is zh-Hant.
+const ZH_HK_SIGNALS: SignalLabels = SignalLabels {
+    long: "好倉",
+    short: "淡倉",
+    open_interest: "未平倉合約",
+    liquidation: "強制平倉",
+    long_build_up: "好倉增加",
+    short_covering: "淡倉回補",
+    short_build_up: "淡倉增加",
+    long_liquidation: "好倉平倉",
+    bias: "好淡傾向",
+    ..ZH_HANT_SIGNALS
+};
+
+/// Looks up the signal labels for a display locale.
+#[must_use]
+pub const fn signals(locale: Locale) -> &'static SignalLabels {
+    match locale {
+        Locale::En => &EN_SIGNALS,
+        Locale::ZhHans => &ZH_HANS_SIGNALS,
+        Locale::ZhHant => &ZH_HANT_SIGNALS,
+        Locale::ZhHk => &ZH_HK_SIGNALS,
+    }
+}
