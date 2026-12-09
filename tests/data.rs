@@ -66,6 +66,8 @@ fn figure(figure: Figure, had_value: bool) -> Value {
         Measure::Ratio => json!({ "kind": "ratio" }),
         Measure::Count => json!({ "kind": "count" }),
         Measure::Days => json!({ "kind": "days" }),
+        Measure::Price { sig_digits } => json!({ "kind": "price", "sigDigits": sig_digits }),
+        Measure::Quantity { decimals } => json!({ "kind": "quantity", "decimals": decimals }),
     };
     // JSON drops an undefined property. Rust intentionally uses None for both.
     if figure.value.is_some() || had_value {

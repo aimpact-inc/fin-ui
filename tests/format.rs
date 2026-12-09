@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use fin_ui::core::format::{
     AmountUnit, ChangeUnit, Comparison, Delta, Direction, Figure, Locale, Measure, NO_VALUE,
     figure_value, format_change, format_difference, format_figure, format_percent_change,
+    spoken_digits,
 };
 use serde_json::{Map, Value as Json, json};
 
@@ -79,8 +80,21 @@ fn decode_measure(input: &Map<String, Json>) -> Measure {
             assert!(!input.contains_key("unit"));
             Measure::Days
         }
+        "price" => Measure::Price {
+            sig_digits: digits(&input["sigDigits"]),
+        },
+        "quantity" => Measure::Quantity {
+            decimals: digits(&input["decimals"]),
+        },
         other => panic!("unknown measure kind {other:?}"),
     }
+}
+
+fn digits(value: &Json) -> u8 {
+    let digits = value
+        .as_u64()
+        .unwrap_or_else(|| panic!("expected digit count, got {value:?}"));
+    u8::try_from(digits).expect("digit count fits u8")
 }
 
 fn decode_locale(input: &Map<String, Json>) -> Locale {
@@ -202,4 +216,19 @@ fn trillion_amount_unit_scales_by_1e12() {
     let figure = Figure::new(Measure::Amount(AmountUnit::Trillion), Some(1.5));
     assert_eq!(format_figure(figure, Locale::En), "1.5T");
     assert_eq!(figure_value(figure), Some(1.5e12));
+}
+
+#[test]
+fn spoken_digits_write_out_subscript_zero_counts() {
+    let price = Measure::Price { sig_digits: 4 };
+    let tiny = format_figure(Figure::new(price, Some(-0.000_000_000_001_83)), Locale::En);
+    assert_eq!(tiny, "−0.0₁₁183");
+    assert_eq!(spoken_digits(&tiny).as_deref(), Some("−0.00000000000183"));
+    let delta = format_difference(
+        Comparison::new(price, Some(0.000_001_95), Some(0.000_001_83)),
+        Locale::En,
+    );
+    assert_eq!(spoken_digits(&delta.text).as_deref(), Some("▲ +0.00000012"));
+    let plain = format_figure(Figure::new(price, Some(0.000_183)), Locale::En);
+    assert_eq!(spoken_digits(&plain), None);
 }
