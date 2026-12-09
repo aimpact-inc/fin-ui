@@ -19,7 +19,8 @@ use crate::cards::data::{
     RebasedChange, currency_text, metric_figure, percent_text, period_text, price_text, rebased,
     relative_change,
 };
-use crate::cards::labels::labels;
+use crate::cards::labels::{disclosures, labels};
+use crate::cards::spec::AdjustmentBasis;
 use crate::cards::spec::{
     FinancialTrendSnapshot, MetricKind, PeerComparisonSnapshot, PriceChartSnapshot,
     RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot,
@@ -52,6 +53,15 @@ const TICK: &str = "text-xs tabular-nums text-muted-foreground";
 
 fn caption(content: impl Into<SharedString>) -> Text {
     text(content.into()).app_class(cls("text-xs text-muted-foreground"))
+}
+
+/// A price series' caption: its currency, and its adjustment basis when the tool states it (`HKD · Unadjusted`).
+#[must_use]
+pub fn price_caption(currency: &str, basis: Option<AdjustmentBasis>, locale: Locale) -> String {
+    match basis {
+        Some(b) => format!("{currency} · {}", disclosures(locale).adjustment(b)),
+        None => currency.to_owned(),
+    }
 }
 
 /// A series by name, so none depends on its color alone; a dashed one is a benchmark.
@@ -265,7 +275,11 @@ pub fn PriceChart(props: PriceChartProps, _cx: Scope<NoEvent>) -> impl IntoEleme
             let rows = Rows::from_columns(closes.len(), [(SharedString::from("close"), closes)]);
             view()
                 .app_class(cls("gap-2"))
-                .child(caption(s.currency.clone()))
+                .child(caption(price_caption(
+                    &s.currency,
+                    s.adjustment_basis,
+                    locale,
+                )))
                 .child(
                     plot()
                         .data(rows)
@@ -812,7 +826,13 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
             let (o, p) = names(w);
             view()
                 .app_class(cls("flex-row flex-wrap items-center gap-x-3 gap-y-1"))
-                .child(props.snapshot.with(|s| caption(s.currency.clone())))
+                .child(props.snapshot.with(|s| {
+                    caption(price_caption(
+                        &s.currency,
+                        s.adjustment_basis,
+                        props.locale.get(),
+                    ))
+                }))
                 .child(view().app_class(cls("flex-1")))
                 .child(text(w.main).app_class(cls("text-xs text-muted-foreground")))
                 .child(segmented(o, overlay))

@@ -496,3 +496,76 @@ pub const fn labels(locale: Locale) -> &'static FinanceLabels {
         Locale::ZhHant => &ZH_HANT,
     }
 }
+
+use super::spec::{AdjustmentBasis, MissingReason};
+
+/// Localized disclosure labels: a price series' adjustment basis and why a figure is missing. They are fin-ui's own,
+/// apart from the catalog [`FinanceLabels`] shares with byok-sdk.
+#[derive(Debug)]
+pub struct DisclosureLabels {
+    pub unadjusted: &'static str,
+    pub forward: &'static str,
+    pub backward: &'static str,
+    pub not_disclosed: &'static str,
+    pub pending: &'static str,
+    pub under_review: &'static str,
+}
+
+impl DisclosureLabels {
+    /// The label of an adjustment basis.
+    #[must_use]
+    pub const fn adjustment(&self, basis: AdjustmentBasis) -> &'static str {
+        match basis {
+            AdjustmentBasis::Unadjusted => self.unadjusted,
+            AdjustmentBasis::Forward => self.forward,
+            AdjustmentBasis::Backward => self.backward,
+        }
+    }
+
+    /// The label of a missing figure's reason.
+    #[must_use]
+    pub const fn missing(&self, reason: MissingReason) -> &'static str {
+        match reason {
+            MissingReason::NotDisclosed => self.not_disclosed,
+            MissingReason::Pending => self.pending,
+            MissingReason::UnderReview => self.under_review,
+        }
+    }
+}
+
+static EN_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "Unadjusted",
+    forward: "Forward-adjusted",
+    backward: "Backward-adjusted",
+    not_disclosed: "Not disclosed",
+    pending: "Pending announcement",
+    under_review: "Under review",
+};
+
+static ZH_HANS_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "不复权",
+    forward: "前复权",
+    backward: "后复权",
+    not_disclosed: "未披露",
+    pending: "待公布",
+    under_review: "审核中",
+};
+
+static ZH_HANT_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "未復權",
+    forward: "前復權",
+    backward: "後復權",
+    not_disclosed: "未披露",
+    pending: "待公佈",
+    under_review: "審核中",
+};
+
+/// Looks up the disclosure labels for a display locale.
+#[must_use]
+pub const fn disclosures(locale: Locale) -> &'static DisclosureLabels {
+    match locale {
+        Locale::En => &EN_DISCLOSURES,
+        Locale::ZhHans => &ZH_HANS_DISCLOSURES,
+        Locale::ZhHant => &ZH_HANT_DISCLOSURES,
+    }
+}

@@ -395,6 +395,72 @@ fn snapshot_records_keep_data_defined_keys_and_nulls() {
 }
 
 #[test]
+fn as_of_discloses_only_stale_data() {
+    assert_eq!(Locale::En.staleness(false, Some(12)), None);
+    assert_eq!(
+        Locale::En.staleness(true, None).as_deref(),
+        Some("Out of date")
+    );
+    assert_eq!(
+        Locale::En.staleness(true, Some(1)).as_deref(),
+        Some("1 day old")
+    );
+    assert_eq!(
+        Locale::ZhHans.staleness(true, Some(12)).as_deref(),
+        Some("已 12 天未更新")
+    );
+}
+
+#[test]
+fn price_caption_names_the_adjustment_basis_when_given() {
+    use fin_ui::charts::finance::price_caption;
+    assert_eq!(price_caption("HKD", None, Locale::ZhHant), "HKD");
+    assert_eq!(
+        price_caption("HKD", Some(AdjustmentBasis::Unadjusted), Locale::En),
+        "HKD · Unadjusted"
+    );
+}
+
+#[test]
+fn snapshots_decode_adjustment_basis_and_missing_reasons() {
+    let chart: PriceChartSnapshot = decode(&json!({
+        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "forward",
+        "points": [["2025-12-30", 1.0], ["2025-12-31", 2.0]]
+    }));
+    assert_eq!(chart.adjustment_basis, Some(AdjustmentBasis::Forward));
+    let trend: PriceTrendSnapshot = decode(&json!({
+        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "backward",
+        "bars": [{ "date": "2025-12-31", "open": null, "high": null, "low": null, "close": 1.0, "volume": null }]
+    }));
+    assert_eq!(trend.adjustment_basis, Some(AdjustmentBasis::Backward));
+    let table: MetricTableSnapshot = decode(&json!({
+        "asOf": "2025-12-31",
+        "metrics": [{ "id": "revenue", "label": "Revenue", "kind": "percent" }],
+        "companies": [{ "code": "BRK/A", "name": "Issuer" }, { "code": "0700.HK", "name": "Peer" }],
+        "cells": { "revenue": { "BRK/A": null, "0700.HK": null } },
+        "missingReasons": { "/cells/revenue/BRK~1A": "not_disclosed", "/cells/revenue/0700.HK": "under_review" }
+    }));
+    let reasons = table.missing_reasons.as_ref();
+    assert_eq!(
+        missing_reason(reasons, &["cells", "revenue", "BRK/A"]),
+        Some(MissingReason::NotDisclosed)
+    );
+    assert_eq!(
+        missing_reason(reasons, &["cells", "revenue", "0700.HK"]),
+        Some(MissingReason::UnderReview)
+    );
+    let kpis: KpiSnapshot = decode(&json!({
+        "asOf": "2025-12-31",
+        "items": [{ "id": "eps", "label": "EPS", "kind": "ratio", "value": null }],
+        "missingReasons": { "/items/0/value": "pending" }
+    }));
+    assert_eq!(
+        missing_reason(kpis.missing_reasons.as_ref(), &["items", "0", "value"]),
+        Some(MissingReason::Pending)
+    );
+}
+
+#[test]
 fn shareholding_reads_issued_shares_filing_dates_and_the_remainder() {
     let snapshot: ShareholdingSnapshot = decode(&json!({
         "asOf": "2026-09-30",

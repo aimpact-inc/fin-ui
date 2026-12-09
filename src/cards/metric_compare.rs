@@ -4,9 +4,9 @@ use nsh_core::prelude::*;
 
 use super::common::{caption, cls, delta_text, value_text};
 use super::data::{metric_figure, period_text};
-use super::labels::labels;
-use super::spec::{MetricCompareProps, MetricCompareSnapshot};
-use crate::base::{Locale, PriceConvention};
+use super::labels::{disclosures, labels};
+use super::spec::{MetricCompareProps, MetricCompareSnapshot, missing_reason};
+use crate::base::{Locale, PriceConvention, info_cue};
 use crate::core::format::{Comparison, NO_VALUE, format_difference, format_figure};
 
 /// The props of [`MetricCompareCard`].
@@ -21,6 +21,18 @@ pub struct MetricCompareCardProps {
     pub locale: Prop<Locale>,
     /// Which color a rise takes; the locale's by default.
     pub convention: Prop<Option<PriceConvention>>,
+}
+
+/// A figure, followed by the cue explaining its blank when there is one.
+fn with_cue(figure: Text, cue: Option<Text>) -> AnyElement {
+    match cue {
+        Some(cue) => view()
+            .app_class(cls("flex-row items-center gap-1"))
+            .child(figure)
+            .child(cue)
+            .into_element(),
+        None => figure.into_element(),
+    }
 }
 
 /// Tiles of current and previous figures with their change.
@@ -73,6 +85,15 @@ pub fn MetricCompareCard(props: MetricCompareCardProps, _cx: Scope<NoEvent>) -> 
                         earlier_text =
                             earlier_text.label((words.labelled)(&period, locale.no_value()));
                     }
+                    let reasons = s.missing_reasons.as_ref();
+                    let cue = |figure: &str, member: &str| {
+                        (figure == NO_VALUE)
+                            .then(|| missing_reason(reasons, &["values", &metric.id, member]))
+                            .flatten()
+                            .map(|r| info_cue(disclosures(locale).missing(r)))
+                    };
+                    let current_cue = cue(&figure, "current");
+                    let earlier_cue = cue(&earlier, "previous");
                     view()
                         .app_class(cls(
                             "min-w-32 flex-1 items-start gap-1 rounded-lg bg-muted px-3 py-2.5",
@@ -82,15 +103,16 @@ pub fn MetricCompareCard(props: MetricCompareCardProps, _cx: Scope<NoEvent>) -> 
                                 .number_of_lines(1)
                                 .app_class(cls("text-xs text-muted-foreground")),
                         )
-                        .child(
+                        .child(with_cue(
                             value_text(
                                 figure,
                                 "text-lg font-semibold text-foreground tabular-nums",
                                 locale,
                             )
                             .number_of_lines(1),
-                        )
-                        .child(earlier_text)
+                            current_cue,
+                        ))
+                        .child(with_cue(earlier_text, earlier_cue))
                         .child(delta_text(&change, locale, convention, "text-xs"))
                 })
                 .collect::<Vec<_>>();
