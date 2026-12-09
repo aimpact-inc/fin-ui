@@ -14,9 +14,9 @@ include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
 [workspace]
 
 [dependencies]
-# A floor, not a pin: any NSH 0.8.x the app runs.
-nsh-core = "0.8"
-nsh-base = "0.8"
+# A floor, not a pin: any NSH 0.9.x the app runs.
+nsh-core = "0.9"
+nsh-base = "0.9"
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
