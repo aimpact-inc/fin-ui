@@ -1498,3 +1498,147 @@ mod derivatives_tests {
         );
     }
 }
+
+mod supply_tests {
+    use fin_ui::core::layout::{
+        LayoutError, SupplyInput, SupplyTier, supply_layout, unlock_shares, unlocking_within,
+    };
+    use fin_ui::core::stats::Date;
+
+    fn date(iso: &str) -> Date {
+        Date::from_iso(iso).unwrap()
+    }
+
+    fn input() -> SupplyInput {
+        SupplyInput {
+            price: Some(0.5),
+            circulating: Some(4_000.0),
+            total: Some(8_000.0),
+            max: Some(10_000.0),
+            unlocking: Some(500.0),
+        }
+    }
+
+    #[test]
+    fn tiers_split_the_max_supply_and_value_the_token() {
+        let layout = supply_layout(input()).unwrap();
+        let tier = |amount, percent| {
+            Some(SupplyTier {
+                amount,
+                percent: Some(percent),
+            })
+        };
+        assert_eq!(layout.circulating, tier(4_000.0, 40.0));
+        assert_eq!(layout.unlocking, tier(500.0, 5.0));
+        // Issued but neither circulating nor unlocking; the 2,000 not yet issued stay off the bar.
+        assert_eq!(layout.locked, tier(3_500.0, 35.0));
+        assert_eq!(layout.market_cap, Some(2_000.0));
+        assert_eq!(layout.fully_diluted_value, Some(5_000.0));
+
+        // Uncapped: the total is the diluted supply.
+        let uncapped = supply_layout(SupplyInput {
+            max: None,
+            ..input()
+        })
+        .unwrap();
+        assert_eq!(uncapped.circulating, tier(4_000.0, 50.0));
+        assert_eq!(uncapped.fully_diluted_value, Some(4_000.0));
+    }
+
+    #[test]
+    fn a_missing_figure_leaves_out_what_needs_it() {
+        let layout = supply_layout(SupplyInput {
+            price: None,
+            total: None,
+            unlocking: None,
+            ..input()
+        })
+        .unwrap();
+        assert_eq!(
+            layout.circulating,
+            Some(SupplyTier {
+                amount: 4_000.0,
+                percent: Some(40.0)
+            })
+        );
+        assert_eq!((layout.unlocking, layout.locked), (None, None));
+        assert_eq!(
+            (layout.market_cap, layout.fully_diluted_value),
+            (None, None)
+        );
+
+        let bare = supply_layout(SupplyInput {
+            circulating: Some(10.0),
+            ..SupplyInput::default()
+        })
+        .unwrap();
+        assert_eq!(
+            bare.circulating,
+            Some(SupplyTier {
+                amount: 10.0,
+                percent: None
+            })
+        );
+    }
+
+    #[test]
+    fn inconsistent_tiers_are_rejected() {
+        let rejected = |field, reason| Err(LayoutError::InvalidValue { field, reason });
+        assert_eq!(
+            supply_layout(SupplyInput {
+                circulating: Some(9_000.0),
+                ..input()
+            }),
+            rejected("circulating", "exceeds total or max supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                total: Some(12_000.0),
+                ..input()
+            }),
+            rejected("total", "exceeds max supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                unlocking: Some(4_001.0),
+                ..input()
+            }),
+            rejected("unlocking", "exceeds locked supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                price: Some(-1.0),
+                ..input()
+            }),
+            rejected("price", "must not be negative")
+        );
+    }
+
+    #[test]
+    fn the_window_counts_unlocks_after_the_date_through_its_last_day() {
+        let unlocks = [
+            (date("2026-12-08"), 1.0),
+            (date("2026-12-09"), 2.0),
+            (date("2027-01-07"), 4.0),
+            (date("2027-01-08"), 8.0),
+        ];
+        assert_eq!(unlocking_within(date("2026-12-08"), 30, &unlocks), Ok(6.0));
+        assert_eq!(
+            unlocking_within(date("2026-12-08"), 30, &[(date("2027-06-01"), -1.0)]),
+            Err(LayoutError::InvalidValue {
+                field: "unlocks.amount",
+                reason: "must not be negative"
+            })
+        );
+    }
+
+    #[test]
+    fn unlock_shares_are_of_circulating_supply_when_known() {
+        assert_eq!(
+            unlock_shares(Some(400.0), &[100.0, 4.0]),
+            Ok(vec![Some(25.0), Some(1.0)])
+        );
+        assert_eq!(unlock_shares(None, &[100.0]), Ok(vec![None]));
+        assert_eq!(unlock_shares(Some(0.0), &[100.0]), Ok(vec![None]));
+    }
+}

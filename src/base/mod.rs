@@ -28,4 +28,4 @@ pub use delta::{delta, direction_class};
 pub use locale::{Locale, PriceConvention};
 pub use segmented::segmented;
 pub use table::{Align, Cell, Column, table};
-pub use weight_bar::share_bar;
+pub use weight_bar::{share_bar, stacked_bar};

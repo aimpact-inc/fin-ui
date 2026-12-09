@@ -12,6 +12,7 @@ pub mod donut;
 pub mod heatmap;
 pub mod sankey;
 pub mod scale;
+pub mod supply;
 pub mod treemap;
 pub mod valuation_band;
 pub mod waterfall;
@@ -29,6 +30,9 @@ pub use sankey::{
 };
 pub use scale::{
     LinearScale, LogScale, NiceTicks, Scale, nice_linear_ticks, nice_log_ticks, nice_number,
+};
+pub use supply::{
+    SupplyInput, SupplyLayout, SupplyTier, supply_layout, unlock_shares, unlocking_within,
 };
 pub use treemap::{TreemapRect, squarify};
 pub use valuation_band::{EpsPoint, ValuationBandLayout, ValuationBandLine, valuation_bands};

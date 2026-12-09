@@ -2,7 +2,7 @@
 
 use nsh_core::prelude::*;
 
-use super::common::{caption, cls};
+use super::common::{caption, cls, figure_cell as figure};
 use super::data::position_row;
 use super::labels::derivatives;
 use super::spec::PositionSnapshot;
@@ -19,16 +19,6 @@ pub struct PositionTableProps {
     pub locale: Prop<Locale>,
     /// Which color a rise takes; the locale's by default. A long takes a rise's color, a short a fall's.
     pub convention: Prop<Option<PriceConvention>>,
-}
-
-/// A figure cell, its blank value spoken as one.
-fn figure(content: String, locale: Locale) -> Cell {
-    let spoken = locale.spoken(&content);
-    let cell = Cell::new(content);
-    match spoken {
-        Some(label) => cell.label(label),
-        None => cell,
-    }
 }
 
 /// A price cell: subscript zero counts are spoken in full.
