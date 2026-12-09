@@ -1,17 +1,12 @@
-//! Golden parity with the BYOK finance data helpers and label catalog.
+//! Golden outputs of the finance data helpers and label catalog (see `golden` for `FIN_UI_BLESS`).
+
+mod golden;
 
 use fin_ui::base::Locale;
 use fin_ui::cards::{data::*, labels::labels, spec::*};
 use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
 use nsh_core::element::{JsValue, from_json};
-use serde::Deserialize;
 use serde_json::{Value, json};
-
-#[derive(Deserialize)]
-struct Case {
-    input: Value,
-    output: Value,
-}
 
 fn decode<T: JsValue>(value: &Value) -> T {
     from_json(value).unwrap_or_else(|error| panic!("cannot decode {value}: {error}"))
@@ -152,65 +147,13 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
     }
 }
 
-// JSON serialization may spell the same binary64 number differently. Compare
-// numeric bits and string bytes, then check array order and object membership.
-fn assert_parity(actual: &Value, expected: &Value, path: &str) {
-    match (actual, expected) {
-        (Value::String(actual), Value::String(expected)) => {
-            assert!(
-                actual.as_bytes() == expected.as_bytes(),
-                "{path}: {actual:?} != {expected:?}"
-            );
-        }
-        (Value::Number(actual), Value::Number(expected)) => {
-            assert_eq!(
-                actual.as_f64().unwrap().to_bits(),
-                expected.as_f64().unwrap().to_bits(),
-                "{path}: {actual} != {expected}"
-            );
-        }
-        (Value::Array(actual), Value::Array(expected)) => {
-            assert_eq!(actual.len(), expected.len(), "{path}: array length");
-            for (index, (actual, expected)) in actual.iter().zip(expected).enumerate() {
-                assert_parity(actual, expected, &format!("{path}[{index}]"));
-            }
-        }
-        (Value::Object(actual), Value::Object(expected)) => {
-            assert!(
-                actual.keys().eq(expected.keys()),
-                "{path}: object keys differ"
-            );
-            for (key, expected) in expected {
-                assert_parity(&actual[key], expected, &format!("{path}.{key}"));
-            }
-        }
-        _ => assert_eq!(actual, expected, "{path}"),
-    }
-}
-
-fn check(name: &str, fixture: &str, run: impl Fn(&Value) -> Value) {
-    let cases: Vec<Case> = serde_json::from_str(fixture).expect("valid generated fixture JSON");
-    assert!(!cases.is_empty());
-    for (index, case) in cases.into_iter().enumerate() {
-        let label = case.input["name"]
-            .as_str()
-            .or_else(|| case.input["item"]["name"].as_str())
-            .unwrap_or("");
-        assert_parity(
-            &run(&case.input),
-            &case.output,
-            &format!("{name}[{index}] {label}"),
-        );
-    }
-}
-
 macro_rules! golden {
     ($helper:ident, |$input:ident| $body:expr) => {
         #[test]
         fn $helper() {
-            check(
+            golden::check(
                 stringify!($helper),
-                include_str!(concat!("fixtures/data/", stringify!($helper), ".json")),
+                concat!("data/", stringify!($helper), ".json"),
                 |$input| $body,
             );
         }

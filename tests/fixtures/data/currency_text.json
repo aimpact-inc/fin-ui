@@ -18,9 +18,9 @@
   {"input":{"value":"-0","locale":"zh-Hans"},"output":"0"},
   {"input":{"value":null,"locale":"zh-Hans"},"output":""},
   {"input":{"locale":"zh-Hans"},"output":""},
-  {"input":{"value":"NaN","locale":"zh-Hans"},"output":"NaN亿"},
-  {"input":{"value":"Infinity","locale":"zh-Hans"},"output":"∞亿"},
-  {"input":{"value":"-Infinity","locale":"zh-Hans"},"output":"−∞亿"},
+  {"input":{"value":"NaN","locale":"zh-Hans"},"output":"NaN万亿"},
+  {"input":{"value":"Infinity","locale":"zh-Hans"},"output":"∞万亿"},
+  {"input":{"value":"-Infinity","locale":"zh-Hans"},"output":"−∞万亿"},
   {"input":{"value":500,"locale":"zh-Hant"},"output":"500"},
   {"input":{"value":1005,"locale":"zh-Hant"},"output":"1,005"},
   {"input":{"value":1234000000,"locale":"zh-Hant"},"output":"12.34億"},
@@ -29,7 +29,7 @@
   {"input":{"value":"-0","locale":"zh-Hant"},"output":"0"},
   {"input":{"value":null,"locale":"zh-Hant"},"output":""},
   {"input":{"locale":"zh-Hant"},"output":""},
-  {"input":{"value":"NaN","locale":"zh-Hant"},"output":"非數值億"},
-  {"input":{"value":"Infinity","locale":"zh-Hant"},"output":"∞億"},
-  {"input":{"value":"-Infinity","locale":"zh-Hant"},"output":"−∞億"}
+  {"input":{"value":"NaN","locale":"zh-Hant"},"output":"非數值萬億"},
+  {"input":{"value":"Infinity","locale":"zh-Hant"},"output":"∞萬億"},
+  {"input":{"value":"-Infinity","locale":"zh-Hant"},"output":"−∞萬億"}
 ]
