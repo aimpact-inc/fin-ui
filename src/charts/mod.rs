@@ -3,4 +3,5 @@
 pub mod finance;
 pub mod heatmap;
 pub mod kline;
+pub mod portfolio;
 pub mod sankey;

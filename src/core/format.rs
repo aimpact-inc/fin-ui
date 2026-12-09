@@ -140,9 +140,9 @@ pub enum Measure {
     /// `67,432.15` at 4 shows `67,432`, not `67,430`. Four or more leading fractional zeros collapse into a
     /// subscript count, `0.00000183` -> `0.0₅183`; [`spoken_digits`] writes them out for screen readers.
     Price { sig_digits: u8 },
-    /// Holding of an asset rounded to `decimals` places (`0..=100`) with trailing zeros trimmed. A non-zero
-    /// holding below the last place shows as a floor (`<0.0001`), never as `0`. The caller supplies the asset
-    /// symbol.
+    /// Holding of an asset cut (never rounded up) to `decimals` places (`0..=100`) with trailing zeros trimmed,
+    /// so a balance never shows more than is held: `0.99996` at 4 is `0.9999`. A non-zero holding below the last
+    /// place shows as a floor (`<0.0001`), never as `0`. The caller supplies the asset symbol.
     Quantity { decimals: u8 },
 }
 
@@ -276,14 +276,35 @@ fn price(magnitude: f64, sig_digits: u8, locale: Locale) -> String {
     format!("0.0{count}{}", &fraction[zeros..])
 }
 
-/// Rounds a non-negative holding to `decimals` places. The floor sits here, beside the rounding, so a delta
-/// that rounds to nothing also reads `▲ +<0.0001` rather than `▲ +0`.
+/// Cuts a non-negative finite holding to `decimals` places: the digits of its shortest decimal past the last place
+/// are dropped, so no binary noise (`0.29` as `0.28999…`) loses a unit.
+fn cut(magnitude: f64, decimals: usize) -> f64 {
+    let digits = magnitude.to_string();
+    match digits.split_once('.') {
+        Some((whole, fraction)) if fraction.len() > decimals => {
+            let kept = &fraction[..decimals];
+            let text = if kept.is_empty() {
+                whole.to_owned()
+            } else {
+                format!("{whole}.{kept}")
+            };
+            text.parse().expect("a cut decimal parses")
+        }
+        _ => magnitude,
+    }
+}
+
+/// Cuts a non-negative holding to `decimals` places. The floor sits here, beside the cut, so a delta that cuts to
+/// nothing also reads `▲ +<0.0001` rather than `▲ +0`.
 fn quantity(magnitude: f64, decimals: u8, locale: Locale) -> String {
     assert!(
         decimals <= 100,
         "Quantity decimals must be in 0..=100, got {decimals}"
     );
-    let rounded = to_fixed_number(magnitude, usize::from(decimals));
+    if !magnitude.is_finite() {
+        return format_number(magnitude, locale);
+    }
+    let rounded = cut(magnitude, usize::from(decimals));
     if rounded == 0.0 && magnitude > 0.0 {
         let floor = match decimals {
             0 => "1".to_owned(),
@@ -403,6 +424,31 @@ pub fn format_figure(figure: Figure, locale: Locale) -> String {
     )
 }
 
+/// Formats a sum of money in ones of its currency, as a statement shows it: never shortened, grouped, always two
+/// decimals (`8,412.60`). `signed` writes a `+` before a gain, as a gain or loss column does; a loss always has its
+/// `−`. Missing is [`NO_VALUE`].
+#[must_use]
+pub fn format_money(value: Option<f64>, signed: bool, locale: Locale) -> String {
+    let Some(value) = value else {
+        return NO_VALUE.to_owned();
+    };
+    let cents = to_fixed_number(value.abs(), 2);
+    let sign = if value < 0.0 && cents > 0.0 {
+        "−"
+    } else if signed && cents > 0.0 {
+        "+"
+    } else {
+        ""
+    };
+    let digits = format_number(cents, locale);
+    let padded = match digits.split_once('.') {
+        Some((_, fraction)) if fraction.len() == 1 => format!("{digits}0"),
+        Some(_) => digits,
+        None => format!("{digits}.00"),
+    };
+    format!("{sign}{padded}")
+}
+
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]
 /// (`formatDifference` in `byok-sdk`).
 ///
@@ -455,6 +501,17 @@ pub fn format_change(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn money_keeps_two_decimals_and_is_never_shortened() {
+        let m = |v, signed| super::format_money(v, signed, Locale::ZhHans);
+        assert_eq!(m(Some(1_286_420.35), false), "1,286,420.35");
+        assert_eq!(m(Some(8412.6), true), "+8,412.60");
+        assert_eq!(m(Some(-11284.664), true), "−11,284.66");
+        assert_eq!(m(Some(90_049.0), false), "90,049.00");
+        assert_eq!(m(Some(-0.001), true), "0.00");
+        assert_eq!(m(None, true), "");
+    }
     use super::*;
 
     #[test]

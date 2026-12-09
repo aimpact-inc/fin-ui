@@ -43,10 +43,14 @@ impl Locale {
         }
     }
 
-    /// The spoken label of a shown value: [`Self::no_value`] for a blank one, else none (the text itself is read).
+    /// The spoken label of a shown value: [`Self::no_value`] for a blank one, a price's subscript zero count
+    /// written out ([`format::spoken_digits`]), else none (the text itself is read).
     #[must_use]
     pub fn spoken(self, text: &str) -> Option<SharedString> {
-        (text == crate::core::format::NO_VALUE).then(|| SharedString::from(self.no_value()))
+        if text == format::NO_VALUE {
+            return Some(SharedString::from(self.no_value()));
+        }
+        format::spoken_digits(text).map(SharedString::from)
     }
 
     /// The footnote under every card: when its data is from (ISO date, as the data tool gave it).
