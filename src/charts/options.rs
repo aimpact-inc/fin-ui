@@ -63,7 +63,7 @@ chart_props!(
 );
 
 /// A line through `(x, y)` points in `class`, dashed when asked.
-fn xy_line(points: &[(f64, f64)], class: String, dashed: bool) -> AnyElement {
+pub(crate) fn xy_line(points: &[(f64, f64)], class: String, dashed: bool) -> AnyElement {
     let rows = Rows::from_columns(
         points.len(),
         [
@@ -92,12 +92,12 @@ fn xy_line(points: &[(f64, f64)], class: String, dashed: bool) -> AnyElement {
 }
 
 /// The fill token of a rise or a fall.
-fn fill(direction: Direction, convention: PriceConvention) -> String {
+pub(crate) fn fill(direction: Direction, convention: PriceConvention) -> String {
     direction_class(Some(direction), convention).replace("text-", "")
 }
 
 /// Round ticks over `[lo, hi]`, about `count` of them.
-fn ticks(lo: f64, hi: f64, count: f64) -> Vec<f64> {
+pub(crate) fn ticks(lo: f64, hi: f64, count: f64) -> Vec<f64> {
     let raw = (hi - lo) / count;
     let pow = 10f64.powf(raw.log10().floor());
     let step = [1.0, 2.0, 2.5, 5.0, 10.0]

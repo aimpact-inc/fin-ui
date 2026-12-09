@@ -19,3 +19,4 @@ pub mod shareholding;
 pub mod signal_list;
 pub mod spec;
 pub mod valuation_sensitivity;
+pub mod warrants;

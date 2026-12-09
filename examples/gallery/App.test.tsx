@@ -19,3 +19,8 @@ test("opens the option cards", async () => {
   const app = await open("./Options.tsx");
   expect(app.texts()).toContain("策略盈亏");
 });
+
+test("opens the warrant cards", async () => {
+  const app = await open("./Warrants.tsx");
+  expect(app.texts()).toContain("哪天收回最多");
+});

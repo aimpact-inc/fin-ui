@@ -41,6 +41,10 @@ pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
 };
+pub use crate::cards::warrants::calendar::{CalledCalendar, CalledCalendarProps};
+pub use crate::cards::warrants::levels::{CallLevelMap, CallLevelMapProps};
+pub use crate::cards::warrants::quote::{WarrantQuote, WarrantQuoteProps};
+pub use crate::cards::warrants::table::{WarrantTable, WarrantTableProps};
 pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
@@ -58,6 +62,10 @@ pub use crate::charts::options::{
 };
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
+pub use crate::charts::warrants::{
+    CalledCbbc, CalledCbbcProps, CbbcPayoff, CbbcPayoffProps, GearingScatter, GearingScatterProps,
+    IssuerVol, IssuerVolProps,
+};
 
 // Signals (#35).
 pub use crate::cards::signal_list::{SignalList, SignalListProps};
@@ -131,4 +139,14 @@ fn native(registry: &mut Registry) {
     registry.register::<VolSmile>();
     registry.register::<OpenInterest>();
     registry.register::<StrategyPayoff>();
+
+    // Warrants and CBBCs.
+    registry.register::<WarrantQuote>();
+    registry.register::<WarrantTable>();
+    registry.register::<CallLevelMap>();
+    registry.register::<CbbcPayoff>();
+    registry.register::<GearingScatter>();
+    registry.register::<IssuerVol>();
+    registry.register::<CalledCbbc>();
+    registry.register::<CalledCalendar>();
 }

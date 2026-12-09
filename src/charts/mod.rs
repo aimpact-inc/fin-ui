@@ -10,3 +10,4 @@ pub mod performance;
 pub mod portfolio;
 pub mod regime_quadrant;
 pub mod sankey;
+pub mod warrants;
