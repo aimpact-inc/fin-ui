@@ -1498,3 +1498,168 @@ mod derivatives_tests {
         );
     }
 }
+
+mod book_tests {
+    use fin_ui::core::book::{BookError, Depth, Level, PriceBand, Side, visible_bands};
+
+    use super::assert_approx;
+
+    fn levels(pairs: &[(f64, f64)]) -> Vec<Level> {
+        pairs
+            .iter()
+            .map(|&(price, quantity)| Level { price, quantity })
+            .collect()
+    }
+
+    fn book() -> Depth {
+        Depth::new(
+            &levels(&[(100.0, 1.0), (99.0, 2.0), (98.0, 3.0)]),
+            &levels(&[(101.0, 1.5), (102.0, 0.5)]),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn depth_sums_each_side_from_its_best_level_and_steps_its_outline() {
+        let book = book();
+        let cum = |side| -> Vec<(f64, f64)> {
+            book.side(side)
+                .iter()
+                .map(|l| (l.cum_base, l.cum_quote))
+                .collect()
+        };
+        assert_eq!(cum(Side::Bid), [(1.0, 100.0), (3.0, 298.0), (6.0, 592.0)]);
+        assert_eq!(cum(Side::Ask), [(1.5, 151.5), (2.0, 202.5)]);
+        assert_eq!(book.max_cum_base(), 6.0);
+        // Selling down to a price fills every bid at or above it: the bid outline steps down going up.
+        assert_eq!(
+            book.outline(Side::Bid),
+            [
+                (98.0, 6.0),
+                (99.0, 6.0),
+                (99.0, 3.0),
+                (100.0, 3.0),
+                (100.0, 1.0)
+            ]
+        );
+        assert_eq!(
+            book.outline(Side::Ask),
+            [(101.0, 1.5), (102.0, 1.5), (102.0, 2.0)]
+        );
+        let ascending: Vec<_> = book.ascending().iter().map(|l| (l.0, l.1)).collect();
+        assert_eq!(
+            ascending,
+            [
+                (Side::Bid, 2),
+                (Side::Bid, 1),
+                (Side::Bid, 0),
+                (Side::Ask, 0),
+                (Side::Ask, 1)
+            ]
+        );
+    }
+
+    #[test]
+    fn mid_and_spread_need_both_sides() {
+        let book = book();
+        assert_eq!((book.mid(), book.spread()), (Some(100.5), Some(1.0)));
+        let one_sided = Depth::new(&levels(&[(100.0, 1.0)]), &[]).unwrap();
+        assert_eq!((one_sided.mid(), one_sided.spread()), (None, None));
+        assert_eq!(one_sided.summary(Side::Bid, 0).unwrap().distance, None);
+    }
+
+    #[test]
+    fn a_row_summary_fills_the_side_through_that_level() {
+        let book = book();
+        let row = book.summary(Side::Bid, 1).unwrap();
+        assert_eq!(
+            (row.side, row.price, row.cum_base, row.cum_quote),
+            (Side::Bid, 99.0, 3.0, 298.0)
+        );
+        assert_approx(row.average_price, 298.0 / 3.0, 1e-12);
+        assert_approx(row.distance.unwrap(), (99.0 - 100.5) / 100.5, 1e-15);
+        let ask = book.summary(Side::Ask, 1).unwrap();
+        assert_eq!(ask.average_price, 101.25);
+        assert!(ask.distance.unwrap() > 0.0);
+        assert_eq!(book.summary(Side::Ask, 2), None);
+    }
+
+    #[test]
+    fn books_that_cannot_be_read_are_rejected() {
+        let bids = levels(&[(100.0, 1.0)]);
+        let asks = levels(&[(101.0, 1.0)]);
+        assert_eq!(Depth::new(&[], &[]), Err(BookError::Empty));
+        assert_eq!(
+            Depth::new(&levels(&[(100.0, 1.0), (f64::NAN, 1.0)]), &asks),
+            Err(BookError::NonFinite {
+                side: Side::Bid,
+                index: 1
+            })
+        );
+        assert_eq!(
+            Depth::new(&bids, &levels(&[(101.0, 0.0)])),
+            Err(BookError::NonPositive {
+                side: Side::Ask,
+                index: 0
+            })
+        );
+        // A repeated price is out of order too.
+        assert_eq!(
+            Depth::new(&levels(&[(100.0, 1.0), (100.0, 2.0)]), &asks),
+            Err(BookError::Unsorted {
+                side: Side::Bid,
+                index: 1
+            })
+        );
+        assert_eq!(
+            Depth::new(&bids, &levels(&[(102.0, 1.0), (101.5, 1.0)])),
+            Err(BookError::Unsorted {
+                side: Side::Ask,
+                index: 1
+            })
+        );
+        // A locked book (bid equal to ask) is crossed.
+        assert_eq!(
+            Depth::new(&bids, &levels(&[(100.0, 1.0)])),
+            Err(BookError::Crossed)
+        );
+    }
+
+    #[test]
+    fn visible_bands_clip_to_the_range_and_weigh_against_the_largest() {
+        let bands = [
+            PriceBand {
+                low: 90.0,
+                high: 95.0,
+                size: 50.0,
+            },
+            PriceBand {
+                low: 104.0,
+                high: 110.0,
+                size: 200.0,
+            },
+            PriceBand {
+                low: 120.0,
+                high: 125.0,
+                size: 400.0,
+            },
+        ];
+        let shown = visible_bands(&bands, 92.0, 106.0).unwrap();
+        let got: Vec<_> = shown
+            .iter()
+            .map(|b| (b.index, b.low, b.high, b.weight))
+            .collect();
+        // The band outside the range draws nothing but still sets the scale of the weights.
+        assert_eq!(got, [(0, 92.0, 95.0, 0.125), (1, 104.0, 106.0, 0.5)]);
+        assert_eq!(visible_bands(&[], 92.0, 106.0), Ok(Vec::new()));
+        let inverted = PriceBand {
+            low: 95.0,
+            high: 90.0,
+            size: 1.0,
+        };
+        assert_eq!(
+            visible_bands(&[bands[0], inverted], 0.0, 1.0),
+            Err(BookError::InvalidBand { index: 1 })
+        );
+    }
+}

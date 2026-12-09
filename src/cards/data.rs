@@ -1,10 +1,14 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
+mod book;
 mod derivatives;
 mod quote;
 mod signals;
 mod tables;
 
+pub use book::{
+    BookRowText, book_depth, book_row_text, distance_text, liquidation_bands, liquidation_size_text,
+};
 pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
     drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
