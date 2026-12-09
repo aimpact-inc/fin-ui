@@ -1,0 +1,18 @@
+fin-ui
+Copyright (c) 2026 aimpact-inc and fin-ui contributors
+
+Every component and computation in fin-ui is written for this project. No code
+is copied from other projects. The following projects were used only as design
+references (what a finance widget shows, how it behaves, which conventions a
+metric follows):
+
+- OpenBB widgets.json (widget schema and catalog)
+- Tremor (dashboard components)
+- FINOS / perspective-dev Perspective (data grid and pivot views)
+- KLineChart (candlestick chart behaviour)
+- QuantStats (portfolio statistics definitions; used to generate test fixtures)
+- nsh-shadcn (NSH base components)
+- Ghostfolio (portfolio and wealth-management UI)
+
+Where a computation follows a published definition, the definition is cited in
+the doc comment of the function that implements it.
