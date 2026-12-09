@@ -12,11 +12,11 @@ import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import type { TokenSupplySnapshot } from "fin-ui";
 import { TokenSupply, TokenUnlock } from "fin-ui";
-import { FundingDistribution, FundingRate } from "fin-ui";
+import { FundingDistribution, FundingMatrix, FundingRate } from "fin-ui";
 import type { LiquidationLevels, OrderBookSnapshot } from "fin-ui";
 import { DepthChart } from "fin-ui";
 import { FIXTURES } from "./fixtures";
-import { BTC_FUNDING } from "./funding-fixtures";
+import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
 const locale = "zh-Hans" as Locale;
@@ -400,6 +400,9 @@ function App() {
         </Frame>
         <Frame title="资金费率分布 · 30 天" asOf="2026-12-04">
           <FundingDistribution snapshot={BTC_FUNDING} locale={locale} />
+        </Frame>
+        <Frame title="资金费率 · 跨交易所" asOf={CROSS_VENUE_FUNDING.asOf}>
+          <FundingMatrix snapshot={CROSS_VENUE_FUNDING} locale={locale} />
         </Frame>
         <Frame title="BTC-USDT 永续 · 深度" asOf={BOOK.asOf}>
           <DepthChart snapshot={BOOK} liquidations={BOOK_LIQUIDATIONS} locale={locale} />

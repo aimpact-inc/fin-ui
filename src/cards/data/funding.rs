@@ -1,17 +1,16 @@
 //! The figures of a perpetual's funding, written for display.
 
 use super::super::labels::funding;
-use super::super::spec::FundingSnapshot;
-use super::quote::{FUNDING_PLACES, funding_clock, seconds_left};
+use super::super::spec::{FundingMatrixSnapshot, FundingSnapshot};
+use super::quote::{funding_clock, seconds_left};
 use crate::base::Locale;
 use crate::cards::portfolio::direction;
 use crate::core::format::{Delta, NO_VALUE, format_signed_number, format_signed_percent};
-use crate::core::funding::annualized_rate;
+use crate::core::funding::{ANNUALIZED_PLACES, RATE_PLACES, RateBasis, annualized_rate};
 use crate::core::kline::UtcDateTime;
+use crate::core::layout::{HeatGrid, LayoutError, VenueFunding, funding_grid};
 use crate::core::stats::{HistogramBin, histogram_of, percentile_rank, z_score};
 
-/// Decimal places of an annualized funding rate: `+10.95%`.
-const ANNUALIZED_PLACES: u8 = 2;
 /// Decimal places of a z-score: `+1.8σ`.
 const Z_PLACES: u8 = 1;
 
@@ -38,7 +37,7 @@ pub fn rate_in(rate_percent: f64, basis: FundingBasis, interval_hours: u16) -> O
 #[must_use]
 pub fn basis_text(value: f64, basis: FundingBasis, locale: Locale) -> String {
     let places = match basis {
-        FundingBasis::Interval => FUNDING_PLACES,
+        FundingBasis::Interval => RATE_PLACES,
         FundingBasis::Annualized => ANNUALIZED_PLACES,
     };
     format_signed_percent(Some(value), places, locale.format())
@@ -191,4 +190,35 @@ pub fn funding_distribution_model(
         range: histogram.as_ref().map(|h| [rate(h.min()), rate(h.max())]),
         bins: histogram.map(|h| h.bins().to_vec()).unwrap_or_default(),
     }
+}
+
+/// The grid of a funding matrix snapshot, every rate restated on `basis`.
+///
+/// # Errors
+/// As [`funding_grid`]: a rate not finite, an interval of 0 hours, or a row without one entry per venue.
+pub fn funding_matrix_grid(
+    snapshot: &FundingMatrixSnapshot,
+    basis: RateBasis,
+) -> Result<HeatGrid, LayoutError> {
+    let rates: Vec<Vec<Option<VenueFunding>>> = snapshot
+        .rows
+        .iter()
+        .map(|row| {
+            row.rates
+                .iter()
+                .map(|cell| {
+                    cell.as_ref().map(|c| VenueFunding {
+                        rate_percent: c.rate_percent,
+                        interval_hours: c.interval_hours,
+                    })
+                })
+                .collect()
+        })
+        .collect();
+    funding_grid(
+        snapshot.rows.iter().map(|r| r.asset.to_string()).collect(),
+        snapshot.venues.iter().map(ToString::to_string).collect(),
+        &rates,
+        basis,
+    )
 }
