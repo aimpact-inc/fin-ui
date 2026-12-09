@@ -393,3 +393,73 @@ fn snapshot_records_keep_data_defined_keys_and_nulls() {
     }));
     assert_eq!(snapshot.cells.0["__proto__"].0["constructor"], None);
 }
+
+#[test]
+fn shareholding_reads_issued_shares_filing_dates_and_the_remainder() {
+    let snapshot: ShareholdingSnapshot = decode(&json!({
+        "asOf": "2026-09-30",
+        "holders": [{ "name": "Harbour Family Trust", "heldPercent": 32.15, "heldShares": 1286000000u64, "asOf": "2026-07-02" }],
+        "totalHolders": 18642,
+        "issuedShares": 4000000000u64,
+        "otherPercent": 67.85
+    }));
+    assert_eq!(snapshot.issued_shares, Some(4_000_000_000));
+    assert_eq!(snapshot.holders[0].as_of.as_deref(), Some("2026-07-02"));
+    assert_eq!(snapshot.other_percent, Some(67.85));
+}
+
+#[test]
+fn disclosure_events_read_and_label_in_every_locale() {
+    let types: Vec<EventType> = ["earnings", "insider", "ipo", "lockup"]
+        .iter()
+        .map(|t| decode(&json!(t)))
+        .collect();
+    assert_eq!(
+        types,
+        [
+            EventType::Earnings,
+            EventType::Insider,
+            EventType::Ipo,
+            EventType::Lockup
+        ]
+    );
+    let words = |locale| {
+        let labels = labels(locale);
+        let mut words: Vec<_> = types.iter().map(|&t| labels.events.get(t)).collect();
+        words.extend([labels.issued_shares, labels.other_holders]);
+        words
+    };
+    assert_eq!(
+        words(Locale::En),
+        [
+            "Earnings",
+            "Disclosure of interests",
+            "IPO",
+            "Lock-up expiry",
+            "Issued shares",
+            "Other / Public"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHans),
+        [
+            "业绩",
+            "权益披露",
+            "首发上市",
+            "限售解禁",
+            "已发行股份",
+            "其他股东 / 公众"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHant),
+        [
+            "業績",
+            "持股申報",
+            "首次公開發行",
+            "閉鎖期屆滿",
+            "已發行股數",
+            "其他股東 / 公眾"
+        ]
+    );
+}
