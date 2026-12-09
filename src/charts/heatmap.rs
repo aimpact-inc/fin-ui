@@ -74,7 +74,7 @@ pub struct HeatmapProps {
     /// The language the values are written in (English by default).
     #[prop(default)]
     pub locale: Prop<Locale>,
-    /// What screen readers say of the heatmap.
+    /// What screen readers say of the heatmap as one element; without it, each cell is read on its own.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
@@ -352,10 +352,12 @@ pub fn Heatmap(props: HeatmapProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                 .flex_1()
                 .child(view().child(header).children(rows)),
         );
+        // Grouped into one element only when the app names it; otherwise each cell keeps its own spoken label.
+        let summary = props.accessibility_label.get();
         view()
             .app_class(cls("gap-2"))
-            .accessible(true)
-            .label(props.accessibility_label.get().unwrap_or_default())
+            .accessible(summary.is_some())
+            .label(summary.unwrap_or_default())
             .child(body)
             .children(scale.map(|s| legend(&s, palette, |v| write(Some(v)))))
     })
