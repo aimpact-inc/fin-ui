@@ -455,10 +455,10 @@ fn disclosure_events_read_and_label_in_every_locale() {
         words(Locale::ZhHant),
         [
             "業績",
-            "權益披露",
-            "首次公開招股",
-            "禁售期屆滿",
-            "已發行股份",
+            "持股申報",
+            "首次公開發行",
+            "閉鎖期屆滿",
+            "已發行股數",
             "其他股東 / 公眾"
         ]
     );
