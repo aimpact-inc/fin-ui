@@ -156,6 +156,67 @@
       ],
       "type": "object"
     },
+    "ChipDistributionSnapshot": {
+      "additionalProperties": false,
+      "description": "A security's cost-basis (chip) distribution: how its holdings spread over the prices they were bought at.\n\nfin-ui weighs each level against the levels' total, so percents that sum to slightly more or less than 100 from\nrounding read the same. It rejects levels not in strictly ascending price, a price not finite and positive, a\nnegative or non-finite percent, or levels that are all zero, and draws nothing for them. The Host bounds\n`price_digits` to `1..=17`.",
+      "properties": {
+        "asOf": {
+          "description": "ISO date of the distribution.",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "currency": {
+          "description": "ISO 4217 code of the prices.",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "levels": {
+          "description": "The levels, lowest price first.",
+          "items": {
+            "$ref": "#/$defs/ChipLevel"
+          },
+          "type": "array"
+        },
+        "price": {
+          "description": "The current price, which splits the holdings into those in profit and those at a loss.",
+          "type": "number"
+        },
+        "priceDigits": {
+          "description": "Significant digits every price, the average cost included, is shown to (the market's tick precision).",
+          "maximum": 17,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asOf",
+        "currency",
+        "priceDigits",
+        "price",
+        "levels"
+      ],
+      "type": "object"
+    },
+    "ChipLevel": {
+      "additionalProperties": false,
+      "description": "A cost price and the share of the holdings bought at it.",
+      "properties": {
+        "percent": {
+          "description": "The percent of the holdings at the price (`2.5` is 2.5%).",
+          "type": "number"
+        },
+        "price": {
+          "description": "The cost price, in the snapshot's currency.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "price",
+        "percent"
+      ],
+      "type": "object"
+    },
     "Company": {
       "additionalProperties": false,
       "description": "A company in a metric table or comparison.",
@@ -537,6 +598,75 @@
         }
       ]
     },
+    "FundingMatrixRow": {
+      "additionalProperties": false,
+      "description": "One asset's current funding on each venue.",
+      "properties": {
+        "asset": {
+          "description": "The asset, such as `BTC`.",
+          "type": "string"
+        },
+        "rates": {
+          "description": "One entry per venue, in the order of the snapshot's `venues`; null where the venue lists no perpetual of the\nasset.",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/VenueRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset",
+        "rates"
+      ],
+      "type": "object"
+    },
+    "FundingMatrixSnapshot": {
+      "additionalProperties": false,
+      "description": "Current funding of several assets across venues, for comparing the carry of one asset between venues.\n\nRates are per each venue's own settlement interval, as the venue quotes them. The Host requires every row to\nhave one entry per venue.",
+      "properties": {
+        "asOf": {
+          "description": "UTC timestamp of the snapshot, `YYYY-MM-DDTHH:MM:SSZ`.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "rows": {
+          "description": "The assets, top to bottom.",
+          "items": {
+            "$ref": "#/$defs/FundingMatrixRow"
+          },
+          "type": "array"
+        },
+        "venues": {
+          "description": "The venues, left to right.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "asOf",
+        "venues",
+        "rows"
+      ],
+      "type": "object",
+      "x-fin-ui-rules": [
+        {
+          "each": "venue",
+          "items": "rows/*/rates",
+          "rule": "aligned",
+          "with": "venues"
+        }
+      ]
+    },
     "FundingPoint": {
       "additionalProperties": false,
       "description": "A settled funding.",
@@ -612,6 +742,34 @@
           "rule": "ordered"
         }
       ]
+    },
+    "KLineMarker": {
+      "additionalProperties": false,
+      "description": "A dated note on a K-line chart: a corporate action (ex-dividend, split, lock-up expiry) or a signal.\n\nIt sits on the bar its date falls on and draws nothing when no bar matches. With `signal` it is a signal: an\narrow under a long bar's low or over a short bar's high. Otherwise it is an event: a dot over the bar.\n\nA token unlock maps to a lock-up expiry: the next one is the first entry of a `TokenSupplySnapshot`'s `unlocks`\ndated after its `asOf`, as `{ date: unlock.date, event: \"lockup\", label }`; Rust callers get it from\n`fin_ui::cards::data::unlock_marker`.",
+      "properties": {
+        "date": {
+          "description": "The bar's date: `YYYY-MM-DD`, or for a continuous session a UTC timestamp (`2026-12-04T08:00:00Z`) or a date,\nwhich is the first bar of that UTC day.",
+          "format": "date-or-date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/EventType",
+          "description": "The corporate action, for an event; `other` when missing."
+        },
+        "label": {
+          "description": "Short text beside the marker, in the app's language (`Div 0.85`, `Split 4:1`).",
+          "type": "string"
+        },
+        "signal": {
+          "$ref": "#/$defs/SignalSide",
+          "description": "The side a signal points to; makes the marker a signal."
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "type": "object"
     },
     "Kpi": {
       "additionalProperties": false,
@@ -2761,6 +2919,27 @@
           "rule": "nullPointers"
         }
       ]
+    },
+    "VenueRate": {
+      "additionalProperties": false,
+      "description": "One venue's current funding of an asset.\n\nThe Host bounds `interval_hours` to `1..=8`, as [`FundingSnapshot`]'s.",
+      "properties": {
+        "intervalHours": {
+          "description": "Hours between settlements on this venue for this asset.",
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ratePercent": {
+          "description": "The rate of the interval now accruing, in percent per interval (0.01 is 0.01%).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ratePercent",
+        "intervalHours"
+      ],
+      "type": "object"
     },
     "WidgetLayout": {
       "description": "A requested widget layout.\n\n- `compact`: Compact.\n- `full`: Full.",

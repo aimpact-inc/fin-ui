@@ -2,7 +2,7 @@
   "name": "@aimpact/fin-ui-spec",
   "version": "0.2.0",
   "description": "fin-ui's finance snapshot wire contract: JSON Schema, TypeScript types, a validator and the finance limits, with no dependencies.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/aimpact-inc/fin-ui.git",

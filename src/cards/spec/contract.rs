@@ -745,4 +745,38 @@ pub const CONTRACTS: &[TypeContract] = &[
             order: Order::Ascending,
         }],
     },
+    TypeContract {
+        name: "VenueRate",
+        checks: &[(
+            "intervalHours",
+            Check::Between(
+                FUNDING_INTERVAL_HOURS_MIN as f64,
+                FUNDING_INTERVAL_HOURS_MAX as f64,
+            ),
+        )],
+        rules: &[],
+    },
+    TypeContract {
+        name: "FundingMatrixSnapshot",
+        checks: &[("asOf", TIMESTAMP)],
+        rules: &[Rule::Aligned {
+            items: "rows/*/rates",
+            with: "venues",
+            each: "venue",
+        }],
+    },
+    TypeContract {
+        name: "ChipDistributionSnapshot",
+        checks: &[
+            ("asOf", DATE),
+            ("currency", CURRENCY),
+            ("priceDigits", PRICE_DIGITS),
+        ],
+        rules: &[],
+    },
+    TypeContract {
+        name: "KLineMarker",
+        checks: &[("date", Check::Format(Format::DateOrDateTime))],
+        rules: &[],
+    },
 ];

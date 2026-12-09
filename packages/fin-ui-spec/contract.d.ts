@@ -57,6 +57,35 @@ export interface LiquidationLevels {
   levels: LiquidationLevel[];
 }
 
+/** A cost price and the share of the holdings bought at it. */
+export interface ChipLevel {
+  /** The cost price, in the snapshot's currency. */
+  price: number;
+  /** The percent of the holdings at the price (`2.5` is 2.5%). */
+  percent: number;
+}
+
+/**
+ * A security's cost-basis (chip) distribution: how its holdings spread over the prices they were bought at.
+ *
+ * fin-ui weighs each level against the levels' total, so percents that sum to slightly more or less than 100 from
+ * rounding read the same. It rejects levels not in strictly ascending price, a price not finite and positive, a
+ * negative or non-finite percent, or levels that are all zero, and draws nothing for them. The Host bounds
+ * `price_digits` to `1..=17`.
+ */
+export interface ChipDistributionSnapshot {
+  /** ISO date of the distribution. */
+  asOf: string;
+  /** ISO 4217 code of the prices. */
+  currency: string;
+  /** Significant digits every price, the average cost included, is shown to (the market's tick precision). */
+  priceDigits: number;
+  /** The current price, which splits the holdings into those in profit and those at a loss. */
+  price: number;
+  /** The levels, lowest price first. */
+  levels: ChipLevel[];
+}
+
 /**
  * Why a figure is missing. The figure itself stays null and shows blank.
  *
@@ -341,6 +370,68 @@ export interface FundingSnapshot {
   nextFundingTime: string;
   /** Settled rates, oldest first. */
   history: FundingPoint[];
+}
+
+/**
+ * One venue's current funding of an asset.
+ *
+ * The Host bounds `interval_hours` to `1..=8`, as [`FundingSnapshot`]'s.
+ */
+export interface VenueRate {
+  /** The rate of the interval now accruing, in percent per interval (0.01 is 0.01%). */
+  ratePercent: number;
+  /** Hours between settlements on this venue for this asset. */
+  intervalHours: number;
+}
+
+/** One asset's current funding on each venue. */
+export interface FundingMatrixRow {
+  /** The asset, such as `BTC`. */
+  asset: string;
+  /**
+   * One entry per venue, in the order of the snapshot's `venues`; null where the venue lists no perpetual of the
+   * asset.
+   */
+  rates: (VenueRate | null)[];
+}
+
+/**
+ * Current funding of several assets across venues, for comparing the carry of one asset between venues.
+ *
+ * Rates are per each venue's own settlement interval, as the venue quotes them. The Host requires every row to
+ * have one entry per venue.
+ */
+export interface FundingMatrixSnapshot {
+  /** UTC timestamp of the snapshot, `YYYY-MM-DDTHH:MM:SSZ`. */
+  asOf: string;
+  /** The venues, left to right. */
+  venues: string[];
+  /** The assets, top to bottom. */
+  rows: FundingMatrixRow[];
+}
+
+/**
+ * A dated note on a K-line chart: a corporate action (ex-dividend, split, lock-up expiry) or a signal.
+ *
+ * It sits on the bar its date falls on and draws nothing when no bar matches. With `signal` it is a signal: an
+ * arrow under a long bar's low or over a short bar's high. Otherwise it is an event: a dot over the bar.
+ *
+ * A token unlock maps to a lock-up expiry: the next one is the first entry of a `TokenSupplySnapshot`'s `unlocks`
+ * dated after its `asOf`, as `{ date: unlock.date, event: "lockup", label }`; Rust callers get it from
+ * `fin_ui::cards::data::unlock_marker`.
+ */
+export interface KLineMarker {
+  /**
+   * The bar's date: `YYYY-MM-DD`, or for a continuous session a UTC timestamp (`2026-12-04T08:00:00Z`) or a date,
+   * which is the first bar of that UTC day.
+   */
+  date: string;
+  /** The corporate action, for an event; `other` when missing. */
+  event?: EventType;
+  /** The side a signal points to; makes the marker a signal. */
+  signal?: SignalSide;
+  /** Short text beside the marker, in the app's language (`Div 0.85`, `Split 4:1`). */
+  label?: string;
 }
 
 /** The scale an amount is given in. */
@@ -1104,6 +1195,8 @@ export interface FinanceTypeMap {
   ChangeListEntry: ChangeListEntry;
   ChangeListProps: ChangeListProps;
   ChangeListSnapshot: ChangeListSnapshot;
+  ChipDistributionSnapshot: ChipDistributionSnapshot;
+  ChipLevel: ChipLevel;
   Company: Company;
   ContractKind: ContractKind;
   CryptoQuoteSnapshot: CryptoQuoteSnapshot;
@@ -1117,8 +1210,11 @@ export interface FinanceTypeMap {
   FinancialPeriod: FinancialPeriod;
   FinancialTrendProps: FinancialTrendProps;
   FinancialTrendSnapshot: FinancialTrendSnapshot;
+  FundingMatrixRow: FundingMatrixRow;
+  FundingMatrixSnapshot: FundingMatrixSnapshot;
   FundingPoint: FundingPoint;
   FundingSnapshot: FundingSnapshot;
+  KLineMarker: KLineMarker;
   Kpi: Kpi;
   KpiChange: KpiChange;
   KpiSnapshot: KpiSnapshot;
@@ -1186,6 +1282,7 @@ export interface FinanceTypeMap {
   Unit: Unit;
   ValuationSensitivityProps: ValuationSensitivityProps;
   ValuationSensitivitySnapshot: ValuationSensitivitySnapshot;
+  VenueRate: VenueRate;
   WidgetLayout: WidgetLayout;
   WidgetSize: WidgetSize;
 }
