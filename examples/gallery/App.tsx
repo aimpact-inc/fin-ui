@@ -281,6 +281,9 @@ const ARB_BARS = Array.from({ length: 62 }, (_, d) => {
   };
 });
 
+/** The chart frame's as-of date is its last bar's UTC day, which is after the unlock it marks. */
+const ARB_AS_OF = ARB_BARS[ARB_BARS.length - 1].date.slice(0, 10);
+
 /** The next unlock as a lock-up marker, mapped as `KLineMarker` documents: the first unlock dated after `asOf`. */
 const UNLOCK_MARKERS: KLineMarker[] = (() => {
   const unlocks = TOKEN_SUPPLY.unlocks ?? [];
@@ -493,7 +496,7 @@ function App() {
             tagClass="bg-muted px-1 rounded-sm"
           />
         </Frame>
-        <Frame title="ARB-USDT · 日线 · 下次解锁" asOf={TOKEN_SUPPLY.asOf}>
+        <Frame title="ARB-USDT · 日线 · 解锁" asOf={ARB_AS_OF}>
           <KLine
             data={ARB_BARS}
             session="continuous"
