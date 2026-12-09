@@ -126,7 +126,7 @@ fn draw(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64, locale: Locale) {
     }
     let words = labels(locale);
     if let Some(volume) = &frame.volume {
-        let name_y = y(volume.pane.rect.y) - ROW / 2.0 + FONT * 0.35;
+        let name_y = Doc::baseline(y(volume.pane.rect.y));
         doc.text(0.0, name_y, words.columns.volume, Anchor::Start, &muted);
         for b in &volume.bars {
             let color = move_color(ink, b.direction).to_owned();
@@ -142,7 +142,7 @@ fn draw(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64, locale: Locale) {
     }
     if let Some(pane) = &frame.indicator {
         let names: Vec<String> = pane.lines.iter().map(|l| series_name(l.kind)).collect();
-        let name_y = y(pane.pane.rect.y) - ROW / 2.0 + FONT * 0.35;
+        let name_y = Doc::baseline(y(pane.pane.rect.y));
         doc.text(0.0, name_y, &names.join(" "), Anchor::Start, &muted);
         if let Some(zero) = pane.zero_y {
             doc.line(
