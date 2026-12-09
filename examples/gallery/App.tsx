@@ -1,6 +1,6 @@
 import { mount, Scroll, Text, View } from "nsh";
 import {
-  FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
+  AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
   ChangeListCard, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
@@ -59,7 +59,11 @@ function App() {
       <View class="gap-4 p-6">
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
         <Frame title="股价" asOf={fx("w05").snapshot.asOf}>
-          <PriceChart snapshot={fx("w05").snapshot} locale={locale} />
+          <PriceChart snapshot={{ ...fx("w05").snapshot, adjustmentBasis: "forward" }} locale={locale} />
+        </Frame>
+        <Frame title="数据时效">
+          <AsOf date="2026-12-08" locale={locale} />
+          <AsOf date="2026-11-27" stale staleDays={12} locale={locale} />
         </Frame>
         <Frame title="相对走势" asOf={fx("w06").snapshot.asOf}>
           <RelativeTrendChart snapshot={fx("w06").snapshot} locale={locale} />
@@ -80,7 +84,7 @@ function App() {
           <MetricCompareCard snapshot={compare.snapshot} props={compare.props} locale={locale} />
         </Frame>
         <Frame title="核心指标" asOf={kpis.snapshot.asOf}>
-          <KpiStrip snapshot={kpis.snapshot} locale={locale} />
+          <KpiStrip snapshot={{ ...kpis.snapshot, missingReasons: { "/items/4/value": "pending" } }} locale={locale} />
         </Frame>
         <Frame title="估值敏感性" asOf={grid.snapshot.asOf}>
           <ValuationSensitivityCard snapshot={grid.snapshot} locale={locale} />
@@ -98,7 +102,15 @@ function App() {
           <ChangeListCard snapshot={movers.snapshot} locale={locale} />
         </Frame>
         <Frame title="利润流向 · 亿元" asOf="2026-12-05">
-          <Sankey class="h-72" nodes={FLOW_NODES} links={FLOW_LINKS} unit="hundred_million" locale={locale} />
+          <Sankey
+            class="h-72"
+            nodes={FLOW_NODES}
+            links={FLOW_LINKS}
+            unit="hundred_million"
+            locale={locale}
+            currency="CNY"
+            showPercent
+          />
         </Frame>
         <Frame title="K 线" asOf={trend.snapshot.asOf}>
           <KLine

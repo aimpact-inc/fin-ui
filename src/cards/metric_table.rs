@@ -3,8 +3,10 @@
 use nsh_core::prelude::*;
 
 use super::data::metric_table_model;
-use super::spec::{MetricTableProps, MetricTableSnapshot};
+use super::labels::disclosures;
+use super::spec::{MetricTableProps, MetricTableSnapshot, MissingReason, missing_reason};
 use crate::base::{Cell, Column, Locale, table};
+use crate::core::format::NO_VALUE;
 
 /// The props of [`MetricTableCard`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -24,9 +26,26 @@ pub struct MetricTableCardProps {
 pub fn MetricTableCard(props: MetricTableCardProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     dynamic(move || {
         let locale = props.locale.get();
-        let model = props
-            .snapshot
-            .with(|s| props.props.with(|p| metric_table_model(p, s, locale)));
+        let (model, reasons) = props.snapshot.with(|s| {
+            // The reason for each blank cell the tool explained, row by row, after the metric's own column.
+            let reasons: Vec<Vec<Option<MissingReason>>> = s
+                .metrics
+                .iter()
+                .map(|m| {
+                    s.companies
+                        .iter()
+                        .map(|c| {
+                            missing_reason(s.missing_reasons.as_ref(), &["cells", &m.id, &c.code])
+                        })
+                        .collect()
+                })
+                .collect();
+            (
+                props.props.with(|p| metric_table_model(p, s, locale)),
+                reasons,
+            )
+        });
+        let words = disclosures(locale);
         let columns = model
             .header
             .iter()
@@ -42,12 +61,20 @@ pub fn MetricTableCard(props: MetricTableCardProps, _cx: Scope<NoEvent>) -> impl
         let rows = model
             .rows
             .iter()
-            .map(|row| {
+            .zip(&reasons)
+            .map(|(row, reasons)| {
                 row.iter()
-                    .map(|cell| {
+                    .enumerate()
+                    .map(|(column, cell)| {
                         let mut c = Cell::new(cell.text.clone());
                         if let Some(note) = &cell.note {
                             c = c.note(note.clone());
+                        }
+                        let reason = column
+                            .checked_sub(1)
+                            .and_then(|i| reasons.get(i).copied().flatten());
+                        if let Some(reason) = reason.filter(|_| cell.text == NO_VALUE) {
+                            c = c.cue(words.missing(reason));
                         }
                         match locale.spoken(&cell.text) {
                             Some(label) => c.label(label),

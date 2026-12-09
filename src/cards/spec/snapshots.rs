@@ -1,5 +1,6 @@
 use nsh_core::prelude::*;
 
+use super::MissingReasons;
 use super::{Metric, Period, PeriodType, Record, ReportKind, Unit};
 
 /// A comparison of two reporting periods.
@@ -26,6 +27,9 @@ pub struct MetricCompareSnapshot {
     pub metrics: Vec<Metric>,
     /// Comparison values keyed by metric ID.
     pub values: Record<MetricCompareValues>,
+    /// Why some null figures are missing, when the tool says.
+    #[prop(skip_none)]
+    pub missing_reasons: Option<MissingReasons>,
 }
 
 /// The pair of figures compared for a metric.
@@ -126,6 +130,9 @@ pub struct Shareholder {
     pub held_percent: f64,
     /// Number of shares held.
     pub held_shares: u64,
+    /// ISO date of the holder's latest filing, when it differs by holder.
+    #[prop(skip_none)]
+    pub as_of: Option<SharedString>,
 }
 
 /// Disclosed holdings and shareholder totals.
@@ -141,6 +148,12 @@ pub struct ShareholdingSnapshot {
     /// Percentage of shares in free float, when reported.
     #[prop(skip_none)]
     pub free_float_percent: Option<f64>,
+    /// Total issued shares, when reported.
+    #[prop(skip_none)]
+    pub issued_shares: Option<u64>,
+    /// Percentage held by everyone outside `holders` ("Other / Public"), when the data tool reports it.
+    #[prop(skip_none)]
+    pub other_percent: Option<f64>,
 }
 
 /// A category of corporate action or announcement.
@@ -160,6 +173,14 @@ pub enum EventType {
     Rights,
     /// Placing.
     Placing,
+    /// Results announcement.
+    Earnings,
+    /// Disclosure of interests by a director, chief executive or substantial shareholder.
+    Insider,
+    /// Initial public offering milestone.
+    Ipo,
+    /// Lock-up expiry.
+    Lockup,
     /// Company announcement.
     Announcement,
     /// Other event.

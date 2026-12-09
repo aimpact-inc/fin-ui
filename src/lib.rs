@@ -10,6 +10,7 @@ pub mod core;
 
 use nsh_core::prelude::*;
 
+pub use crate::base::{AsOf, AsOfProps};
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
 pub use crate::cards::event_timeline::{
     EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
@@ -31,6 +32,7 @@ pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
 fn native(registry: &mut Registry) {
+    registry.register::<AsOf>();
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
     registry.register::<MetricCompareCard>();

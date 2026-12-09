@@ -59,6 +59,22 @@ impl Locale {
             Self::ZhHk => format!("數據截至 {date}"),
         }
     }
+
+    /// The disclosure beside [`Self::as_of`] for data past its freshness window: none for fresh data, its age when
+    /// `days` is given. `days` alone never marks data stale.
+    #[must_use]
+    pub fn staleness(self, stale: bool, days: Option<u32>) -> Option<String> {
+        stale.then(|| match (self, days) {
+            (Self::En, None) => "Out of date".to_owned(),
+            (Self::En, Some(1)) => "1 day old".to_owned(),
+            (Self::En, Some(n)) => format!("{n} days old"),
+            (Self::ZhHans, None) => "数据已过时".to_owned(),
+            (Self::ZhHans, Some(n)) => format!("已 {n} 天未更新"),
+            (Self::ZhHant, None) => "資料已過時".to_owned(),
+            (Self::ZhHant | Self::ZhHk, Some(n)) => format!("已 {n} 天未更新"),
+            (Self::ZhHk, None) => "數據已過時".to_owned(),
+        })
+    }
 }
 
 /// Which color a rise takes. A card that is given none follows its locale: red for Simplified Chinese, green

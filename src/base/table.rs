@@ -3,6 +3,7 @@
 use nsh_core::prelude::*;
 
 use super::card::cls;
+use super::cue::info_cue;
 
 /// How a column's cells line up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -58,6 +59,8 @@ pub struct Cell {
     pub label: Option<SharedString>,
     /// A quieter second line under the text (the date an older figure is as of).
     pub note: Option<SharedString>,
+    /// Why a blank figure is blank, shown as an [`info_cue`] beside it.
+    pub cue: Option<SharedString>,
 }
 
 impl Cell {
@@ -80,6 +83,13 @@ impl Cell {
     #[must_use]
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// The cell with an info cue saying why its blank figure is blank.
+    #[must_use]
+    pub fn cue(mut self, reason: impl Into<SharedString>) -> Self {
+        self.cue = Some(reason.into());
         self
     }
 
@@ -114,6 +124,7 @@ fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> 
                         class: extra,
                         label,
                         note,
+                        cue,
                     },
                 )| {
                     let align = match column.align {
@@ -134,10 +145,21 @@ fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> 
                             "text-xs text-muted-foreground {align}"
                         ))))
                     });
+                    let line = match cue {
+                        Some(reason) => view()
+                            .app_class(cls(match column.align {
+                                Align::Start => "flex-row items-center gap-1",
+                                Align::End => "flex-row items-center justify-end gap-1",
+                            }))
+                            .child(cell)
+                            .child(info_cue(reason))
+                            .into_element(),
+                        None => cell.into_element(),
+                    };
                     view()
                         .flex_grow(column.grow)
                         .basis(px(0.0))
-                        .child(cell)
+                        .child(line)
                         .children(note)
                 },
             )

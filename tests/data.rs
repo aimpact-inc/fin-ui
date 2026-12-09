@@ -3,7 +3,11 @@
 mod golden;
 
 use fin_ui::base::Locale;
-use fin_ui::cards::{data::*, labels::labels, spec::*};
+use fin_ui::cards::{
+    data::*,
+    labels::{disclosures, labels},
+    spec::*,
+};
 use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
 use nsh_core::element::{JsValue, from_json};
 use serde_json::{Value, json};
@@ -382,11 +386,159 @@ fn zh_hk_uses_hong_kong_terms_over_zh_hant() {
     );
     assert_eq!(hk.indicators.boll, "BOLL 保力加通道");
     assert_eq!(hk.base_case, "基準情形");
+    let events = &hk.events;
+    assert_eq!(
+        [events.insider, events.ipo, events.lockup, hk.issued_shares],
+        ["權益披露", "首次公開招股", "禁售期屆滿", "已發行股份"]
+    );
+    assert_eq!(locale.staleness(true, None).as_deref(), Some("數據已過時"));
     // Everything else is zh-Hant.
     assert_eq!(hk.format, hant.format);
     assert_eq!(hk.columns.volume, hant.columns.volume);
+    assert_eq!(hk.events.earnings, hant.events.earnings);
+    assert_eq!(hk.other_holders, hant.other_holders);
+    assert!(std::ptr::eq(
+        disclosures(locale),
+        disclosures(Locale::ZhHant)
+    ));
     assert_eq!(
         hk.periods.get(PeriodType::Ttm),
         hant.periods.get(PeriodType::Ttm)
+    );
+}
+
+#[test]
+fn as_of_discloses_only_stale_data() {
+    assert_eq!(Locale::En.staleness(false, Some(12)), None);
+    assert_eq!(
+        Locale::En.staleness(true, None).as_deref(),
+        Some("Out of date")
+    );
+    assert_eq!(
+        Locale::En.staleness(true, Some(1)).as_deref(),
+        Some("1 day old")
+    );
+    assert_eq!(
+        Locale::ZhHans.staleness(true, Some(12)).as_deref(),
+        Some("已 12 天未更新")
+    );
+}
+
+#[test]
+fn price_caption_names_the_adjustment_basis_when_given() {
+    use fin_ui::charts::finance::price_caption;
+    assert_eq!(price_caption("HKD", None, Locale::ZhHant), "HKD");
+    assert_eq!(
+        price_caption("HKD", Some(AdjustmentBasis::Unadjusted), Locale::En),
+        "HKD · Unadjusted"
+    );
+}
+
+#[test]
+fn snapshots_decode_adjustment_basis_and_missing_reasons() {
+    let chart: PriceChartSnapshot = decode(&json!({
+        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "forward",
+        "points": [["2025-12-30", 1.0], ["2025-12-31", 2.0]]
+    }));
+    assert_eq!(chart.adjustment_basis, Some(AdjustmentBasis::Forward));
+    let trend: PriceTrendSnapshot = decode(&json!({
+        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "backward",
+        "bars": [{ "date": "2025-12-31", "open": null, "high": null, "low": null, "close": 1.0, "volume": null }]
+    }));
+    assert_eq!(trend.adjustment_basis, Some(AdjustmentBasis::Backward));
+    let table: MetricTableSnapshot = decode(&json!({
+        "asOf": "2025-12-31",
+        "metrics": [{ "id": "revenue", "label": "Revenue", "kind": "percent" }],
+        "companies": [{ "code": "BRK/A", "name": "Issuer" }, { "code": "0700.HK", "name": "Peer" }],
+        "cells": { "revenue": { "BRK/A": null, "0700.HK": null } },
+        "missingReasons": { "/cells/revenue/BRK~1A": "not_disclosed", "/cells/revenue/0700.HK": "under_review" }
+    }));
+    let reasons = table.missing_reasons.as_ref();
+    assert_eq!(
+        missing_reason(reasons, &["cells", "revenue", "BRK/A"]),
+        Some(MissingReason::NotDisclosed)
+    );
+    assert_eq!(
+        missing_reason(reasons, &["cells", "revenue", "0700.HK"]),
+        Some(MissingReason::UnderReview)
+    );
+    let kpis: KpiSnapshot = decode(&json!({
+        "asOf": "2025-12-31",
+        "items": [{ "id": "eps", "label": "EPS", "kind": "ratio", "value": null }],
+        "missingReasons": { "/items/0/value": "pending" }
+    }));
+    assert_eq!(
+        missing_reason(kpis.missing_reasons.as_ref(), &["items", "0", "value"]),
+        Some(MissingReason::Pending)
+    );
+}
+
+#[test]
+fn shareholding_reads_issued_shares_filing_dates_and_the_remainder() {
+    let snapshot: ShareholdingSnapshot = decode(&json!({
+        "asOf": "2026-09-30",
+        "holders": [{ "name": "Harbour Family Trust", "heldPercent": 32.15, "heldShares": 1286000000u64, "asOf": "2026-07-02" }],
+        "totalHolders": 18642,
+        "issuedShares": 4000000000u64,
+        "otherPercent": 67.85
+    }));
+    assert_eq!(snapshot.issued_shares, Some(4_000_000_000));
+    assert_eq!(snapshot.holders[0].as_of.as_deref(), Some("2026-07-02"));
+    assert_eq!(snapshot.other_percent, Some(67.85));
+}
+
+#[test]
+fn disclosure_events_read_and_label_in_every_locale() {
+    let types: Vec<EventType> = ["earnings", "insider", "ipo", "lockup"]
+        .iter()
+        .map(|t| decode(&json!(t)))
+        .collect();
+    assert_eq!(
+        types,
+        [
+            EventType::Earnings,
+            EventType::Insider,
+            EventType::Ipo,
+            EventType::Lockup
+        ]
+    );
+    let words = |locale| {
+        let labels = labels(locale);
+        let mut words: Vec<_> = types.iter().map(|&t| labels.events.get(t)).collect();
+        words.extend([labels.issued_shares, labels.other_holders]);
+        words
+    };
+    assert_eq!(
+        words(Locale::En),
+        [
+            "Earnings",
+            "Disclosure of interests",
+            "IPO",
+            "Lock-up expiry",
+            "Issued shares",
+            "Other / Public"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHans),
+        [
+            "业绩",
+            "权益披露",
+            "首发上市",
+            "限售解禁",
+            "已发行股份",
+            "其他股东 / 公众"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHant),
+        [
+            "業績",
+            "持股申報",
+            "首次公開發行",
+            "閉鎖期屆滿",
+            "已發行股數",
+            "其他股東 / 公眾"
+        ]
     );
 }

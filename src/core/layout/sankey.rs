@@ -82,6 +82,28 @@ pub struct SankeyLayout {
     pub column_count: usize,
 }
 
+/// Each node's flow as a percentage of the graph's total root flow, rounded to one decimal place (`12.3` is 12.3%).
+///
+/// The roots are the column-0 nodes, those with no incoming link, and the denominator is the sum of their values.
+/// With a single root that is the root's own value, so the root reads 100%. With several, the shares are of the
+/// combined root flow, so the roots together read 100%. A node that sends out more than it takes in can exceed 100%.
+/// Ordered by node index. The total is positive for any layout [`sankey_layout`] returns, since it rejects a graph
+/// without flow.
+#[must_use]
+pub fn sankey_root_shares(layout: &SankeyLayout) -> Vec<f64> {
+    let total: f64 = layout
+        .nodes
+        .iter()
+        .filter(|n| n.column == 0)
+        .map(|n| n.value)
+        .sum();
+    layout
+        .nodes
+        .iter()
+        .map(|n| (n.value / total * 1000.0).round() / 10.0)
+        .collect()
+}
+
 /// Computes a Sankey diagram layout for a directed acyclic flow graph.
 ///
 /// Combines three published layout definitions:

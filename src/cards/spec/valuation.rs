@@ -1,5 +1,6 @@
 use nsh_core::prelude::*;
 
+use super::MissingReasons;
 use super::{ChangeKind, MetricKind, Unit};
 
 /// A KPI's change, as the data tool computed it.
@@ -49,6 +50,9 @@ pub struct KpiSnapshot {
     pub unit: Option<Unit>,
     /// Headline figures, in the tool's order.
     pub items: Vec<Kpi>,
+    /// Why some null figures are missing, when the tool says.
+    #[prop(skip_none)]
+    pub missing_reasons: Option<MissingReasons>,
 }
 
 /// A sensitivity result's label and measure.
@@ -152,4 +156,7 @@ pub struct ValuationSensitivitySnapshot {
     /// Reference to compare with, when supplied.
     #[prop(skip_none)]
     pub reference: Option<SensitivityReference>,
+    /// Why some null results are missing, when the tool says.
+    #[prop(skip_none)]
+    pub missing_reasons: Option<MissingReasons>,
 }

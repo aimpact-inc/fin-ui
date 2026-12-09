@@ -54,6 +54,10 @@ pub struct EventLabels {
     pub bonus: &'static str,
     pub rights: &'static str,
     pub placing: &'static str,
+    pub earnings: &'static str,
+    pub insider: &'static str,
+    pub ipo: &'static str,
+    pub lockup: &'static str,
     pub announcement: &'static str,
     pub other: &'static str,
 }
@@ -118,6 +122,8 @@ pub struct FinanceLabels {
     pub subject: &'static str,
     pub total_holders: &'static str,
     pub free_float: &'static str,
+    pub issued_shares: &'static str,
+    pub other_holders: &'static str,
     pub summary: &'static str,
     pub out_of_range: &'static str,
     pub base_case: &'static str,
@@ -173,6 +179,10 @@ impl EventLabels {
             EventType::Bonus => self.bonus,
             EventType::Rights => self.rights,
             EventType::Placing => self.placing,
+            EventType::Earnings => self.earnings,
+            EventType::Insider => self.insider,
+            EventType::Ipo => self.ipo,
+            EventType::Lockup => self.lockup,
             EventType::Announcement => self.announcement,
             EventType::Other => self.other,
         }
@@ -220,6 +230,10 @@ static EN: FinanceLabels = FinanceLabels {
         bonus: "Bonus issue",
         rights: "Rights issue",
         placing: "Placing",
+        earnings: "Earnings",
+        insider: "Disclosure of interests",
+        ipo: "IPO",
+        lockup: "Lock-up expiry",
         announcement: "Announcement",
         other: "Other",
     },
@@ -266,6 +280,8 @@ static EN: FinanceLabels = FinanceLabels {
     subject: "Subject",
     total_holders: "Total holders",
     free_float: "Free float",
+    issued_shares: "Issued shares",
+    other_holders: "Other / Public",
     summary: "Summary",
     out_of_range: "Out of range",
     base_case: "Base case",
@@ -324,6 +340,10 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
         bonus: "送股",
         rights: "供股",
         placing: "配售",
+        earnings: "业绩",
+        insider: "权益披露",
+        ipo: "首发上市",
+        lockup: "限售解禁",
         announcement: "公告",
         other: "其他",
     },
@@ -370,6 +390,8 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
     subject: "主体",
     total_holders: "股东总数",
     free_float: "自由流通",
+    issued_shares: "已发行股份",
+    other_holders: "其他股东 / 公众",
     summary: "摘要",
     out_of_range: "超出范围",
     base_case: "基准情形",
@@ -425,6 +447,10 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
         bonus: "送股",
         rights: "供股",
         placing: "配售",
+        earnings: "業績",
+        insider: "持股申報",
+        ipo: "首次公開發行",
+        lockup: "閉鎖期屆滿",
         announcement: "公告",
         other: "其他",
     },
@@ -471,6 +497,8 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
     subject: "主體",
     total_holders: "股東總數",
     free_float: "自由流通",
+    issued_shares: "已發行股數",
+    other_holders: "其他股東 / 公眾",
     summary: "摘要",
     out_of_range: "超出範圍",
     base_case: "基準情境",
@@ -494,10 +522,17 @@ const ZH_HK: FinanceLabels = FinanceLabels {
         code: "代號",
         ..ZH_HANT.columns
     },
+    events: EventLabels {
+        insider: "權益披露",
+        ipo: "首次公開招股",
+        lockup: "禁售期屆滿",
+        ..ZH_HANT.events
+    },
     indicators: IndicatorLabels {
         boll: "BOLL 保力加通道",
         ..ZH_HANT.indicators
     },
+    issued_shares: "已發行股份",
     base_case: "基準情形",
     ..ZH_HANT
 };
@@ -519,5 +554,77 @@ pub const fn labels(locale: Locale) -> &'static FinanceLabels {
         Locale::ZhHans => &ZH_HANS,
         Locale::ZhHant => &ZH_HANT,
         Locale::ZhHk => &ZH_HK,
+    }
+}
+
+use super::spec::{AdjustmentBasis, MissingReason};
+
+/// Localized disclosure labels: a price series' adjustment basis and why a figure is missing.
+#[derive(Debug)]
+pub struct DisclosureLabels {
+    pub unadjusted: &'static str,
+    pub forward: &'static str,
+    pub backward: &'static str,
+    pub not_disclosed: &'static str,
+    pub pending: &'static str,
+    pub under_review: &'static str,
+}
+
+impl DisclosureLabels {
+    /// The label of an adjustment basis.
+    #[must_use]
+    pub const fn adjustment(&self, basis: AdjustmentBasis) -> &'static str {
+        match basis {
+            AdjustmentBasis::Unadjusted => self.unadjusted,
+            AdjustmentBasis::Forward => self.forward,
+            AdjustmentBasis::Backward => self.backward,
+        }
+    }
+
+    /// The label of a missing figure's reason.
+    #[must_use]
+    pub const fn missing(&self, reason: MissingReason) -> &'static str {
+        match reason {
+            MissingReason::NotDisclosed => self.not_disclosed,
+            MissingReason::Pending => self.pending,
+            MissingReason::UnderReview => self.under_review,
+        }
+    }
+}
+
+static EN_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "Unadjusted",
+    forward: "Forward-adjusted",
+    backward: "Backward-adjusted",
+    not_disclosed: "Not disclosed",
+    pending: "Pending announcement",
+    under_review: "Under review",
+};
+
+static ZH_HANS_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "不复权",
+    forward: "前复权",
+    backward: "后复权",
+    not_disclosed: "未披露",
+    pending: "待公布",
+    under_review: "审核中",
+};
+
+static ZH_HANT_DISCLOSURES: DisclosureLabels = DisclosureLabels {
+    unadjusted: "未復權",
+    forward: "前復權",
+    backward: "後復權",
+    not_disclosed: "未披露",
+    pending: "待公佈",
+    under_review: "審核中",
+};
+
+/// Looks up the disclosure labels for a display locale.
+#[must_use]
+pub const fn disclosures(locale: Locale) -> &'static DisclosureLabels {
+    match locale {
+        Locale::En => &EN_DISCLOSURES,
+        Locale::ZhHans => &ZH_HANS_DISCLOSURES,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_DISCLOSURES,
     }
 }

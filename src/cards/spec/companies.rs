@@ -2,6 +2,34 @@ use nsh_core::prelude::*;
 
 use super::{Metric, Record, Unit};
 
+/// Why a figure is missing. The figure itself stays null and shows blank.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+pub enum MissingReason {
+    /// The company has not disclosed it.
+    #[prop(rename = "not_disclosed")]
+    NotDisclosed,
+    /// It is due in an announcement not yet made.
+    Pending,
+    /// It is withheld while under review.
+    #[prop(rename = "under_review")]
+    UnderReview,
+}
+
+/// Why some null figures of a snapshot are missing, keyed by the RFC 6901 pointer from the snapshot to the null
+/// figure (`/cells/revenue/0700.HK`, `/items/2/value`, `/values/1/3`). One map serves every snapshot shape, keyed or
+/// positional. The Host requires each key to resolve to a null figure.
+pub type MissingReasons = Record<MissingReason>;
+
+/// The reason given for the figure at `path` (the pointer's unescaped segments), if any.
+#[must_use]
+pub fn missing_reason(reasons: Option<&MissingReasons>, path: &[&str]) -> Option<MissingReason> {
+    let pointer: String = path
+        .iter()
+        .map(|segment| format!("/{}", segment.replace('~', "~0").replace('/', "~1")))
+        .collect();
+    reasons?.0.get(&pointer).copied()
+}
+
 /// A company in a metric table or comparison.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
 #[prop(exact)]
@@ -69,4 +97,7 @@ pub struct MetricTableSnapshot {
     pub companies: Vec<Company>,
     /// Dated figures or explicit nulls keyed by metric ID and company code.
     pub cells: Record<Record<Option<MetricTableCell>>>,
+    /// Why some null cells are missing, when the tool says.
+    #[prop(skip_none)]
+    pub missing_reasons: Option<MissingReasons>,
 }
