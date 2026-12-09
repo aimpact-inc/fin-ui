@@ -3,7 +3,7 @@
 
 use nsh_core::prelude::*;
 
-use super::common::{cls, value_text};
+use super::common::{cls, tile, value_text};
 use super::data::{SupplyTierKind, supply_model};
 use super::labels::{labels, supply};
 use super::spec::TokenSupplySnapshot;
@@ -31,22 +31,6 @@ const fn fill(kind: SupplyTierKind) -> &'static str {
         SupplyTierKind::Unlocking => "bg-chart-4",
         SupplyTierKind::Locked => "bg-chart-5",
     }
-}
-
-/// A figure under its label.
-fn tile(label: String, value: String, locale: Locale) -> View {
-    view()
-        .app_class(cls("min-w-32 flex-1 basis-0 gap-0.5"))
-        .child(
-            text(label)
-                .number_of_lines(1)
-                .app_class(cls("text-xs text-muted-foreground")),
-        )
-        .child(value_text(
-            value,
-            "text-base font-semibold tabular-nums text-foreground",
-            locale,
-        ))
 }
 
 /// The tiers laid end to end over the max supply (the total when uncapped), so the muted rest of the track is supply
@@ -102,7 +86,16 @@ pub fn TokenSupply(props: TokenSupplyProps, _cx: Scope<NoEvent>) -> impl IntoEle
             ]
             .into_iter()
             .filter_map(|(label, unit, value)| {
-                value.map(|v| tile(qualified(label, unit), v, locale))
+                value.map(|v| {
+                    tile(
+                        qualified(label, unit),
+                        value_text(
+                            v,
+                            "text-base font-semibold tabular-nums text-foreground",
+                            locale,
+                        ),
+                    )
+                })
             });
             view()
                 .app_class(cls("gap-3"))

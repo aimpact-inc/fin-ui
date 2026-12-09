@@ -3,7 +3,7 @@
 
 use nsh_core::prelude::*;
 
-use super::common::cls;
+use super::common::{cls, figure_cell as figure};
 use super::data::unlock_rows;
 use super::labels::{labels, supply};
 use super::spec::{EventType, TokenSupplySnapshot};
@@ -17,16 +17,6 @@ pub struct TokenUnlockProps {
     /// The language the figures are written in (English by default).
     #[prop(default)]
     pub locale: Prop<Locale>,
-}
-
-/// A figure cell, its blank value spoken as one.
-fn figure(content: String, locale: Locale) -> Cell {
-    let spoken = locale.spoken(&content);
-    let cell = Cell::new(content);
-    match spoken {
-        Some(label) => cell.label(label),
-        None => cell,
-    }
 }
 
 /// Unlocks by date, as lock-up expiries, with the recipient group, the tokens released and their share of the
