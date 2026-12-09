@@ -142,8 +142,8 @@ pub struct PerformanceModel {
 }
 
 /// The points of `snapshot` in `period`, with `metric`'s values. The drawdown is always the account value's:
-/// PNL is not a wealth series, so a PNL curve shades the same days. A date that does not parse leaves the
-/// whole series and no drawdown.
+/// PNL is not a wealth series, so a PNL curve shades the same days. A date that does not parse leaves no
+/// points: the period cannot be placed.
 #[must_use]
 pub fn performance_model(
     snapshot: &PerformanceSnapshot,
@@ -155,21 +155,19 @@ pub fn performance_model(
         .iter()
         .map(|p| Date::from_iso(&p.date))
         .collect();
-    let (start, drawdown) = match &dates {
-        Ok(dates) => {
-            let start = period_start(dates, period.days());
-            let values: Vec<f64> = snapshot.points[start..]
-                .iter()
-                .map(|p| p.account_value)
-                .collect();
-            (
-                start,
-                drawdown_interval(&dates[start..], &values).ok().flatten(),
-            )
-        }
-        Err(_) => (0, None),
+    let Ok(dates) = dates else {
+        return PerformanceModel {
+            dates: Vec::new(),
+            values: Vec::new(),
+            drawdown: None,
+        };
     };
+    let start = period_start(&dates, period.days());
     let points = &snapshot.points[start..];
+    let account_values: Vec<f64> = points.iter().map(|p| p.account_value).collect();
+    let drawdown = drawdown_interval(&dates[start..], &account_values)
+        .ok()
+        .flatten();
     PerformanceModel {
         dates: points.iter().map(|p| p.date.clone()).collect(),
         values: points

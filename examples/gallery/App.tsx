@@ -84,7 +84,7 @@ const POSITIONS = {
       positionValue: 21.96, entryPrice: 0.00000175, markPrice: 0.00000183, unrealizedPnl: -0.96,
     },
   ],
-};
+} as const;
 
 const MARGIN = {
   asOf: "2026-12-08",
