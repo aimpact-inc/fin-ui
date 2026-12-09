@@ -1146,6 +1146,8 @@ pub struct SupplyLabels {
     pub recipient: &'static str,
     pub amount: &'static str,
     pub share_of_circulating: &'static str,
+    /// A token unlock, before its amount on a K-line marker.
+    pub unlock: &'static str,
 }
 
 static EN_SUPPLY: SupplyLabels = SupplyLabels {
@@ -1159,6 +1161,7 @@ static EN_SUPPLY: SupplyLabels = SupplyLabels {
     recipient: "Recipient",
     amount: "Amount",
     share_of_circulating: "% of circulating",
+    unlock: "Unlock",
 };
 
 static ZH_HANS_SUPPLY: SupplyLabels = SupplyLabels {
@@ -1172,6 +1175,7 @@ static ZH_HANS_SUPPLY: SupplyLabels = SupplyLabels {
     recipient: "接收方",
     amount: "数量",
     share_of_circulating: "占流通量",
+    unlock: "解锁",
 };
 
 const ZH_HANT_SUPPLY: SupplyLabels = SupplyLabels {
@@ -1185,6 +1189,7 @@ const ZH_HANT_SUPPLY: SupplyLabels = SupplyLabels {
     recipient: "接收方",
     amount: "數量",
     share_of_circulating: "佔流通量",
+    unlock: "解鎖",
 };
 
 // Hong Kong market terms; everything else is zh-Hant.
@@ -1284,5 +1289,75 @@ pub const fn funding(locale: Locale) -> &'static FundingLabels {
         Locale::En => &EN_FUNDING,
         Locale::ZhHans => &ZH_HANS_FUNDING,
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_FUNDING,
+    }
+}
+
+/// Localized order book ladder labels: its column headers. The sides, mid, spread and fill summary reuse
+/// [`DepthLabels`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LadderLabels {
+    pub price: &'static str,
+    pub size: &'static str,
+}
+
+static EN_LADDER: LadderLabels = LadderLabels {
+    price: "Price",
+    size: "Size",
+};
+
+static ZH_HANS_LADDER: LadderLabels = LadderLabels {
+    price: "价格",
+    size: "数量",
+};
+
+const ZH_HANT_LADDER: LadderLabels = LadderLabels {
+    price: "價格",
+    size: "數量",
+};
+
+/// Looks up the order book ladder labels for a display locale.
+#[must_use]
+pub const fn ladder(locale: Locale) -> &'static LadderLabels {
+    match locale {
+        Locale::En => &EN_LADDER,
+        Locale::ZhHans => &ZH_HANS_LADDER,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_LADDER,
+    }
+}
+
+/// Localized chip distribution labels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChipLabels {
+    /// The share of holdings bought below the current price.
+    pub profitable: &'static str,
+    pub average_cost: &'static str,
+    pub price: &'static str,
+}
+
+static EN_CHIPS: ChipLabels = ChipLabels {
+    profitable: "In profit",
+    average_cost: "Avg. cost",
+    price: "Price",
+};
+
+static ZH_HANS_CHIPS: ChipLabels = ChipLabels {
+    profitable: "获利比例",
+    average_cost: "平均成本",
+    price: "现价",
+};
+
+const ZH_HANT_CHIPS: ChipLabels = ChipLabels {
+    profitable: "獲利比例",
+    average_cost: "平均成本",
+    price: "現價",
+};
+
+/// Looks up the chip distribution labels for a display locale.
+#[must_use]
+pub const fn chips(locale: Locale) -> &'static ChipLabels {
+    match locale {
+        Locale::En => &EN_CHIPS,
+        Locale::ZhHans => &ZH_HANS_CHIPS,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_CHIPS,
     }
 }

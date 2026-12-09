@@ -16,13 +16,13 @@ use nsh_core::{
 
 use crate::base::Locale;
 use crate::cards::data::{liquidation_bands, liquidation_size_text};
-use crate::cards::spec::LiquidationLevels;
+use crate::cards::spec::{KLineMarker, LiquidationLevels, SignalSide};
 use crate::core::book::visible_bands;
 use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
     InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint, Readout, Rect,
-    SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout, readout,
-    series_from_columns,
+    SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout, marker_bar,
+    readout, series_from_columns,
 };
 
 /// The bars shown when the data first arrives (fewer when the chart is narrow).
@@ -148,6 +148,14 @@ pub struct KLineProps {
     /// The classes of the liquidation bands and their size labels: a fill and a text color, such as
     /// `fill-warning text-warning`. Each band's opacity grows with its share of the largest estimate.
     pub liquidation_class: Prop<Option<SharedString>>,
+    /// Dated markers: corporate actions as dots over their bars, signals as arrows (a long's under the bar's low in
+    /// the rise classes, a short's over its high in the fall classes), each with its label beside it when there is
+    /// room. A marker whose date has no bar, or whose bar is off screen, draws nothing.
+    #[prop(default)]
+    pub markers: Prop<Vec<KLineMarker>>,
+    /// The classes of the event markers and their labels: a fill and a text color, such as
+    /// `fill-chart-3 text-chart-3`.
+    pub marker_class: Prop<Option<SharedString>>,
     /// What screen readers say of the chart.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -307,6 +315,23 @@ pub(crate) fn kline_view(
 
     let classes = props.series_classes;
     let session = props.session;
+    let (markers, marker_class) = (props.markers, props.marker_class);
+    let on_bars = computed(move || {
+        let session = match session.get() {
+            KLineSession::Trading => Session::TradingDay,
+            KLineSession::Continuous => Session::Continuous,
+        };
+        bars.with(|bars| {
+            let dates: Vec<&str> = bars.iter().map(|b| b.date.as_str()).collect();
+            markers.with(|markers| {
+                markers
+                    .iter()
+                    .filter_map(|m| Some((marker_bar(&dates, &m.date, session)?, m.clone())))
+                    .collect::<Vec<_>>()
+            })
+        })
+    });
+    let placed = place_markers(frame, on_bars, ctx);
     let spots = tag_spots(frame, ctx, hovered, session);
     let series_class = move |i: usize| move || classes.with(|c| c.get(i).cloned());
 
@@ -318,7 +343,7 @@ pub(crate) fn kline_view(
         .accessibility_value(move || {
             current.with(|r| {
                 r.as_ref().map(|r| AccessibilityValue {
-                    text: Some(describe(r, session.get())),
+                    text: Some(on_bars.with(|m| describe(r, session.get(), m))),
                     ..Default::default()
                 })
             })
@@ -349,6 +374,10 @@ pub(crate) fn kline_view(
             props.liquidation_class,
             frame,
         ))
+        .child(marker_layer(marker_class, placed, Glyph::Event))
+        .child(marker_layer(props.up_class, placed, Glyph::Long))
+        .child(marker_layer(props.down_class, placed, Glyph::Short))
+        .child(marker_labels(placed, marker_class, props.label_class))
         .child(crosshair_layer(props.crosshair_class, frame, ctx, hovered))
         .child(labels(frame, spots, props.label_class, session))
         .child(legend(
@@ -1422,8 +1451,12 @@ fn volume(v: f64) -> String {
     }
 }
 
-/// What screen readers hear as the chart's value: the session under the crosshair.
-fn describe(r: &Readout, session: KLineSession) -> std::sync::Arc<str> {
+/// What screen readers hear as the chart's value: the session under the crosshair, with its markers' labels.
+fn describe(
+    r: &Readout,
+    session: KLineSession,
+    markers: &[(usize, KLineMarker)],
+) -> std::sync::Arc<str> {
     let mut s = format!("{}, close {}", bar_date(&r.date, session), number(r.close));
     if let (Some(o), Some(h), Some(l)) = (r.open, r.high, r.low) {
         s.push_str(&format!(
@@ -1439,5 +1472,188 @@ fn describe(r: &Readout, session: KLineSession) -> std::sync::Arc<str> {
     if let Some(v) = r.volume {
         s.push_str(&format!(", volume {}", volume(v)));
     }
+    for (_, marker) in markers.iter().filter(|(i, _)| *i == r.index) {
+        if let Some(label) = &marker.label {
+            s.push_str(&format!(", {label}"));
+        }
+    }
     s.into()
+}
+
+/// How a marker is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Glyph {
+    /// A corporate action: a dot.
+    Event,
+    /// A long signal: an arrow up.
+    Long,
+    /// A short signal: an arrow down.
+    Short,
+}
+
+/// A marker placed on its bar: its glyph's center and its label, if it has one with room for it.
+#[derive(Clone, PartialEq)]
+struct PlacedMarker {
+    glyph: Glyph,
+    x: f32,
+    y: f32,
+    label: Option<Label>,
+}
+
+/// The distance from a bar's end to the first marker's center, and between stacked markers, in points.
+const MARKER_GAP: f32 = 8.0;
+/// A marker glyph's half size, in points.
+const MARKER_RADIUS: f32 = 3.5;
+
+/// Each marker on a visible bar, its glyph off the bar's high (an event, a short) or low (a long), further out for
+/// each marker on that side of the bar before it. A glyph with no room on its side inside the price pane, under its
+/// legend, goes to the other side; a label that would cross the plot's edge or another label is left out.
+fn place_markers(
+    frame: Memo<Frame>,
+    on_bars: Memo<Vec<(usize, KLineMarker)>>,
+    ctx: Ctx,
+) -> Memo<Vec<PlacedMarker>> {
+    computed(move || {
+        let plot = ctx.plot_width.get();
+        frame.with(|f| {
+            on_bars.with(|markers| {
+                let floor = f.main.rect.y + LEGEND_LINE * 2.0 + 4.0 + MARKER_RADIUS;
+                let ceiling = f.main.rect.bottom() - MARKER_RADIUS;
+                let mut stacked: Vec<(usize, bool)> = Vec::new();
+                let mut kept: Vec<Rect> = Vec::new();
+                markers
+                    .iter()
+                    .filter_map(|(index, marker)| {
+                        let c = f
+                            .candles
+                            .binary_search_by_key(index, |c| c.index)
+                            .ok()
+                            .map(|i| &f.candles[i])?;
+                        let (top, bottom) = c.wick.unwrap_or(c.body);
+                        let glyph = match marker.signal {
+                            Some(SignalSide::Long) => Glyph::Long,
+                            Some(SignalSide::Short) => Glyph::Short,
+                            None => Glyph::Event,
+                        };
+                        let at = |above: bool, stacked: &[(usize, bool)]| {
+                            let n = stacked.iter().filter(|s| **s == (*index, above)).count();
+                            let out = MARKER_GAP + n as f32 * (MARKER_RADIUS * 2.0 + 3.0);
+                            if above { top - out } else { bottom + out }
+                        };
+                        let mut above = glyph != Glyph::Long;
+                        let mut y = at(above, &stacked);
+                        if !(floor..=ceiling).contains(&y) {
+                            above = !above;
+                            y = at(above, &stacked);
+                        }
+                        if !(floor..=ceiling).contains(&y) {
+                            return None;
+                        }
+                        stacked.push((*index, above));
+                        let label = marker.label.as_ref().and_then(|text| {
+                            let label = Label {
+                                x: c.x + MARKER_RADIUS + 3.0,
+                                y: y - LEGEND_LINE / 2.0,
+                                text: text.clone(),
+                            };
+                            let rect = label.boxed(0.0);
+                            let clear =
+                                rect.right() <= plot && !kept.iter().any(|k| overlaps(k, &rect));
+                            clear.then(|| {
+                                kept.push(rect);
+                                label
+                            })
+                        });
+                        Some(PlacedMarker {
+                            glyph,
+                            x: c.x,
+                            y,
+                            label,
+                        })
+                    })
+                    .collect()
+            })
+        })
+    })
+}
+
+/// The glyphs of the markers drawn as `glyph`, in `class`'s fill.
+fn marker_layer<C>(class: C, placed: Memo<Vec<PlacedMarker>>, glyph: Glyph) -> impl IntoElement
+where
+    C: IntoReactive<Option<SharedString>> + 'static,
+{
+    let r = MARKER_RADIUS;
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .app_class(class)
+        .child(
+            canvas(move || {
+                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+                placed.with(|placed| {
+                    placed
+                        .iter()
+                        .filter(|m| m.glyph == glyph)
+                        .fold(p, |p, m| match glyph {
+                            Glyph::Event => p
+                                .begin_path()
+                                .arc(px(m.x), px(m.y), px(r), 0.0, std::f32::consts::TAU)
+                                .fill(),
+                            Glyph::Long => p
+                                .begin_path()
+                                .move_to(px(m.x), px(m.y - r - 0.5))
+                                .line_to(px(m.x + r + 0.5), px(m.y + r))
+                                .line_to(px(m.x - r - 0.5), px(m.y + r))
+                                .close_path()
+                                .fill(),
+                            Glyph::Short => p
+                                .begin_path()
+                                .move_to(px(m.x), px(m.y + r + 0.5))
+                                .line_to(px(m.x + r + 0.5), px(m.y - r))
+                                .line_to(px(m.x - r - 0.5), px(m.y - r))
+                                .close_path()
+                                .fill(),
+                        })
+                })
+            })
+            .absolute()
+            .inset_0(),
+        )
+}
+
+/// The markers' labels: an event's in `event_class`'s text color, a signal's in the axis labels' classes.
+fn marker_labels(
+    placed: Memo<Vec<PlacedMarker>>,
+    event_class: Prop<Option<SharedString>>,
+    label_class: Prop<Option<SharedString>>,
+) -> impl IntoElement {
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .child(dynamic(move || {
+            placed.with(|placed| {
+                placed
+                    .iter()
+                    .filter_map(|m| {
+                        let l = m.label.as_ref()?;
+                        let class = if m.glyph == Glyph::Event {
+                            event_class
+                        } else {
+                            label_class
+                        };
+                        Some(
+                            text(l.text.clone())
+                                .absolute()
+                                .left(px(l.x))
+                                .top(px(l.y))
+                                .text_xs()
+                                .whitespace_nowrap()
+                                .app_class(class),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+        }))
 }

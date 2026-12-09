@@ -1455,3 +1455,80 @@ fn funding_labels_read_in_every_locale() {
     assert_eq!(words(Locale::ZhHant), ["當期", "預測", "年化", "4小時"]);
     assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
 }
+
+#[test]
+fn the_next_token_unlock_is_a_lockup_marker_with_the_days_total() {
+    let snapshot: TokenSupplySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0,
+        "unlocks": [
+            { "date": "2026-12-08", "recipient": "Team", "amount": 1.0 },
+            { "date": "2026-12-16", "recipient": "Team", "amount": 56_130_000.0 },
+            { "date": "2026-12-16", "recipient": "Investors", "amount": 36_520_000.0 },
+            { "date": "2027-01-16", "recipient": "Team", "amount": 56_130_000.0 }
+        ]
+    }));
+    // The unlock on the snapshot's own date is past; both 12-16 releases add up.
+    let marker = unlock_marker(&snapshot, Locale::En).unwrap().unwrap();
+    assert_eq!(
+        marker,
+        KLineMarker {
+            date: "2026-12-16".into(),
+            event: Some(EventType::Lockup),
+            signal: None,
+            label: Some("Unlock 92.65M ARB".into()),
+        }
+    );
+    assert_eq!(
+        unlock_marker(&snapshot, Locale::ZhHans)
+            .unwrap()
+            .unwrap()
+            .label
+            .as_deref(),
+        Some("解锁 9,265万 ARB")
+    );
+
+    let mut past = snapshot.clone();
+    past.as_of = "2027-01-16".into();
+    assert_eq!(unlock_marker(&past, Locale::En), Ok(None));
+}
+
+#[test]
+fn a_chip_distribution_writes_its_profitable_share_and_average_cost() {
+    use fin_ui::cards::labels::chips;
+    use fin_ui::core::chips::ChipError;
+
+    let snapshot: ChipDistributionSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "currency": "CNY", "priceDigits": 4, "price": 10.2,
+        "levels": [
+            { "price": 9.6, "percent": 30.0 },
+            { "price": 10.0, "percent": 40.0 },
+            { "price": 10.4, "percent": 30.0 }
+        ]
+    }));
+    let model = chip_model(&snapshot, Locale::En).unwrap();
+    assert_eq!(
+        (
+            model.profitable.as_str(),
+            model.average_cost.as_str(),
+            model.price.as_str()
+        ),
+        // 9.6 × 0.3 + 10 × 0.4 + 10.4 × 0.3 = 10, written to four significant digits with trailing zeros trimmed.
+        ("70%", "10", "10.2")
+    );
+
+    let mut unsorted = snapshot.clone();
+    unsorted.levels.reverse();
+    assert_eq!(
+        chip_model(&unsorted, Locale::En),
+        Err(ChipError::Unsorted { index: 1 })
+    );
+
+    let words = |locale: Locale| {
+        let l = chips(locale);
+        [l.profitable, l.average_cost, l.price]
+    };
+    assert_eq!(words(Locale::En), ["In profit", "Avg. cost", "Price"]);
+    assert_eq!(words(Locale::ZhHans), ["获利比例", "平均成本", "现价"]);
+    assert_eq!(words(Locale::ZhHant), ["獲利比例", "平均成本", "現價"]);
+    assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
+}

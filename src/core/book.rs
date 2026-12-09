@@ -156,8 +156,36 @@ impl Depth {
     /// The largest cumulative size of either side, in the base asset.
     #[must_use]
     pub fn max_cum_base(&self) -> f64 {
-        let last = |levels: &[DepthLevel]| levels.last().map_or(0.0, |l| l.cum_base);
-        last(&self.bids).max(last(&self.asks))
+        self.max_cum_base_within(usize::MAX)
+    }
+
+    /// The size of `side` from its best level through its `shown` nearest, in the base asset; `None` when the side
+    /// is empty or `shown` is zero.
+    #[must_use]
+    pub fn cum_base_within(&self, side: Side, shown: usize) -> Option<f64> {
+        let levels = self.side(side);
+        Some(levels[levels.len().min(shown).checked_sub(1)?].cum_base)
+    }
+
+    /// The larger of the two sides' sizes through their `shown` nearest levels, in the base asset; `0` when neither
+    /// has a level shown.
+    #[must_use]
+    pub fn max_cum_base_within(&self, shown: usize) -> f64 {
+        [Side::Bid, Side::Ask]
+            .into_iter()
+            .filter_map(|side| self.cum_base_within(side, shown))
+            .fold(0.0, f64::max)
+    }
+
+    /// The rows of a price ladder, top to bottom, at most `shown` a side: the asks from the farthest shown in to the
+    /// best, then the bids from the best out, each with its side and its index on that side.
+    #[must_use]
+    pub fn ladder(&self, shown: usize) -> Vec<(Side, usize)> {
+        let asks = (0..self.asks.len().min(shown))
+            .rev()
+            .map(|i| (Side::Ask, i));
+        let bids = (0..self.bids.len().min(shown)).map(|i| (Side::Bid, i));
+        asks.chain(bids).collect()
     }
 
     /// The fill summary of the level `index` of `side` (`0` is the best); `None` past the side's levels.

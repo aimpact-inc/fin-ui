@@ -865,6 +865,8 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     tag_class: Prop::new(cls("rounded-sm bg-muted px-1")),
                     liquidations: Prop::new(None),
                     liquidation_class: Prop::new(None),
+                    markers: Prop::new(Vec::new()),
+                    marker_class: Prop::new(None),
                     accessibility_label: Prop::bind(move || props.accessibility_label.get()),
                 },
             )

@@ -1,6 +1,7 @@
 //! Charts: NSH chart components that paint geometry computed in `core`.
 
 pub mod bias_gauge;
+pub mod chips;
 pub mod depth;
 pub mod finance;
 pub mod funding;
