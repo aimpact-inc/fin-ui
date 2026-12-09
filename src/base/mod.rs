@@ -12,6 +12,7 @@ mod delta;
 mod locale;
 mod segmented;
 mod table;
+mod weight_bar;
 
 pub use as_of::{AsOf, AsOfProps};
 pub use badge::{Tone, badge};
@@ -21,3 +22,4 @@ pub use delta::{delta, direction_class};
 pub use locale::{Locale, PriceConvention};
 pub use segmented::segmented;
 pub use table::{Align, Cell, Column, table};
+pub use weight_bar::weight_bar;

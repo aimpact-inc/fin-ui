@@ -2398,12 +2398,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
         {
           "name": "Harbour Family Trust",
           "heldPercent": 32.15,
-          "heldShares": 1286000000
+          "heldShares": 1286000000,
+          "asOf": "2026-07-02"
         },
         {
           "name": "Pacific Crest Capital",
           "heldPercent": 8.42,
-          "heldShares": 336800000
+          "heldShares": 336800000,
+          "asOf": "2026-09-12"
         },
         {
           "name": "Lantern Asset Management",
@@ -2422,7 +2424,9 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
         }
       ],
       "totalHolders": 18642,
-      "freeFloatPercent": 47.8
+      "freeFloatPercent": 47.8,
+      "issuedShares": 4000000000,
+      "otherPercent": 48
     }
   },
   "w08": {
@@ -2692,10 +2696,28 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
           }
         },
         {
+          "date": "2026-11-20",
+          "type": "earnings",
+          "title": "Interim results FY2026",
+          "terms": "Revenue HK$18.4B, up 6.2%; net income to parent HK$3.1B"
+        },
+        {
+          "date": "2026-11-12",
+          "type": "insider",
+          "title": "Substantial shareholder filing: Lantern Asset Management",
+          "terms": "Long position fell to 4.96%, below the 5% threshold"
+        },
+        {
           "date": "2026-11-03",
           "type": "buyback",
           "title": "On-market repurchase",
           "terms": "2.1M shares at HK$37.10–38.25 over 6 sessions"
+        },
+        {
+          "date": "2026-09-28",
+          "type": "lockup",
+          "title": "Placing shares lock-up expires",
+          "terms": "120M shares from the March 2026 top-up placing"
         },
         {
           "date": "2026-08-21",
