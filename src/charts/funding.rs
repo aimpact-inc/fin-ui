@@ -1,5 +1,6 @@
 //! `<FundingRate>` and `<FundingDistribution>`: a perpetual's funding over its history, and the current rate against
-//! that history's distribution. Each is the body of its widget: the app's frame holds the title and the date.
+//! that history's distribution. `<FundingMatrix>`: current funding by asset and venue. Each is the body of its
+//! widget: the app's frame holds the title and the date.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -7,13 +8,16 @@ use nsh_base::plot::{BarBase, PlotText, PlotTextAlign, Scale, bar, grid, plot, p
 use nsh_core::{SvgPaint, canvas::LineCap, element::Rows, prelude::*};
 
 use super::finance::{band, caption, cls, date_axis, key, owned, right_axis};
+use super::heatmap::{HeatLook, HeatScaleKind, heat_view};
 use crate::base::{Locale, PriceConvention, direction_class, segmented};
 use crate::cards::data::{
-    FundingBasis, basis_text, funding_clock_model, funding_distribution_model, funding_rate_model,
+    FundingBasis, basis_text, funding_clock_model, funding_distribution_model, funding_matrix_grid,
+    funding_rate_model,
 };
 use crate::cards::labels::{funding, quote_labels};
-use crate::cards::spec::FundingSnapshot;
-use crate::core::format::{Delta, Direction};
+use crate::cards::spec::{FundingMatrixSnapshot, FundingSnapshot};
+use crate::core::format::{Delta, Direction, Measure};
+use crate::core::funding::RateBasis;
 
 /// The props of [`FundingRate`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -45,7 +49,21 @@ pub struct FundingDistributionProps {
     pub bins: Prop<Option<u16>>,
 }
 
+/// The props of [`FundingMatrix`].
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct FundingMatrixProps {
+    /// Current funding by asset and venue, as the data tool returned it.
+    pub snapshot: Prop<FundingMatrixSnapshot>,
+    /// The language the figures are written in (English by default).
+    #[prop(default)]
+    pub locale: Prop<Locale>,
+}
+
 const BASES: [FundingBasis; 2] = [FundingBasis::Interval, FundingBasis::Annualized];
+/// The bases a funding matrix compares venues on, in the order of its switch.
+const MATRIX_BASES: [RateBasis; 2] = [RateBasis::Annualized, RateBasis::Per8h];
+/// The interval [`RateBasis::Per8h`] restates rates on, for its switch label.
+const PER_8H_HOURS: u16 = 8;
 /// The countdown ring's stroke width, in points.
 const RING_STROKE: f32 = 3.0;
 /// The angle of the top of the ring (canvas angles run clockwise with y down).
@@ -395,4 +413,48 @@ pub fn FundingDistribution(
                 }))
         })
     })
+}
+
+/// Current funding as a heatmap of assets by venue: every rate restated on one basis (annualized, or per 8 hours) so
+/// venues settling on different intervals compare, shaded away from zero, each asset's highest venue ringed solid and
+/// lowest dashed, and the gap between them, the cross-venue spread, in percentage points at the end of the row.
+#[component]
+pub fn FundingMatrix(props: FundingMatrixProps, _cx: Scope<NoEvent>) -> impl IntoElement {
+    let selected = signal(0usize);
+    let basis = move || MATRIX_BASES[selected.get().min(MATRIX_BASES.len() - 1)];
+    let switch = dynamic(move || {
+        let words = funding(props.locale.get());
+        segmented(
+            [
+                SharedString::from(words.annualized),
+                SharedString::from((words.interval)(PER_8H_HOURS)),
+            ]
+            .into_iter()
+            .enumerate(),
+            selected,
+        )
+    });
+    let matrix = dynamic(move || {
+        let basis = basis();
+        let locale = props.locale.get();
+        let Ok(grid) = props.snapshot.with(|s| funding_matrix_grid(s, basis)) else {
+            return view();
+        };
+        heat_view(
+            &grid,
+            HeatLook {
+                measure: Measure::Rate {
+                    places: basis.places(),
+                },
+                scale: HeatScaleKind::Diverging,
+                center: 0.0,
+                extent: None,
+                extremes: true,
+                spread_label: Some(funding(locale).spread.into()),
+                locale,
+                summary: None,
+            },
+        )
+    });
+    view().app_class(cls("gap-3")).child(switch).child(matrix)
 }

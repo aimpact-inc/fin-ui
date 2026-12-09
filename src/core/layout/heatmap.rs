@@ -5,7 +5,8 @@
 //! widen a row's spread or the scale's domain.
 
 use super::{LayoutError, require_finite};
-use crate::core::stats::CorrelationMatrix;
+use crate::core::funding::RateBasis;
+use crate::core::stats::{CorrelationMatrix, StatsError};
 
 /// The fill steps on each side of a scale. Level `0` is no fill; level `HEAT_LEVELS` is the strongest.
 pub const HEAT_LEVELS: u8 = 4;
@@ -118,6 +119,56 @@ pub fn correlation_grid(
         })
         .collect();
     HeatGrid::new(labels.to_vec(), labels.to_vec(), values)
+}
+
+/// One venue's current funding of one asset: its rate per settlement in percent (`0.01` is 0.01%) and the hours
+/// between the venue's settlements.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VenueFunding {
+    pub rate_percent: f64,
+    pub interval_hours: u16,
+}
+
+/// The grid of current funding by asset (`assets`, the rows) and venue (`venues`, the columns), each present rate
+/// restated on `basis` so venues settling every 1, 4 or 8 hours compare, and kept to the places `basis` is read at
+/// ([`RateBasis::places`]), so a row's spread is the difference of the rates as shown. A missing rate stays missing.
+///
+/// # Errors
+/// - [`LayoutError::NonFinite`] if a rate is `NaN` or infinite.
+/// - [`LayoutError::InvalidValue`] if an interval is 0 hours.
+/// - Any error of [`HeatGrid::new`], such as a row without one cell per venue.
+pub fn funding_grid(
+    assets: Vec<String>,
+    venues: Vec<String>,
+    rates: &[Vec<Option<VenueFunding>>],
+    basis: RateBasis,
+) -> Result<HeatGrid, LayoutError> {
+    let places = i32::from(basis.places());
+    let restate = |cell: VenueFunding| {
+        require_finite(cell.rate_percent, "rate_percent")?;
+        basis
+            .rate(cell.rate_percent, cell.interval_hours)
+            .map(|rate| round_to(rate, places))
+            .map_err(|error| match error {
+                StatsError::InvalidParameter { name, reason } => LayoutError::InvalidValue {
+                    field: name,
+                    reason,
+                },
+                _ => LayoutError::InvalidValue {
+                    field: "rates",
+                    reason: "cannot be restated",
+                },
+            })
+    };
+    let values = rates
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| cell.map(restate).transpose())
+                .collect()
+        })
+        .collect::<Result<_, _>>()?;
+    HeatGrid::new(assets, venues, values)
 }
 
 /// Which side of a scale a shade is on: below or above a diverging scale's center. A sequential scale has one side,

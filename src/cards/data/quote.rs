@@ -8,10 +8,8 @@ use crate::core::format::{
     AmountUnit, Comparison, Delta, Figure, Measure, format_difference, format_figure,
     format_signed_percent,
 };
+use crate::core::funding::RATE_PLACES;
 use crate::core::kline::UtcDateTime;
-
-/// Decimal places of a funding rate in percent: `+0.0100%`.
-pub(crate) const FUNDING_PLACES: u8 = 4;
 
 /// A crypto quote's display texts. Each `Option` is a field the snapshot may leave out; `None` renders nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,7 +147,7 @@ pub fn quote_model(
         index: snapshot.index.map(price),
         funding: snapshot
             .funding_rate_percent
-            .map(|rate| format_signed_percent(Some(rate), FUNDING_PLACES, format)),
+            .map(|rate| format_signed_percent(Some(rate), RATE_PLACES, format)),
         countdown,
         next_funding,
         open_interest: snapshot.open_interest.map(in_quote),
