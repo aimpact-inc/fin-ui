@@ -69,11 +69,17 @@ pub fn PerformanceChart(props: PerformanceChartProps, _cx: Scope<NoEvent>) -> im
                     "flex-row flex-wrap items-center justify-end gap-x-3 gap-y-1",
                 ))
                 .child(segmented(
-                    vec![words.account_value.into(), words.pnl.into()],
+                    [words.account_value, words.pnl]
+                        .into_iter()
+                        .map(SharedString::from)
+                        .enumerate(),
                     metric,
                 ))
                 .child(segmented(
-                    PERIODS.iter().map(|&p| words.period(p).into()).collect(),
+                    PERIODS
+                        .iter()
+                        .map(|&p| SharedString::from(words.period(p)))
+                        .enumerate(),
                     period,
                 ))
         }))

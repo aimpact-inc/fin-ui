@@ -13,6 +13,7 @@ pub mod metric_compare;
 pub mod metric_table;
 pub mod portfolio;
 pub mod position_table;
+pub mod research;
 pub mod shareholding;
 pub mod signal_list;
 pub mod spec;

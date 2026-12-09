@@ -133,7 +133,7 @@ pub(crate) fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoE
         .label_class(owned(format!("pl-2 {TICK}")))
 }
 
-fn band(
+pub(super) fn band(
     padding_inner: f32,
     padding_outer: f32,
     group_padding: f32,
@@ -152,7 +152,7 @@ pub(crate) fn key(name: &'static str) -> Option<RowAccessor> {
 }
 
 /// Gaps for missing values: NaN, which the plot skips.
-fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
+pub(super) fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
     values.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect()
 }
 
@@ -835,9 +835,9 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                 }))
                 .child(view().app_class(cls("flex-1")))
                 .child(text(w.main).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(o, overlay))
+                .child(segmented(o.into_iter().enumerate(), overlay))
                 .child(text(w.pane).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(p, pane))
+                .child(segmented(p.into_iter().enumerate(), pane))
         }))
         .child(
             kline_view(

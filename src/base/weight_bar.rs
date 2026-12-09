@@ -14,7 +14,7 @@ fn fill(percent: f64) -> f32 {
 
 /// A bar `percent` of 100 full, its fill in `fill_class` (a data color such as `bg-chart-3`) over a muted track,
 /// with `class` for its width. The figure beside it carries the value, so the bar itself is not announced.
-pub fn weight_bar(percent: f64, fill_class: &'static str, class: &'static str) -> View {
+pub fn share_bar(percent: f64, fill_class: &'static str, class: &'static str) -> View {
     let filled = fill(percent);
     view()
         .app_class(Some(SharedString::from(format!(

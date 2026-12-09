@@ -7,7 +7,7 @@ use super::common::{caption, cls, delta_text, value_text};
 use super::data::margin_summary_model;
 use super::labels::derivatives;
 use super::spec::MarginSummarySnapshot;
-use crate::base::{Locale, PriceConvention, weight_bar};
+use crate::base::{Locale, PriceConvention, share_bar};
 use crate::core::layout::{MarginLevel, MarginThresholds};
 
 /// The props of [`MarginSummary`].
@@ -93,7 +93,7 @@ pub fn MarginSummary(props: MarginSummaryProps, _cx: Scope<NoEvent>) -> impl Int
                                 .number_of_lines(1)
                                 .app_class(cls("text-xs text-muted-foreground")),
                         )
-                        .child(weight_bar(s.margin_usage_percent, fill, "flex-1"))
+                        .child(share_bar(s.margin_usage_percent, fill, "flex-1"))
                         .child(text(model.margin_usage).app_class(Some(SharedString::from(
                             format!("text-sm font-medium tabular-nums {ink}"),
                         )))),

@@ -5,7 +5,7 @@ use nsh_core::prelude::*;
 use super::cents;
 use super::labels::portfolio_labels;
 use super::spec::RiskSnapshot;
-use crate::base::{Locale, Tone, badge, weight_bar};
+use crate::base::{Locale, Tone, badge, share_bar};
 use crate::cards::common::{caption, cls};
 use crate::cards::data::{percent_text, price_text};
 
@@ -52,7 +52,7 @@ fn metric(
             view()
                 .app_class(cls("flex-row items-center gap-3"))
                 .child(text(says).app_class(cls("flex-1 text-xs text-muted-foreground")))
-                .child(weight_bar(
+                .child(share_bar(
                     fill,
                     if warn { "bg-warning" } else { "bg-chart-1" },
                     "w-24",
