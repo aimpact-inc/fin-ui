@@ -121,4 +121,13 @@ impl Chips {
             max_share,
         })
     }
+
+    /// The narrowest price gap between two adjacent levels, which bounds how thick a bar can be drawn without
+    /// overlapping its neighbor. `None` for a single level.
+    pub fn min_step(&self) -> Option<f64> {
+        self.levels
+            .windows(2)
+            .map(|w| w[1].price - w[0].price)
+            .reduce(f64::min)
+    }
 }

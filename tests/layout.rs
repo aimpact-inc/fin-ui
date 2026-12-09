@@ -2101,6 +2101,16 @@ mod chips_tests {
     }
 
     #[test]
+    fn the_narrowest_gap_between_levels_bounds_a_bar() {
+        let uneven = Chips::new(&levels(&[(9.0, 1.0), (10.0, 1.0), (12.0, 1.0)]), 100.0).unwrap();
+        assert_eq!(uneven.min_step(), Some(1.0));
+        assert_eq!(
+            Chips::new(&levels(&[(9.0, 1.0)]), 9.0).unwrap().min_step(),
+            None
+        );
+    }
+
+    #[test]
     fn a_distribution_it_cannot_read_is_rejected() {
         let ok = levels(&[(9.0, 1.0), (10.0, 2.0)]);
         assert_eq!(Chips::new(&[], 10.0), Err(ChipError::Empty));

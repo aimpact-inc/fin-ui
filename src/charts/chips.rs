@@ -33,18 +33,26 @@ const AXIS_WIDTH: f32 = 64.0;
 /// A price label's height (`text-xs`), in points.
 const LABEL_HEIGHT: f32 = 16.0;
 
-/// The price range the plot spans: the levels and the current price, half a level's step beyond each end.
-fn domain(chips: &Chips) -> (f64, f64) {
+/// Half a level's average step, the padding beyond each end of the plot; 1% of the price for a single level.
+fn half_step(chips: &Chips) -> f64 {
     let (first, last) = (
         chips.levels[0].price,
         chips.levels[chips.levels.len() - 1].price,
     );
-    let half = if chips.levels.len() > 1 {
+    if chips.levels.len() > 1 {
         (last - first) / (chips.levels.len() - 1) as f64 / 2.0
     } else {
         first * 0.01
-    };
-    (first.min(chips.price) - half, last.max(chips.price) + half)
+    }
+}
+
+/// The price range the plot spans: the levels and the current price, `half_step` beyond each end.
+fn domain(chips: &Chips) -> (f64, f64) {
+    let half = half_step(chips);
+    (
+        chips.levels[0].price.min(chips.price) - half,
+        chips.levels[chips.levels.len() - 1].price.max(chips.price) + half,
+    )
 }
 
 /// The y of `price` in a plot `height` tall spanning `(low, high)`, the high price at the top.
@@ -131,9 +139,12 @@ fn layer(
 fn bars(chips: &Chips, profit: bool, p: Painter, width: f32) -> Painter {
     let bars_width = (width - AXIS_WIDTH).max(0.0);
     let span = domain(chips);
-    // Each bar fills its level's share of the plot's height, with a point between bars when there is room for one.
-    let pitch = PLOT_HEIGHT / chips.levels.len() as f32 * 0.9;
-    let thickness = if pitch > 3.0 { pitch - 1.0 } else { pitch };
+    // Bars sit at their prices, so the narrowest gap between levels, projected into the plot, bounds their thickness:
+    // uneven levels, or a current price far outside them, leave less room than an even share of the height. A single
+    // level spans the padding `domain` gives it. A point is kept between bars when there is room for one.
+    let step = chips.min_step().unwrap_or_else(|| 2.0 * half_step(chips));
+    let pitch = (step / (span.1 - span.0)) as f32 * PLOT_HEIGHT * 0.9;
+    let thickness = (if pitch > 3.0 { pitch - 1.0 } else { pitch }).max(1.0);
     chips
         .levels
         .iter()
