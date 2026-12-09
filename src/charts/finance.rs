@@ -835,9 +835,9 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                 }))
                 .child(view().app_class(cls("flex-1")))
                 .child(text(w.main).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(o, overlay))
+                .child(segmented(o.into_iter().enumerate(), overlay))
                 .child(text(w.pane).app_class(cls("text-xs text-muted-foreground")))
-                .child(segmented(p, pane))
+                .child(segmented(p.into_iter().enumerate(), pane))
         }))
         .child(
             kline_view(

@@ -128,10 +128,11 @@ pub fn Waterfall(props: WaterfallProps, _cx: Scope<NoEvent>) -> impl IntoElement
             let total = |i: usize, _: f64| i == 0 || i == n - 1;
             let up = |i: usize, v: f64| i != 0 && i != n - 1 && v >= 0.0;
             let down = |i: usize, v: f64| i != 0 && i != n - 1 && v < 0.0;
-            // The totals stand on the floor, so only the running totals and the steps' edges set the range.
+            // Positive totals stand on the floor, so only the totals and the steps' edges set the range; once anything
+            // goes below zero, the totals stand on zero and zero is in the range.
             let edges = layout.bars.iter().enumerate().flat_map(|(i, b)| {
                 if i == 0 || i == n - 1 {
-                    vec![b.top]
+                    vec![b.end]
                 } else {
                     vec![b.top, b.bottom]
                 }
@@ -139,15 +140,17 @@ pub fn Waterfall(props: WaterfallProps, _cx: Scope<NoEvent>) -> impl IntoElement
             let (lo, hi) = edges.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
                 (lo.min(v), hi.max(v))
             });
-            let floor = if lo >= 0.0 {
-                (lo - (hi - lo) * 0.6).max(0.0)
+            let (lo, hi, floor, ground) = if lo >= 0.0 {
+                let floor = (lo - (hi - lo) * 0.6).max(0.0);
+                (lo, hi, floor, floor)
             } else {
-                lo - (hi - lo) * 0.1
+                let hi = hi.max(0.0);
+                (lo, hi, lo - (hi - lo) * 0.1, 0.0)
             };
             let rows = Rows::from_columns(
                 n,
                 [
-                    (SharedString::from("tTop"), pick(&total, &|b| b.top)),
+                    (SharedString::from("tTop"), pick(&total, &|b| b.end)),
                     (SharedString::from("uTop"), pick(&up, &|b| b.top)),
                     (SharedString::from("uBottom"), pick(&up, &|b| b.bottom)),
                     (SharedString::from("dTop"), pick(&down, &|b| b.top)),
@@ -166,7 +169,7 @@ pub fn Waterfall(props: WaterfallProps, _cx: Scope<NoEvent>) -> impl IntoElement
                         tone(Some(b.value), convention).to_owned()
                     };
                     label_at(
-                        short(if edge { b.top } else { b.value }, !edge, locale),
+                        short(if edge { b.end } else { b.value }, !edge, locale),
                         i as f64,
                         b.top,
                         format!(
@@ -193,7 +196,7 @@ pub fn Waterfall(props: WaterfallProps, _cx: Scope<NoEvent>) -> impl IntoElement
                         .child(
                             bar()
                                 .value(key("tTop"))
-                                .base(BarBase::Value(floor))
+                                .base(BarBase::Value(ground))
                                 .app_class(cls("fill-muted-foreground")),
                         )
                         .child(
@@ -260,7 +263,14 @@ pub fn PeBand(props: PeBandProps, _cx: Scope<NoEvent>) -> impl IntoElement {
             else {
                 return view().into_element();
             };
-            let now = s.values.iter().rev().flatten().next().copied();
+            // The latest known value and where it sits; trailing gaps are not observations.
+            let latest = s
+                .values
+                .iter()
+                .enumerate()
+                .rev()
+                .find_map(|(i, v)| v.map(|v| (i, v)));
+            let now = latest.map(|(_, v)| v);
             let n = s.dates.len();
             let low = s
                 .values
@@ -334,9 +344,9 @@ pub fn PeBand(props: PeBandProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                         .child(zone("p20", "p80", "fill-muted/60"))
                         .child(zone("bottom", "p20", "fill-chart-2/15"))
                         .children(gapped_line(&s.values, 5, false))
-                        .children(now.map(|v| {
+                        .children(latest.map(|(at, v)| {
                             plot_label().texts(vec![
-                                PlotText::new("●", last as f64, v)
+                                PlotText::new("●", at as f64, v)
                                     .align(PlotTextAlign::Center)
                                     .class("-translate-y-1/2 text-xs text-primary"),
                             ])
@@ -644,6 +654,16 @@ pub fn Intraday(props: IntradayProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                 (a.min(v), b.max(v))
             });
             let pad = (hi - lo) * 0.08;
+            let time_axis = move || {
+                plot_axis()
+                    .tick_values(Some(ticks.clone()))
+                    .format(Some(TickFormat::from_fn(move |v, _| {
+                        times.get(v as usize).cloned().unwrap_or_default()
+                    })))
+                    .label_class(owned(format!("pt-2 {TICK}")))
+            };
+            // The time axis sits under the lowest plot: the volume bars, or the price when there are none.
+            let alone = s.volumes.is_none();
             let price_plot = plot()
                 .data(rows)
                 .x(key("i"))
@@ -657,7 +677,11 @@ pub fn Intraday(props: IntradayProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                 }))
                 .interactive(false)
                 .accessibility_label(props.accessibility_label.get())
-                .app_class(cls("mr-14 h-40"))
+                .app_class(cls(if alone {
+                    "mr-14 mb-6 h-40"
+                } else {
+                    "mr-14 h-40"
+                }))
                 .child(
                     area()
                         .y0(Some(nsh_base::plot::AreaY0::Row(RowAccessor::key("base"))))
@@ -684,7 +708,8 @@ pub fn Intraday(props: IntradayProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                         .curve(Curve::Linear)
                         .app_class(owned(format!("stroke-{color} stroke-2"))),
                 )
-                .child(right_axis(move |v| price_text(Some(cents(v)), locale)));
+                .child(right_axis(move |v| price_text(Some(cents(v)), locale)))
+                .children(alone.then(time_axis.clone()));
             let volume = s.volumes.clone().map(|v| {
                 let rows = Rows::from_columns(n, [(SharedString::from("v"), nan(v))]);
                 plot()
@@ -697,14 +722,7 @@ pub fn Intraday(props: IntradayProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                             .value(key("v"))
                             .app_class(cls("fill-muted-foreground/40")),
                     )
-                    .child(
-                        plot_axis()
-                            .tick_values(Some(ticks.clone()))
-                            .format(Some(TickFormat::from_fn(move |v, _| {
-                                times.get(v as usize).cloned().unwrap_or_default()
-                            })))
-                            .label_class(owned(format!("pt-2 {TICK}"))),
-                    )
+                    .child(time_axis())
             });
             view()
                 .app_class(cls("gap-1"))

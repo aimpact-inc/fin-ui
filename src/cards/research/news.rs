@@ -73,7 +73,9 @@ pub fn NewsFeed(props: NewsFeedProps, _cx: Scope<NoEvent>) -> impl IntoElement {
             view()
                 .app_class(cls("gap-2"))
                 .child(segmented(
-                    vec![w.all.into(), w.positive.into(), w.negative.into()],
+                    [w.all.into(), w.positive.into(), w.negative.into()]
+                        .into_iter()
+                        .enumerate(),
                     filter,
                 ))
                 .child(view().children(items))
