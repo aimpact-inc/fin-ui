@@ -64,15 +64,17 @@ pub struct QuadrantLayout {
 
 impl QuadrantLayout {
     /// The horizontal position of an open-interest change.
+    ///
+    /// Both positions divide halves, so an extent above `f64::MAX / 2` does not overflow.
     #[must_use]
     pub fn x_at(&self, change: f64) -> f64 {
-        self.rect.x + (change + self.x_extent) / (2.0 * self.x_extent) * self.rect.width
+        self.rect.x + (change / 2.0 + self.x_extent / 2.0) / self.x_extent * self.rect.width
     }
 
     /// The vertical position of a price change; a rise is above the middle.
     #[must_use]
     pub fn y_at(&self, change: f64) -> f64 {
-        self.rect.y + (self.y_extent - change) / (2.0 * self.y_extent) * self.rect.height
+        self.rect.y + (self.y_extent / 2.0 - change / 2.0) / self.y_extent * self.rect.height
     }
 
     /// Where both changes are zero.

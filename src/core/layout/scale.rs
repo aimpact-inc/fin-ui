@@ -23,9 +23,9 @@ pub trait Scale {
 /// Result of Heckbert loose-label tick generation over a linear interval.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NiceTicks {
-    /// Lower nice bound (`<= min(domain)`).
+    /// Lower nice bound (`<= min(domain)`), or `min(domain)` itself when the nice bound lies past `-f64::MAX`.
     pub min: f64,
-    /// Upper nice bound (`>= max(domain)`).
+    /// Upper nice bound (`>= max(domain)`), or `max(domain)` itself when the nice bound lies past `f64::MAX`.
     pub max: f64,
     /// Step spacing of the form `{1, 2, 5} × 10^k` (`0.0` when `min == max`).
     pub step: f64,
@@ -66,6 +66,9 @@ pub fn nice_number(value: f64, round: bool) -> Result<f64, LayoutError> {
 /// - `nice_min = floor(lo / step) * step`
 /// - `nice_max = ceil(hi / step) * step`
 ///
+/// Any two finite endpoints have ticks, even when `hi - lo` overflows f64: a step past `f64::MAX` steps down the
+/// `1/2/5` ladder, and a loose bound past `±f64::MAX` is replaced by the domain's own end.
+///
 /// When `min == max`, returns a single tick `[min]` with `step = 0.0`.
 /// When `min > max`, `ticks` are returned in descending order while `NiceTicks::min <= NiceTicks::max`.
 pub fn nice_linear_ticks(
@@ -94,26 +97,9 @@ pub fn nice_linear_ticks(
 
     let reversed = min > max;
     let (lo, hi) = if reversed { (max, min) } else { (min, max) };
-    let raw_span = hi - lo;
-    if !raw_span.is_finite() {
-        return Err(LayoutError::InvalidValue {
-            field: "domain",
-            reason: "span overflows f64",
-        });
-    }
-
-    let (range_m, range_k) = nice_step_components(raw_span, false);
-    let nice_range = scaled_decimal(i128::from(range_m), range_k);
-    if !nice_range.is_finite() {
-        return Err(LayoutError::NonFinite {
-            field: "nice_range",
-        });
-    }
-
-    let rough_step = nice_range / ((target_ticks - 1) as f64);
-    let (step_m, step_k) = nice_step_components(rough_step, true);
+    let (step_m, step_k) = heckbert_step(lo, hi, target_ticks);
     let step = scaled_decimal(i128::from(step_m), step_k);
-    if !step.is_finite() || step <= 0.0 {
+    if step <= 0.0 {
         return Err(LayoutError::NonFinite { field: "step" });
     }
 
@@ -276,6 +262,8 @@ pub struct LinearScale {
 
 impl LinearScale {
     /// Creates a new linear scale after validating finite, non-degenerate endpoints.
+    ///
+    /// The domain endpoints may lie more than `f64::MAX` apart; `map` and `invert` then work on their halves.
     pub fn new(domain: (f64, f64), range: (f64, f64)) -> Result<Self, LayoutError> {
         require_finite(domain.0, "domain.0")?;
         require_finite(domain.1, "domain.1")?;
@@ -286,12 +274,6 @@ impl LinearScale {
         }
         if range.0 == range.1 {
             return Err(LayoutError::DegenerateSpan { field: "range" });
-        }
-        if !(domain.1 - domain.0).is_finite() {
-            return Err(LayoutError::InvalidValue {
-                field: "domain",
-                reason: "span overflows f64",
-            });
         }
         if !(range.1 - range.0).is_finite() {
             return Err(LayoutError::InvalidValue {
@@ -335,7 +317,14 @@ impl LinearScale {
         if value == self.domain.1 {
             return Ok(normalize_zero(self.range.1));
         }
-        let t = (value - self.domain.0) / (self.domain.1 - self.domain.0);
+        let (d0, d1) = self.domain;
+        let span = d1 - d0;
+        let t = if span.is_finite() {
+            (value - d0) / span
+        } else {
+            // The same ratio on halves, whose difference is finite. Halving only here keeps subnormal domains exact.
+            (value / 2.0 - d0 / 2.0) / (d1 / 2.0 - d0 / 2.0)
+        };
         let out = self.range.0 + t * (self.range.1 - self.range.0);
         require_finite(out, "mapped_value").map(normalize_zero)
     }
@@ -350,7 +339,13 @@ impl LinearScale {
             return Ok(normalize_zero(self.domain.1));
         }
         let u = (position - self.range.0) / (self.range.1 - self.range.0);
-        let out = self.domain.0 + u * (self.domain.1 - self.domain.0);
+        let (d0, d1) = self.domain;
+        let span = d1 - d0;
+        let out = if span.is_finite() {
+            d0 + u * span
+        } else {
+            2.0 * (d0 / 2.0 + u * (d1 / 2.0 - d0 / 2.0))
+        };
         require_finite(out, "inverted_value").map(normalize_zero)
     }
 
@@ -641,6 +636,34 @@ fn nice_step_components(value: f64, round: bool) -> (u8, i32) {
     (m, exp + exp_adj)
 }
 
+/// Heckbert's `nicenum(hi - lo, round)` as `(mantissa, exp)`, for `lo < hi`.
+///
+/// Two finite endpoints can lie more than `f64::MAX` apart; that span is read as ten times `hi/10 - lo/10`, which is
+/// always finite.
+fn span_step_components(lo: f64, hi: f64, round: bool) -> (u8, i32) {
+    let span = hi - lo;
+    if span.is_finite() {
+        return nice_step_components(span, round);
+    }
+    let (m, k) = nice_step_components(hi / 10.0 - lo / 10.0, round);
+    (m, k + 1)
+}
+
+/// Heckbert's tick step over `[lo, hi]`, `nicenum(nicenum(hi - lo, false) / (target_ticks - 1), true)`, as
+/// `(mantissa, exp)` whose value `mantissa × 10^exp` is finite.
+///
+/// The nice range stays in its decimal parts, so a range past `f64::MAX` still divides. A step past `f64::MAX` (a
+/// domain near `±f64::MAX` over few ticks) steps down the `1/2/5` ladder to the largest finite one.
+fn heckbert_step(lo: f64, hi: f64, target_ticks: usize) -> (u8, i32) {
+    let (range_m, range_k) = span_step_components(lo, hi, false);
+    let (m, k) = nice_step_components(f64::from(range_m) / ((target_ticks - 1) as f64), true);
+    let (mut m, mut k) = (m, k + range_k);
+    while !scaled_decimal(i128::from(m), k).is_finite() {
+        (m, k) = step_down(m, k);
+    }
+    (m, k)
+}
+
 fn step_down(mantissa: u8, exp: i32) -> (u8, i32) {
     match mantissa {
         5 => (2, exp),
@@ -731,7 +754,15 @@ fn generate_step_ticks(
         let count = (i_max - i_min + 1) as usize;
         let mut ticks = Vec::with_capacity(count);
         for i in i_min..=i_max {
-            let v = scaled_decimal(i * m, step_k);
+            let mut v = scaled_decimal(i * m, step_k);
+            if loose && !v.is_finite() {
+                // A loose end past ±f64::MAX has no value; the domain's own end stands in for it.
+                if i == i_min {
+                    v = lo;
+                } else if i == i_max {
+                    v = hi;
+                }
+            }
             if !v.is_finite() {
                 return Err(LayoutError::NonFinite { field: "ticks" });
             }
@@ -772,19 +803,11 @@ fn ticks_inside_domain(lo: f64, hi: f64, target_ticks: usize) -> Result<Vec<f64>
             reason: "must be at least 2",
         });
     }
-    let span = hi - lo;
-    if !span.is_finite() || span <= 0.0 {
+    if lo >= hi {
         return Err(LayoutError::DegenerateSpan { field: "domain" });
     }
 
-    let (range_m, range_k) = nice_step_components(span, false);
-    let nice_range = scaled_decimal(i128::from(range_m), range_k);
-    let rough_step = if nice_range.is_finite() {
-        nice_range / ((target_ticks - 1) as f64)
-    } else {
-        span / ((target_ticks - 1) as f64)
-    };
-    let (mut step_m, mut step_k) = nice_step_components(rough_step, true);
+    let (mut step_m, mut step_k) = heckbert_step(lo, hi, target_ticks);
 
     for _ in 0..4 {
         let step = scaled_decimal(i128::from(step_m), step_k);

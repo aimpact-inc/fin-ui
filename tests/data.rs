@@ -1566,6 +1566,31 @@ fn print_price_chart_writes_its_axis_with_the_price_formatter() {
 }
 
 #[test]
+fn print_price_chart_draws_closes_whose_span_overflows_f64() {
+    use fin_ui::cards::print::{ChartSvgOptions, render_chart_svg};
+    // The contract admits any finite close; these two are more than f64::MAX apart.
+    let props: PriceChartProps = decode(&json!({}));
+    let snapshot: PriceChartSnapshot = decode(&json!({
+        "asOf": "2026-11-22", "currency": "USD",
+        "points": [["2026-11-21", -1.7e308], ["2026-11-22", 1.7e308]]
+    }));
+    let svg = render_chart_svg(
+        FinanceItem::PriceChart(&props, &snapshot),
+        &ChartSvgOptions::new(Locale::En),
+    )
+    .unwrap();
+    assert_well_formed(&svg);
+    for value in svg.split('"').skip(1).step_by(2) {
+        for token in value.split([' ', ',']) {
+            if let Ok(number) = token.parse::<f64>() {
+                assert!(number.is_finite(), "{token} in {value:?}");
+            }
+        }
+    }
+    assert!(svg.contains(r#"<path d="M"#), "{svg}");
+}
+
+#[test]
 fn print_price_trend_lays_out_candles_volume_and_the_props_overlay() {
     let bars: Vec<Value> = (0..30)
         .map(|i| {

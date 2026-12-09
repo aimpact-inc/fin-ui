@@ -74,10 +74,6 @@ mod scale_tests {
             LinearScale::new((0.0, f64::INFINITY), (0.0, 1.0)),
             Err(LayoutError::NonFinite { .. })
         ));
-        assert!(matches!(
-            LinearScale::new((-1e308, 1e308), (0.0, 1.0)),
-            Err(LayoutError::InvalidValue { .. })
-        ));
 
         let s = LinearScale::new((0.0, 10.0), (0.0, 100.0)).unwrap();
         assert!(matches!(
@@ -88,6 +84,46 @@ mod scale_tests {
             s.invert(f64::NEG_INFINITY),
             Err(LayoutError::NonFinite { .. })
         ));
+    }
+
+    #[test]
+    fn finite_domains_past_the_f64_span_have_finite_ordered_ticks() {
+        // Spans that overflow f64, nice ranges and steps past f64::MAX, and loose bounds past ±f64::MAX.
+        for (lo, hi, target) in [
+            (-1.7e308, 1.7e308, 4),
+            (1.7e308, -1.7e308, 4),
+            (0.0, 1.7e308, 4),
+            (1e308, 1.7e308, 4),
+            (-f64::MAX, f64::MAX, 2),
+        ] {
+            let nice = nice_linear_ticks(lo, hi, target).unwrap();
+            let case = format!("[{lo:e}, {hi:e}] / {target}: {nice:?}");
+            assert_all_finite(&nice.ticks);
+            assert!(nice.ticks.len() >= 3, "{case}");
+            assert!(nice.min <= lo.min(hi) && nice.max >= lo.max(hi), "{case}");
+            let ascending = nice.ticks.windows(2).all(|w| w[0] < w[1]);
+            let descending = nice.ticks.windows(2).all(|w| w[0] > w[1]);
+            assert!(if lo < hi { ascending } else { descending }, "{case}");
+            assert!(is_125_step(nice.step), "{case}");
+        }
+    }
+
+    #[test]
+    fn linear_scale_maps_a_domain_past_the_f64_span() {
+        let s = LinearScale::new((-1.7e308, 1.7e308), (200.0, 0.0)).unwrap();
+        assert_eq!(s.map(-1.7e308).unwrap(), 200.0);
+        assert_eq!(s.map(1.7e308).unwrap(), 0.0);
+        assert_approx(s.map(0.0).unwrap(), 100.0, 1e-12);
+        assert_approx(s.map(8.5e307).unwrap(), 50.0, 1e-12);
+        assert_approx(s.invert(50.0).unwrap() / 8.5e307, 1.0, 1e-12);
+        let ticks = s.ticks(4).unwrap();
+        assert!(
+            ticks.len() >= 2 && ticks.windows(2).all(|w| w[0] < w[1]),
+            "{ticks:?}"
+        );
+        for t in ticks {
+            assert!((0.0..=200.0).contains(&s.map(t).unwrap()), "{t}");
+        }
     }
 
     #[test]
@@ -1350,7 +1386,7 @@ mod heatmap_tests {
 }
 
 mod signals_tests {
-    use fin_ui::core::layout::Rect;
+    use fin_ui::core::layout::{Point, Rect};
     use fin_ui::core::signals::{
         Age, DeadZone, QuadrantConfig, QuadrantInput, Regime, Signal, SignalDirection, bias_score,
         quadrant_layout, regime, signal_age,
@@ -1468,6 +1504,17 @@ mod signals_tests {
                 (false, false, Some(Regime::LongLiquidation)),
             ]
         );
+        // Changes near ±f64::MAX: the extents pass f64::MAX / 2, the axes still span the rect.
+        let wide = quadrant_layout(&[asset(-1.7e308, 1.7e308, 1.0)], &config()).unwrap();
+        assert_eq!(
+            (wide.x_at(-wide.x_extent), wide.x_at(wide.x_extent)),
+            (0.0, 200.0)
+        );
+        assert_eq!(
+            (wide.y_at(wide.y_extent), wide.y_at(-wide.y_extent)),
+            (0.0, 100.0)
+        );
+        assert_eq!(wide.points[0].center, Point::new(0.0, 0.0));
         // Every change zero: one unit each way, the point at the center.
         let flat = quadrant_layout(&[asset(0.0, 0.0, 1.0)], &config()).unwrap();
         assert_eq!((flat.x_extent, flat.y_extent), (1.0, 1.0));
