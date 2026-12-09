@@ -355,3 +355,38 @@ fn quarterly_and_trailing_periods_decode_with_localized_labels() {
     }
     assert_eq!(decode::<Unit>(&json!("trillion")), Unit::Trillion);
 }
+
+#[test]
+fn zh_hk_uses_hong_kong_terms_over_zh_hant() {
+    let locale: Locale = decode(&json!("zh-HK"));
+    assert_eq!(locale, Locale::ZhHk);
+    assert_eq!(locale.format(), fin_ui::core::format::Locale::ZhHant);
+    assert_eq!(locale.no_value(), "無數據");
+    assert_eq!(locale.as_of("2025-12-31"), "數據截至 2025-12-31");
+    assert_eq!(
+        fin_ui::base::PriceConvention::resolve(None, locale),
+        fin_ui::base::PriceConvention::GreenUp
+    );
+
+    let (hk, hant) = (labels(Locale::ZhHk), labels(Locale::ZhHant));
+    let col = &hk.columns;
+    assert_eq!(
+        [
+            col.open,
+            col.close,
+            col.revenue,
+            col.parent_net_income,
+            col.code
+        ],
+        ["開市", "收市", "收益", "股東應佔溢利", "代號"]
+    );
+    assert_eq!(hk.indicators.boll, "BOLL 保力加通道");
+    assert_eq!(hk.base_case, "基準情形");
+    // Everything else is zh-Hant.
+    assert_eq!(hk.format, hant.format);
+    assert_eq!(hk.columns.volume, hant.columns.volume);
+    assert_eq!(
+        hk.periods.get(PeriodType::Ttm),
+        hant.periods.get(PeriodType::Ttm)
+    );
+}

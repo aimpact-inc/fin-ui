@@ -383,7 +383,8 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
     against: |change, reference| format!("较{reference} {change}"),
 };
 
-static ZH_HANT: FinanceLabels = FinanceLabels {
+// A const, so that zh-HK can take it as the base of a struct update.
+const ZH_HANT: FinanceLabels = FinanceLabels {
     format: format::labels(format::Locale::ZhHant),
     components: ComponentLabels {
         metric_compare: "指標對比",
@@ -483,6 +484,24 @@ static ZH_HANT: FinanceLabels = FinanceLabels {
     against: |change, reference| format!("較{reference} {change}"),
 };
 
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK: FinanceLabels = FinanceLabels {
+    columns: ColumnLabels {
+        open: "開市",
+        close: "收市",
+        revenue: "收益",
+        parent_net_income: "股東應佔溢利",
+        code: "代號",
+        ..ZH_HANT.columns
+    },
+    indicators: IndicatorLabels {
+        boll: "BOLL 保力加通道",
+        ..ZH_HANT.indicators
+    },
+    base_case: "基準情形",
+    ..ZH_HANT
+};
+
 // ECMAScript trimEnd also trims the BOM and preserves U+0085 (NEL).
 fn js_whitespace(ch: char) -> bool {
     matches!(
@@ -499,5 +518,6 @@ pub const fn labels(locale: Locale) -> &'static FinanceLabels {
         Locale::En => &EN,
         Locale::ZhHans => &ZH_HANS,
         Locale::ZhHant => &ZH_HANT,
+        Locale::ZhHk => &ZH_HK,
     }
 }

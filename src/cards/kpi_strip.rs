@@ -48,11 +48,7 @@ fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> V
         "self-stretch text-xl font-semibold text-foreground tabular-nums".into(),
     ));
     if blank {
-        value = value.label(match locale {
-            Locale::En => "No value",
-            Locale::ZhHans => "无数据",
-            Locale::ZhHant => "無資料",
-        });
+        value = value.label(locale.no_value());
     }
     view()
         .app_class(Some(
