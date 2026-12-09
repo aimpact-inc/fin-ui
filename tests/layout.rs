@@ -1531,14 +1531,14 @@ mod book_tests {
         assert_eq!(cum(Side::Bid), [(1.0, 100.0), (3.0, 298.0), (6.0, 592.0)]);
         assert_eq!(cum(Side::Ask), [(1.5, 151.5), (2.0, 202.5)]);
         assert_eq!(book.max_cum_base(), 6.0);
-        // Selling down to a price fills every bid at or above it: the bid outline steps down going up.
+        // Selling down to a price fills every bid at or above it: between 98 and 99 that is the 100 and 99 bids.
         assert_eq!(
             book.outline(Side::Bid),
             [
                 (98.0, 6.0),
-                (99.0, 6.0),
+                (98.0, 3.0),
                 (99.0, 3.0),
-                (100.0, 3.0),
+                (99.0, 1.0),
                 (100.0, 1.0)
             ]
         );

@@ -45,8 +45,8 @@ pub fn liquidation_size_text(levels: &LiquidationLevels, size: f64, locale: Loca
     format!("{} {}", count_text(Some(size), locale), levels.size_asset)
 }
 
-/// A level's distance from the mid, a fraction (`-0.00123`), as a signed percent to two places (`-0.12%`): the
-/// best levels sit a hair from the mid, which `Measure::Percent`'s `<0.01%` floor would write without its side.
+/// A level's distance from the mid, a fraction (`-0.00123`), as a signed percent to two places (`-0.12%`), so the
+/// distances of a book's levels line up. A level within 0.005% of the mid reads `0.00%`.
 #[must_use]
 pub fn distance_text(distance: Option<f64>, locale: Locale) -> String {
     format_signed_percent(distance.map(|d| d * 100.0), 2, locale.format())

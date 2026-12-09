@@ -185,10 +185,10 @@ impl Depth {
         match side {
             Side::Bid => {
                 for (i, level) in levels.iter().enumerate().rev() {
-                    if let Some(outer) = levels.get(i + 1) {
-                        points.push((level.price, outer.cum_base));
-                    }
                     points.push((level.price, level.cum_base));
+                    if let Some(inner) = i.checked_sub(1).map(|j| levels[j]) {
+                        points.push((level.price, inner.cum_base));
+                    }
                 }
             }
             Side::Ask => {
