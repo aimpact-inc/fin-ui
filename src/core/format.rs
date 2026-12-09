@@ -488,6 +488,17 @@ pub fn format_money(value: Option<f64>, signed: bool, locale: Locale) -> String 
     )
 }
 
+/// Formats a figure with exactly `places` decimals, grouped, trailing zeros kept, as a quote board shows an option's
+/// Delta (`0.38`, `−0.62`) or Greeks (`0.035`). `signed` writes a `+` before a positive value. Missing is
+/// [`NO_VALUE`].
+#[must_use]
+pub fn format_fixed(value: Option<f64>, places: u8, signed: bool, locale: Locale) -> String {
+    value.map_or_else(
+        || NO_VALUE.to_owned(),
+        |value| fixed(value, usize::from(places), signed, locale),
+    )
+}
+
 /// Formats a rate already in percent as a [`Measure::Rate`] at `places`: a funding rate of `0.01` at 4 places is
 /// `+0.0100%`, `-0.005` is `−0.0050%`, and zero is `0.0000%`. It is a level, not a change, so it carries no ▲ / ▼
 /// mark.
