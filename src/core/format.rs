@@ -100,6 +100,8 @@ pub enum AmountUnit {
     Million,
     /// Hundred-millions (`1e8`, 亿 / 億).
     HundredMillion,
+    /// Trillions (`1e12`, 万亿 / 萬億).
+    Trillion,
 }
 
 impl AmountUnit {
@@ -112,6 +114,7 @@ impl AmountUnit {
             Self::TenThousand => 1e4,
             Self::Million => 1e6,
             Self::HundredMillion => 1e8,
+            Self::Trillion => 1e12,
         }
     }
 }

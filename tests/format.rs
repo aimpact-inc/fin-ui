@@ -60,6 +60,7 @@ fn decode_unit(unit: &str) -> AmountUnit {
         "ten_thousand" => AmountUnit::TenThousand,
         "million" => AmountUnit::Million,
         "hundred_million" => AmountUnit::HundredMillion,
+        "trillion" => AmountUnit::Trillion,
         other => panic!("unknown unit {other:?}"),
     }
 }
@@ -257,4 +258,11 @@ fn missing_values_use_no_value_constant() {
         )),
         None
     );
+}
+
+#[test]
+fn trillion_amount_unit_scales_by_1e12() {
+    let figure = Figure::new(Measure::Amount(AmountUnit::Trillion), Some(1.5));
+    assert_eq!(format_figure(figure, Locale::En), "1.5T");
+    assert_eq!(figure_value(figure), Some(1.5e12));
 }

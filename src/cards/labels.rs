@@ -36,6 +36,12 @@ pub struct ReportLabels {
 pub struct PeriodLabels {
     pub fy: &'static str,
     pub h1: &'static str,
+    pub q1: &'static str,
+    pub q2: &'static str,
+    pub q3: &'static str,
+    pub q4: &'static str,
+    pub nine_months: &'static str,
+    pub ttm: &'static str,
 }
 
 /// Localized event labels.
@@ -145,6 +151,12 @@ impl PeriodLabels {
         match kind {
             PeriodType::Fy => self.fy,
             PeriodType::H1 => self.h1,
+            PeriodType::Q1 => self.q1,
+            PeriodType::Q2 => self.q2,
+            PeriodType::Q3 => self.q3,
+            PeriodType::Q4 => self.q4,
+            PeriodType::NineMonths => self.nine_months,
+            PeriodType::Ttm => self.ttm,
         }
     }
 }
@@ -190,7 +202,16 @@ static EN: FinanceLabels = FinanceLabels {
         cash_flow: "Cash flow statement",
         ratios: "Financial ratios",
     },
-    periods: PeriodLabels { fy: "FY", h1: "H1" },
+    periods: PeriodLabels {
+        fy: "FY",
+        h1: "H1",
+        q1: "Q1",
+        q2: "Q2",
+        q3: "Q3",
+        q4: "Q4",
+        nine_months: "9M",
+        ttm: "TTM",
+    },
     events: EventLabels {
         dividend: "Dividend",
         buyback: "Buyback",
@@ -288,6 +309,12 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
     periods: PeriodLabels {
         fy: "财年",
         h1: "上半年",
+        q1: "第一季度",
+        q2: "第二季度",
+        q3: "第三季度",
+        q4: "第四季度",
+        nine_months: "前三季度",
+        ttm: "近十二个月",
     },
     events: EventLabels {
         dividend: "派息",
@@ -382,6 +409,12 @@ static ZH_HANT: FinanceLabels = FinanceLabels {
     periods: PeriodLabels {
         fy: "財年",
         h1: "上半年",
+        q1: "第一季",
+        q2: "第二季",
+        q3: "第三季",
+        q4: "第四季",
+        nine_months: "首九個月",
+        ttm: "過去十二個月",
     },
     events: EventLabels {
         dividend: "派息",

@@ -36,6 +36,7 @@ pub enum Unit {
     Million,
     #[prop(rename = "hundred_million")]
     HundredMillion,
+    Trillion,
 }
 
 impl From<Unit> for AmountUnit {
@@ -46,6 +47,7 @@ impl From<Unit> for AmountUnit {
             Unit::TenThousand => Self::TenThousand,
             Unit::Million => Self::Million,
             Unit::HundredMillion => Self::HundredMillion,
+            Unit::Trillion => Self::Trillion,
         }
     }
 }
@@ -145,6 +147,24 @@ pub enum PeriodType {
     /// First half of the fiscal year.
     #[prop(rename = "H1")]
     H1,
+    /// First fiscal quarter.
+    #[prop(rename = "Q1")]
+    Q1,
+    /// Second fiscal quarter.
+    #[prop(rename = "Q2")]
+    Q2,
+    /// Third fiscal quarter.
+    #[prop(rename = "Q3")]
+    Q3,
+    /// Fourth fiscal quarter.
+    #[prop(rename = "Q4")]
+    Q4,
+    /// First nine months of the fiscal year.
+    #[prop(rename = "9M")]
+    NineMonths,
+    /// Trailing twelve months.
+    #[prop(rename = "TTM")]
+    Ttm,
 }
 
 /// A fiscal reporting period.

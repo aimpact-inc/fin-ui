@@ -58,6 +58,7 @@ fn figure(figure: Figure, had_value: bool) -> Value {
                 AmountUnit::TenThousand => "ten_thousand",
                 AmountUnit::Million => "million",
                 AmountUnit::HundredMillion => "hundred_million",
+                AmountUnit::Trillion => "trillion",
             };
             json!({ "kind": "amount", "unit": unit })
         }
@@ -392,4 +393,22 @@ fn snapshot_records_keep_data_defined_keys_and_nulls() {
         "cells": { "__proto__": { "constructor": null } }
     }));
     assert_eq!(snapshot.cells.0["__proto__"].0["constructor"], None);
+}
+
+#[test]
+fn quarterly_and_trailing_periods_decode_with_localized_labels() {
+    for (wire, kind, en, zh_hans, zh_hant) in [
+        ("Q1", PeriodType::Q1, "Q1", "第一季度", "第一季"),
+        ("Q2", PeriodType::Q2, "Q2", "第二季度", "第二季"),
+        ("Q3", PeriodType::Q3, "Q3", "第三季度", "第三季"),
+        ("Q4", PeriodType::Q4, "Q4", "第四季度", "第四季"),
+        ("9M", PeriodType::NineMonths, "9M", "前三季度", "首九個月"),
+        ("TTM", PeriodType::Ttm, "TTM", "近十二个月", "過去十二個月"),
+    ] {
+        assert_eq!(decode::<PeriodType>(&json!(wire)), kind);
+        assert_eq!(labels(Locale::En).periods.get(kind), en);
+        assert_eq!(labels(Locale::ZhHans).periods.get(kind), zh_hans);
+        assert_eq!(labels(Locale::ZhHant).periods.get(kind), zh_hant);
+    }
+    assert_eq!(decode::<Unit>(&json!("trillion")), Unit::Trillion);
 }
