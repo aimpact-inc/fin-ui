@@ -1,4 +1,4 @@
-# @aimpact/fin-ui-spec
+# @aimpact-inc/fin-ui-spec
 
 The finance snapshot wire contract of [fin-ui](https://github.com/aimpact-inc/fin-ui), for JS and TS code that builds
 or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dependencies.
@@ -16,7 +16,7 @@ or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dep
 - `FIN_UI_LIMITS`: fin-ui's finance data and rendering bounds. Host quotas are not part of it.
 
 ```js
-import { validateSnapshot } from '@aimpact/fin-ui-spec';
+import { validateSnapshot } from '@aimpact-inc/fin-ui-spec';
 
 const result = validateSnapshot('metric_compare', snapshot);
 if (!result.ok) console.error(result.issues);

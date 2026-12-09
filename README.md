@@ -25,7 +25,7 @@ names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
 
 ## JS/TS contract package
 
-`packages/fin-ui-spec` (`@aimpact/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
+`packages/fin-ui-spec` (`@aimpact-inc/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
 NSH: JSON Schema for every snapshot, its enums and the display props, TypeScript types (`FinanceSnapshotMap`,
 `FinancePropsMap`, `FinanceComponent`, ...), a validator with fin-ui's bounds and cross-field rules, and the finance
 limits as `FIN_UI_LIMITS`. It has no dependencies. Its contract files are generated from `src/cards/spec`, and
