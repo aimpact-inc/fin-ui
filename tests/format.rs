@@ -247,3 +247,82 @@ fn signed_percent_keeps_its_places_and_sign() {
     assert_eq!(rate(Some(1.5)), "+1.5000%");
     assert_eq!(rate(None), NO_VALUE);
 }
+
+#[test]
+fn format_module_exports_match_core_functions() {
+    use fin_ui::base::Locale as DisplayLocale;
+    use fin_ui::cards::spec::ChangeKind;
+    use fin_ui::exports::{FigureValue, FinanceExports};
+    use nsh_core::element::from_json;
+
+    let amount = Figure::new(Measure::Amount(AmountUnit::Trillion), Some(1.5));
+    let tiny = Figure::new(Measure::Percent, Some(0.004));
+    let comparison = Comparison::new(Measure::Percent, Some(1.2), Some(1.1));
+
+    for locale in [
+        DisplayLocale::En,
+        DisplayLocale::ZhHans,
+        DisplayLocale::ZhHant,
+        DisplayLocale::ZhHk,
+    ] {
+        assert_eq!(
+            FinanceExports::format_figure(amount, locale),
+            format_figure(amount, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_figure(tiny, locale),
+            format_figure(tiny, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_difference(comparison, locale),
+            format_difference(comparison, locale.format())
+        );
+        assert_eq!(
+            FinanceExports::format_change(
+                Measure::Percent,
+                FigureValue(Some(-2.0)),
+                ChangeKind::Pp,
+                locale
+            ),
+            format_change(
+                Measure::Percent,
+                Some(-2.0),
+                ChangeUnit::Pp,
+                locale.format()
+            )
+        );
+    }
+
+    assert_eq!(
+        FinanceExports::format_percent_change(Some(1.23)),
+        format_percent_change(Some(1.23))
+    );
+    assert_eq!(
+        FinanceExports::format_percent_change(None),
+        format_percent_change(None)
+    );
+    assert_eq!(FinanceExports::figure_value(amount), figure_value(amount));
+    assert_eq!(
+        FinanceExports::figure_value(Figure::new(Measure::Percent, None)),
+        None
+    );
+
+    // Unknown kind is rejected even when value is missing.
+    assert!(from_json::<Figure>(&json!({ "kind": "constructor", "value": null })).is_err());
+    assert!(from_json::<Figure>(&json!({ "kind": "amount", "value": 1.0 })).is_err());
+    assert_eq!(
+        from_json::<Figure>(&json!({ "kind": "amount", "unit": "trillion", "value": 1.5 }))
+            .unwrap(),
+        amount
+    );
+
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "price", "sigDigits": 4 })).unwrap(),
+        Measure::Price { sig_digits: 4 }
+    );
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "quantity", "decimals": 8 })).unwrap(),
+        Measure::Quantity { decimals: 8 }
+    );
+    assert!(from_json::<Measure>(&json!({ "kind": "quantity", "decimals": 101 })).is_err());
+}
