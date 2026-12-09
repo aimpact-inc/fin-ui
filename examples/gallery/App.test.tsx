@@ -4,6 +4,7 @@ test("opens the gallery", async () => {
   const app = await open("./App.tsx");
   expect(app.texts()).toContain("fin-ui gallery");
   expect(app.texts()).toContain("中间价");
+  expect(app.texts()).toContain("费率差");
 });
 
 test("opens the portfolio cards", async () => {

@@ -1087,11 +1087,73 @@ mod valuation_band_tests {
 
 mod heatmap_tests {
     use super::*;
+    use fin_ui::core::funding::RateBasis;
     use fin_ui::core::layout::{
-        HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, blend, contrast_ratio,
-        correlation_grid, ink_on, row_extremes, row_spread,
+        HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, VenueFunding, blend,
+        contrast_ratio, correlation_grid, funding_grid, ink_on, row_extremes, row_spread,
     };
     use fin_ui::core::stats::{Date, ReturnSeries, correlation_matrix};
+
+    fn venue(rate_percent: f64, interval_hours: u16) -> Option<VenueFunding> {
+        Some(VenueFunding {
+            rate_percent,
+            interval_hours,
+        })
+    }
+
+    fn funding(
+        rates: &[Vec<Option<VenueFunding>>],
+        basis: RateBasis,
+    ) -> Result<HeatGrid, LayoutError> {
+        let columns = (0..rates[0].len()).map(|i| format!("v{i}")).collect();
+        funding_grid(labels(&["BTC"]), columns, rates, basis)
+    }
+
+    #[test]
+    fn funding_grid_restates_every_interval_on_one_basis() {
+        // The same carry settled every 8, 4 and 1 hours.
+        let row = vec![venue(0.01, 8), venue(0.005, 4), venue(0.00125, 1)];
+        let annual = funding(std::slice::from_ref(&row), RateBasis::Annualized).unwrap();
+        assert_eq!(annual.values()[0], [Some(10.95); 3]);
+        let per_8h = funding(&[row], RateBasis::Per8h).unwrap();
+        assert_eq!(per_8h.values()[0], [Some(0.01); 3]);
+        // Kept to the places the basis is read at, so the spread is the difference of the shown rates:
+        // 0.0137 × 1,095 = 15.0015 -> 15.0; −0.0042 × 1,095 = −4.599 -> −4.6.
+        let wide = funding(
+            &[vec![venue(0.0137, 8), venue(-0.0042, 8)]],
+            RateBasis::Annualized,
+        )
+        .unwrap();
+        assert_eq!(wide.values()[0], [Some(15.0), Some(-4.6)]);
+        assert_eq!(row_spread(&wide.values()[0]), Some(19.6));
+    }
+
+    #[test]
+    fn funding_grid_keeps_a_missing_venue_missing() {
+        let g = funding(&[vec![venue(0.01, 8), None]], RateBasis::Annualized).unwrap();
+        assert_eq!(g.values()[0], [Some(10.95), None]);
+    }
+
+    #[test]
+    fn funding_grid_rejects_an_interval_of_zero_hours() {
+        assert!(matches!(
+            funding(&[vec![venue(0.01, 0)]], RateBasis::Annualized),
+            Err(LayoutError::InvalidValue {
+                field: "interval_hours",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn funding_grid_rejects_a_rate_that_is_not_finite() {
+        assert!(matches!(
+            funding(&[vec![venue(f64::NAN, 8)]], RateBasis::Per8h),
+            Err(LayoutError::NonFinite {
+                field: "rate_percent"
+            })
+        ));
+    }
 
     fn labels(names: &[&str]) -> Vec<String> {
         names.iter().map(ToString::to_string).collect()

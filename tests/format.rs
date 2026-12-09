@@ -249,6 +249,17 @@ fn signed_percent_keeps_its_places_and_sign() {
 }
 
 #[test]
+fn a_spread_of_percentages_reads_in_percentage_points() {
+    assert_eq!(Measure::Percent.difference(), Measure::Points);
+    assert_eq!(Measure::Rate { places: 2 }.difference(), Measure::Points);
+    assert_eq!(Measure::Ratio.difference(), Measure::Ratio);
+    let spread = |locale| format_figure(Figure::new(Measure::Points, Some(19.17)), locale);
+    assert_eq!(spread(Locale::En), "19.17 pp");
+    assert_eq!(spread(Locale::ZhHans), "19.17 个百分点");
+    assert_eq!(spread(Locale::ZhHant), "19.17 個百分點");
+}
+
+#[test]
 fn format_module_exports_match_core_functions() {
     use fin_ui::base::Locale as DisplayLocale;
     use fin_ui::cards::spec::ChangeKind;
@@ -325,4 +336,12 @@ fn format_module_exports_match_core_functions() {
         Measure::Quantity { decimals: 8 }
     );
     assert!(from_json::<Measure>(&json!({ "kind": "quantity", "decimals": 101 })).is_err());
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "rate", "places": 4 })).unwrap(),
+        Measure::Rate { places: 4 }
+    );
+    assert_eq!(
+        from_json::<Measure>(&json!({ "kind": "points" })).unwrap(),
+        Measure::Points
+    );
 }

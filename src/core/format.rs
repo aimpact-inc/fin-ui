@@ -144,6 +144,25 @@ pub enum Measure {
     /// so a balance never shows more than is held: `0.99996` at 4 is `0.9999`. A non-zero holding below the last
     /// place shows as a floor (`<0.0001`), never as `0`. The caller supplies the asset symbol.
     Quantity { decimals: u8 },
+    /// A rate already in percent at exactly `places` decimals (`0..=100`) with its sign always written, as a funding
+    /// rate is quoted: `0.01` at 4 is `+0.0100%`. Unlike [`Measure::Percent`] it keeps trailing zeros, so rates line
+    /// up, and has no `<0.01%` floor, which would hide a typical funding rate.
+    Rate { places: u8 },
+    /// A difference between two percentages, in percentage points (`2` -> `2 pp` / `2 个百分点` / `2 個百分點`),
+    /// keeping all significant digits.
+    Points,
+}
+
+impl Measure {
+    /// The measure a difference of two figures of this measure is written in: two percentages or rates differ in
+    /// percentage points, anything else in its own measure.
+    #[must_use]
+    pub const fn difference(self) -> Self {
+        match self {
+            Self::Percent | Self::Rate { .. } => Self::Points,
+            other => other,
+        }
+    }
 }
 
 /// A single finance figure: its declared [`Measure`] and optional numeric value.
@@ -358,6 +377,14 @@ fn format_magnitude(measure: Measure, magnitude: f64, locale: Locale) -> String 
         ),
         Measure::Price { sig_digits } => price(magnitude, sig_digits, locale),
         Measure::Quantity { decimals } => quantity(magnitude, decimals, locale),
+        Measure::Rate { places } => {
+            format!("{}%", fixed(magnitude, usize::from(places), false, locale))
+        }
+        Measure::Points => format!(
+            "{}{}",
+            format_number(magnitude, locale),
+            labels(locale).points
+        ),
     }
 }
 
@@ -397,7 +424,9 @@ pub fn figure_value(figure: Figure) -> Option<f64> {
         | Measure::Count
         | Measure::Days
         | Measure::Price { .. }
-        | Measure::Quantity { .. } => value,
+        | Measure::Quantity { .. }
+        | Measure::Rate { .. }
+        | Measure::Points => value,
     })
 }
 
@@ -405,12 +434,16 @@ pub fn figure_value(figure: Figure) -> Option<f64> {
 ///
 /// Uses Unicode minus sign U+2212 (`−`) for negative values, returns [`NO_VALUE`] (`""`) when
 /// missing, and applies locale-specific scaling for [`Measure::Amount`] and [`Measure::Count`].
-/// A non-zero [`Measure::Percent`] below 0.01 in magnitude shows as `<0.01%` / `−<0.01%`.
+/// A non-zero [`Measure::Percent`] below 0.01 in magnitude shows as `<0.01%` / `−<0.01%`. A [`Measure::Rate`]
+/// writes a `+` before a positive value that survives rounding.
 #[must_use]
 pub fn format_figure(figure: Figure, locale: Locale) -> String {
     let Some(value) = figure.value else {
         return NO_VALUE.to_owned();
     };
+    if let Measure::Rate { places } = figure.measure {
+        return format!("{}%", fixed(value, usize::from(places), true, locale));
+    }
     let sign = if value < 0.0 { "−" } else { "" };
     let magnitude = value.abs();
     // A disclosed level such as a 0.004% stake must not read as no stake. Display only: figure_value
@@ -455,17 +488,12 @@ pub fn format_money(value: Option<f64>, signed: bool, locale: Locale) -> String 
     )
 }
 
-/// Formats a rate already in percent with exactly `places` decimals and its sign always written: a funding rate of
-/// `0.01` at 4 places is `+0.0100%`, `-0.005` is `−0.0050%`, and zero is `0.0000%`.
-///
-/// Unlike [`Measure::Percent`] it keeps trailing zeros, so rates line up, and has no `<0.01%` floor, which would
-/// hide a typical funding rate. It is a level, not a change, so it carries no ▲ / ▼ mark.
+/// Formats a rate already in percent as a [`Measure::Rate`] at `places`: a funding rate of `0.01` at 4 places is
+/// `+0.0100%`, `-0.005` is `−0.0050%`, and zero is `0.0000%`. It is a level, not a change, so it carries no ▲ / ▼
+/// mark.
 #[must_use]
 pub fn format_signed_percent(value: Option<f64>, places: u8, locale: Locale) -> String {
-    value.map_or_else(
-        || NO_VALUE.to_owned(),
-        |value| format!("{}%", fixed(value, usize::from(places), true, locale)),
-    )
+    format_figure(Figure::new(Measure::Rate { places }, value), locale)
 }
 
 /// Formats a plain number with exactly `places` decimals and its sign always written, as a z-score reads: `1.84` at
@@ -482,19 +510,16 @@ pub fn format_signed_number(value: Option<f64>, places: u8, locale: Locale) -> S
 /// (`formatDifference` in `byok-sdk`).
 ///
 /// Preserves the inputs' decimal precision without binary subtraction noise (up to 100 decimal
-/// places). Two [`Measure::Percent`] figures differ in percentage points (`pp` / `个百分点` / `個百分點`).
+/// places), written in the measure's [`Measure::difference`]: two [`Measure::Percent`] figures differ in percentage
+/// points (`pp` / `个百分点` / `個百分點`).
 #[must_use]
 pub fn format_difference(comparison: Comparison, locale: Locale) -> Delta {
     let diff = match (comparison.current, comparison.previous) {
         (Some(current), Some(previous)) => Some(subtract(current, previous)),
         _ => None,
     };
-    match comparison.measure {
-        Measure::Percent => format_delta(diff, |mag| {
-            format!("{}{}", format_number(mag, locale), labels(locale).points)
-        }),
-        measure => format_delta(diff, |mag| format_magnitude(measure, mag, locale)),
-    }
+    let measure = comparison.measure.difference();
+    format_delta(diff, |mag| format_magnitude(measure, mag, locale))
 }
 
 /// Formats a relative change already expressed as a percentage (`formatPercentChange` in `byok-sdk`,
@@ -521,9 +546,7 @@ pub fn format_change(
 ) -> Delta {
     match unit {
         ChangeUnit::Percent => format_percent_change_in(value, locale),
-        ChangeUnit::Pp => format_delta(value, |mag| {
-            format!("{}{}", format_number(mag, locale), labels(locale).points)
-        }),
+        ChangeUnit::Pp => format_delta(value, |mag| format_magnitude(Measure::Points, mag, locale)),
         ChangeUnit::Abs => format_delta(value, |mag| format_magnitude(measure, mag, locale)),
     }
 }

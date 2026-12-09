@@ -71,6 +71,11 @@ fn set_measure(host: &dyn JsHost, obj: JsRaw, measure: Measure) -> Result<(), Pr
             host.set_field(obj, "decimals", host.new_number(decimals.into()))?;
             "quantity"
         }
+        Measure::Rate { places } => {
+            host.set_field(obj, "places", host.new_number(places.into()))?;
+            "rate"
+        }
+        Measure::Points => "points",
     };
     host.set_field(obj, "kind", host.new_string(kind)?)?;
     Ok(())
@@ -151,7 +156,7 @@ impl JsValue for Measure {
         types.declare("Measure", |types| {
             let unit = Unit::ts_type(types);
             format!(
-                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }};"
+                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"points\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }}\n  | {{ kind: \"rate\"; places: number }};"
             )
         })
     }
@@ -172,9 +177,13 @@ impl JsValue for Measure {
             "quantity" => Self::Quantity {
                 decimals: read_digits(value, "decimals", 0..=100)?,
             },
+            "rate" => Self::Rate {
+                places: read_digits(value, "places", 0..=100)?,
+            },
+            "points" => Self::Points,
             _ => {
                 return Err(PropError(format!(
-                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\", got {kind:?}"
+                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\" | \"rate\" | \"points\", got {kind:?}"
                 )));
             }
         })
