@@ -52,7 +52,7 @@ Warrant quote with gearing and break-even, a ranked warrant list, payoff scenari
 
 ## Status
 
-0.2.0 is on crates.io. The API may still change before 1.0.
+0.2.1 is on crates.io. The API may still change before 1.0.
 
 ## Use
 
