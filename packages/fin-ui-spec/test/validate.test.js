@@ -35,3 +35,12 @@ test('rejects a series longer than the finance limit', () => {
   assert.deepEqual(result.issues, [{ path: ['points'], keyword: 'maxItems', message: 'Expected at most 250 items' }]);
   assert.equal('ARGS_BYTES' in FIN_UI_LIMITS, false);
 });
+
+test('counts a label length in code points', () => {
+  const metric = label => ({ id: 'revenue', label, kind: 'amount' });
+  const rocket = '\u{1F680}';
+  assert.equal(validate('Metric', metric(rocket.repeat(FIN_UI_LIMITS.LABEL_CHARS))).ok, true);
+  assert.deepEqual(validate('Metric', metric(rocket.repeat(FIN_UI_LIMITS.LABEL_CHARS + 1))).issues, [
+    { path: ['label'], keyword: 'maxLength', message: 'Expected at most 120 characters' },
+  ]);
+});

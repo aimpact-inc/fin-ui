@@ -78,8 +78,9 @@ function checkString(s, value, path, issues) {
     issue(issues, path, 'type', 'Expected a string');
     return;
   }
-  if (s.minLength !== undefined && value.length < s.minLength) issue(issues, path, 'minLength', `Expected at least ${s.minLength} characters`);
-  if (s.maxLength !== undefined && value.length > s.maxLength) issue(issues, path, 'maxLength', `Expected at most ${s.maxLength} characters`);
+  const length = characters(value);
+  if (s.minLength !== undefined && length < s.minLength) issue(issues, path, 'minLength', `Expected at least ${s.minLength} characters`);
+  if (s.maxLength !== undefined && length > s.maxLength) issue(issues, path, 'maxLength', `Expected at most ${s.maxLength} characters`);
   if (s.format !== undefined) {
     if (!FORMATS[s.format](value)) issue(issues, path, 'format', `Expected ${FORMAT_NAMES[s.format]}`);
   } else if (s.pattern !== undefined && !patternOf(s.pattern).test(value)) {
@@ -135,12 +136,19 @@ function checkObject(s, value, path, issues) {
       issue(issues, [...path, key], 'additionalProperties', 'Unknown member');
     } else if (s.additionalProperties !== undefined) {
       const names = s.propertyNames;
-      if (names !== undefined && (key.length < (names.minLength ?? 0) || key.length > names.maxLength)) {
+      if (names !== undefined && (characters(key) < (names.minLength ?? 0) || characters(key) > names.maxLength)) {
         issue(issues, [...path, key], 'propertyNames', `Expected a key of ${names.minLength ?? 0} to ${names.maxLength} characters`);
       }
       check(s.additionalProperties, member, [...path, key], issues);
     }
   }
+}
+
+/** Unicode code points, as JSON Schema's length keywords and Rust's `chars()` count them; not UTF-16 units. */
+function characters(text) {
+  let count = 0;
+  for (const _ of text) count += 1;
+  return count;
 }
 
 function patternOf(source) {

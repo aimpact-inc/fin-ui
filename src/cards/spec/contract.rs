@@ -37,7 +37,7 @@ pub enum Format {
 /// A bound on the value at a path.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Check {
-    /// A string of `min..=max` characters.
+    /// A string of `min..=max` characters: Unicode scalar values, as Rust's `chars()` and JSON Schema count them.
     Chars {
         /// Fewest characters.
         min: usize,
@@ -53,7 +53,7 @@ pub enum Check {
         /// Most items.
         max: usize,
     },
-    /// A record whose keys have `min..=max` characters.
+    /// A record whose keys have `min..=max` characters, counted as [`Check::Chars`] counts them.
     KeyChars {
         /// Fewest characters.
         min: usize,
