@@ -1167,6 +1167,7 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "financeMissingValues",
             "financeLabels",
             "qualifiedLabel",
+            "renderChartSvg",
         ]
     );
     let declarations = nsh_core::element::declarations(&registry, &[]);
@@ -1454,4 +1455,209 @@ fn funding_labels_read_in_every_locale() {
     assert_eq!(words(Locale::ZhHans), ["当期", "预测", "年化", "4小时"]);
     assert_eq!(words(Locale::ZhHant), ["當期", "預測", "年化", "4小時"]);
     assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
+}
+
+/// Asserts `svg` is one well-formed `<svg>` element: every tag closed in order, no stray `<` or `&` in text.
+fn assert_well_formed(svg: &str) {
+    assert!(
+        svg.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg""#),
+        "{svg}"
+    );
+    let mut open: Vec<&str> = Vec::new();
+    let mut rest = svg;
+    while let Some(start) = rest.find('<') {
+        let text = &rest[..start];
+        for (i, _) in text.match_indices('&') {
+            let entity = &text[i..text[i..].find(';').map_or(text.len(), |e| i + e + 1)];
+            assert!(
+                ["&amp;", "&lt;", "&gt;", "&quot;", "&#39;"].contains(&entity),
+                "bare & in {text:?}"
+            );
+        }
+        let end = rest[start..].find('>').expect("unclosed tag") + start;
+        let tag = &rest[start + 1..end];
+        assert!(!tag.contains('<'), "stray < in {tag:?}");
+        if let Some(name) = tag.strip_prefix('/') {
+            assert_eq!(open.pop(), Some(name), "mismatched </{name}>");
+        } else if !tag.ends_with('/') {
+            open.push(tag.split_whitespace().next().unwrap());
+        }
+        rest = &rest[end + 1..];
+        if open.is_empty() {
+            assert!(rest.is_empty(), "content after the root: {rest:?}");
+        }
+    }
+    assert!(open.is_empty(), "unclosed {open:?}");
+}
+
+fn chart_svg(item: Value, locale: &str) -> Result<String, String> {
+    use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports};
+    let options: ChartSvgOptionsInput = decode(&json!({ "locale": locale }));
+    FinanceExports::render_chart_svg(decode(&item), options).map_err(|e| format!("{e:?}"))
+}
+
+/// The labels of fin-ui's core nice ticks over `[lo, hi]`, as the print value axis writes them.
+fn tick_labels(lo: f64, hi: f64, text: impl Fn(f64) -> String) -> Vec<String> {
+    let ticks = fin_ui::core::layout::nice_linear_ticks(lo, hi, 4)
+        .unwrap()
+        .ticks;
+    assert!(ticks.len() >= 3, "{ticks:?}");
+    ticks
+        .into_iter()
+        .map(|t| format!(">{}</text>", text(t)))
+        .collect()
+}
+
+#[test]
+fn print_price_chart_writes_its_axis_with_the_price_formatter() {
+    let svg = chart_svg(
+        json!({ "component": "price_chart", "props": {}, "snapshot": {
+            "asOf": "2026-01-06", "currency": "HKD", "adjustmentBasis": "forward",
+            "points": [["2026-01-02", 1234.5], ["2026-01-05", 1250.25], ["2026-01-06", 1241.0]]
+        }}),
+        "en",
+    )
+    .unwrap();
+    assert_well_formed(&svg);
+    for label in tick_labels(1234.5, 1250.25, |v| price_text(Some(v), Locale::En)) {
+        assert!(svg.contains(&label), "{label} missing in {svg}");
+    }
+    let caption =
+        fin_ui::charts::finance::price_caption("HKD", Some(AdjustmentBasis::Forward), Locale::En);
+    assert!(svg.contains(&format!(">{caption}</text>")), "{svg}");
+    assert!(svg.contains(">2026-01-02</text>") && svg.contains(">2026-01-06</text>"));
+}
+
+#[test]
+fn print_price_trend_lays_out_candles_volume_and_the_props_overlay() {
+    let bars: Vec<Value> = (0..30)
+        .map(|i| {
+            let c = 40.0 + f64::from(i) * 0.1;
+            json!({ "date": format!("2026-{:02}-{:02}", 1 + i / 20, 1 + i % 20),
+                    "open": c - 0.2, "high": c + 0.3, "low": c - 0.4, "close": c, "volume": 1_000_000 + i * 1000 })
+        })
+        .collect();
+    let item = json!({ "component": "price_trend", "props": { "overlay": "ema", "indicator": "macd" },
+        "snapshot": { "asOf": "2026-02-10", "currency": "HKD", "bars": bars } });
+    let svg = chart_svg(item, "zh-HK").unwrap();
+    assert_well_formed(&svg);
+    assert!(svg.contains(&format!(">{}</text>", labels(Locale::ZhHk).columns.volume)));
+    assert!(
+        svg.contains(">EMA6</text>") && svg.contains(">DIF DEA</text>"),
+        "{svg}"
+    );
+    // A body and a volume bar per session.
+    assert!(svg.matches("<rect").count() >= 60, "{svg}");
+}
+
+#[test]
+fn print_relative_trend_escapes_series_names_and_writes_percent_ticks() {
+    let item = json!({ "component": "relative_trend", "props": {}, "snapshot": {
+        "asOf": "2026-01-06", "dates": ["2026-01-02", "2026-01-05", "2026-01-06"],
+        "series": [
+            { "name": "<b>&\"Co'", "role": "subject", "values": [100.0, null, 120.0] },
+            { "name": "Index", "role": "benchmark", "values": [50.0, 45.0, 47.5] }
+        ]
+    }});
+    let svg = chart_svg(item, "en").unwrap();
+    assert_well_formed(&svg);
+    assert!(
+        svg.contains("&lt;b&gt;&amp;&quot;Co&#39;") && !svg.contains("<b>"),
+        "{svg}"
+    );
+    for label in tick_labels(-10.0, 20.0, |v| percent_text(Some(v), Locale::En)) {
+        assert!(svg.contains(&label), "{label} missing in {svg}");
+    }
+    let delta = relative_change(&[Some(100.0), None, Some(120.0)], 2, Locale::En);
+    assert!(svg.contains(&format!(">{}</tspan>", delta.text)), "{svg}");
+    assert!(svg.contains(r#"stroke-dasharray="4 3""#));
+}
+
+#[test]
+fn print_financial_trend_writes_amounts_with_the_currency_formatter() {
+    let item = json!({ "component": "financial_trend", "props": {}, "snapshot": {
+        "asOf": "2026-03-27", "currency": "HKD", "periods": [
+            { "periodEnd": "2024-12-31", "revenue": 3.2e10, "parentNetIncome": -1.0e9 },
+            { "periodEnd": "2025-12-31", "revenue": 4.8e10, "parentNetIncome": null }
+        ]
+    }});
+    let svg = chart_svg(item, "zh-Hans").unwrap();
+    assert_well_formed(&svg);
+    for label in tick_labels(-1.0e9, 4.8e10, |v| currency_text(Some(v), Locale::ZhHans)) {
+        assert!(svg.contains(&label), "{label} missing in {svg}");
+    }
+    assert!(svg.contains(&format!(
+        ">{}</text>",
+        labels(Locale::ZhHans).columns.revenue
+    )));
+    // Three present figures, three bars.
+    assert_eq!(svg.matches("<rect").count(), 3);
+}
+
+#[test]
+fn print_statement_chart_labels_each_bar_with_its_formatted_figure() {
+    let item = json!({ "component": "statement_chart", "props": {}, "snapshot": {
+        "asOf": "2026-03-27", "currency": "HKD", "unit": "million", "reportKind": "income_statement",
+        "metrics": [{ "id": "rev", "label": "Revenue & <other>", "kind": "amount" }],
+        "periods": [
+            { "periodEnd": "2025-12-31", "periodType": "FY", "metrics": { "rev": 48210.0 } },
+            { "periodEnd": "2024-12-31", "periodType": "FY", "metrics": { "rev": null } }
+        ]
+    }});
+    let svg = chart_svg(item, "en").unwrap();
+    assert_well_formed(&svg);
+    let shown = format_figure_text(metric_figure(
+        MetricKind::Amount,
+        Some(Unit::Million),
+        Some(48210.0),
+    ));
+    assert!(
+        svg.contains(&format!(">{shown}</text>")),
+        "{shown} missing in {svg}"
+    );
+    assert!(svg.contains(">Revenue &amp; &lt;other&gt;</text>"));
+    assert!(svg.contains(">Income statement · HKD</text>"));
+}
+
+fn format_figure_text(figure: Figure) -> String {
+    fin_ui::core::format::format_figure(figure, Locale::En.format())
+}
+
+#[test]
+fn print_peer_comparison_stars_the_subject_and_rejects_an_amount_without_unit() {
+    let snapshot = |kind: &str| {
+        json!({
+            "asOf": "2026-03-27", "subject": "0700.HK",
+            "metrics": [{ "id": "roe", "label": "ROE", "kind": kind }],
+            "companies": [{ "code": "0700.HK", "name": "A" }, { "code": "9988.HK", "name": "B" }],
+            "values": { "roe": { "0700.HK": 14.2, "9988.HK": -2.4 } }
+        })
+    };
+    let svg = chart_svg(
+        json!({ "component": "peer_comparison", "props": {}, "snapshot": snapshot("percent") }),
+        "en",
+    )
+    .unwrap();
+    assert_well_formed(&svg);
+    assert!(svg.contains(">★ 0700.HK</text>") && svg.contains(">9988.HK</text>"));
+    for v in [14.2, -2.4] {
+        assert!(svg.contains(&format!(">{}</text>", percent_text(Some(v), Locale::En))));
+    }
+
+    // An amount metric needs a unit: an error, never a panic or a placeholder.
+    let error = chart_svg(
+        json!({ "component": "peer_comparison", "props": {}, "snapshot": snapshot("amount") }),
+        "en",
+    )
+    .unwrap_err();
+    assert!(error.contains("requires a unit"), "{error}");
+    // A component without a chart, and a width out of range, are errors too.
+    let list = json!({ "component": "change_list", "props": {}, "snapshot": { "asOf": "2026-03-27", "items": [] } });
+    assert!(chart_svg(list, "en").unwrap_err().contains("no chart"));
+    let narrow: fin_ui::exports::ChartSvgOptionsInput =
+        decode(&json!({ "locale": "en", "width": 100 }));
+    let item = decode(
+        &json!({ "component": "peer_comparison", "props": {}, "snapshot": snapshot("percent") }),
+    );
+    assert!(fin_ui::exports::FinanceExports::render_chart_svg(item, narrow).is_err());
 }

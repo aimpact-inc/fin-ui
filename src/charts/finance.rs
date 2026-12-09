@@ -157,7 +157,7 @@ pub(super) fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
 }
 
 /// The runs of values between gaps, each its own line (a line would join the points around a gap).
-fn runs(values: &[Option<f64>]) -> Vec<Vec<(usize, f64)>> {
+pub(crate) fn runs(values: &[Option<f64>]) -> Vec<Vec<(usize, f64)>> {
     let mut found = Vec::new();
     let mut run = Vec::new();
     for (i, v) in values.iter().enumerate() {
@@ -450,7 +450,7 @@ pub fn FinancialTrendChart(
 const LINE_HEIGHT: f32 = 32.0;
 
 /// The current period in the first chart color, the comparison period in the fifth.
-const fn period_color(index: usize) -> usize {
+pub(crate) const fn period_color(index: usize) -> usize {
     if index == 0 { 0 } else { 4 }
 }
 
@@ -743,7 +743,7 @@ const PANES: [PriceIndicator; 4] = [
     PriceIndicator::None,
 ];
 
-const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
+pub(crate) const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
     match o {
         PriceOverlay::Ma => KLineOverlay::Ma,
         PriceOverlay::Ema => KLineOverlay::Ema,
@@ -752,7 +752,7 @@ const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
     }
 }
 
-const fn pane_of(i: PriceIndicator) -> KLineIndicator {
+pub(crate) const fn pane_of(i: PriceIndicator) -> KLineIndicator {
     match i {
         PriceIndicator::Macd => KLineIndicator::Macd,
         PriceIndicator::Rsi => KLineIndicator::Rsi,
