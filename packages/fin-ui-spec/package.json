@@ -1,0 +1,35 @@
+{
+  "name": "@aimpact/fin-ui-spec",
+  "version": "0.2.0",
+  "description": "fin-ui's finance snapshot wire contract: JSON Schema, TypeScript types, a validator and the finance limits, with no dependencies.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aimpact-inc/fin-ui.git",
+    "directory": "packages/fin-ui-spec"
+  },
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./schema.json": "./schema.json"
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "validate.js",
+    "contract.js",
+    "contract.d.ts",
+    "schema.json",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/validate.test.js",
+    "check": "deno check test/types.ts"
+  }
+}
