@@ -5,7 +5,7 @@ use nsh_core::{element::Rows, prelude::*};
 
 use super::finance::{date_axis, key, right_axis};
 use crate::base::{Locale, PriceConvention, direction_class, segmented};
-use crate::cards::data::{amount_text, percent_text, performance_model};
+use crate::cards::data::{amount_text, drawdown_text, performance_model};
 use crate::cards::labels::derivatives;
 use crate::cards::spec::{PerformanceMetric, PerformancePeriod, PerformanceSnapshot};
 use crate::core::format::Direction;
@@ -139,7 +139,7 @@ pub fn PerformanceChart(props: PerformanceChartProps, _cx: Scope<NoEvent>) -> im
                                 .app_class(cls("text-xs text-muted-foreground")),
                         )
                         .child(
-                            text(percent_text(Some(d.value * 100.0), locale))
+                            text(drawdown_text(d.value, locale))
                                 .app_class(owned(format!("text-xs tabular-nums text-{fall}"))),
                         )
                 });

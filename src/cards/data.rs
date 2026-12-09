@@ -7,7 +7,8 @@ mod tables;
 
 pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
-    margin_summary_model, performance_model, position_row, side_direction, signed_amount,
+    drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
+    signed_amount,
 };
 pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{

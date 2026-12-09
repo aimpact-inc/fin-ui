@@ -1006,6 +1006,10 @@ fn performance_shades_the_account_value_drawdown_inside_the_period() {
     let worst = all.drawdown.unwrap();
     assert_eq!((worst.peak, worst.trough), (0, 1));
     assert!((worst.value + 0.4).abs() < 1e-12);
+    assert_eq!(
+        drawdown_text(-0.164_216_9, Locale::En),
+        "\u{2212}16.42%"
+    );
 
     // The last 7 days start on 2026-12-03; the PNL curve shades the account value's fall from 12-03 on.
     let week = performance_model(&snapshot, PerformanceMetric::Pnl, PerformancePeriod::Week);
