@@ -67,19 +67,13 @@ fn date_of(time: &str) -> String {
     )
 }
 
-/// A funding view's display texts and history.
+/// A funding view's rates and history.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FundingRateModel {
     /// The rate now accruing.
     pub current: Delta,
     /// The venue's estimate of the next interval.
     pub predicted: Option<Delta>,
-    /// Time left to the next settlement (`07:59:12`), when the app passes the time now.
-    pub countdown: Option<String>,
-    /// The share of the interval already passed, in `[0, 1]`, for the countdown ring; with the countdown.
-    pub elapsed: Option<f32>,
-    /// The next settlement's UTC time (`08:00 UTC`), when the app passes no time now.
-    pub next_funding: Option<String>,
     /// The settled rates in `basis`, oldest first; a rate that cannot be annualized is `NaN`, which a plot skips.
     pub values: Vec<f64>,
     /// The first and the last settlement's dates.
@@ -88,31 +82,19 @@ pub struct FundingRateModel {
     pub bases: [String; 2],
 }
 
-/// The display texts of `snapshot` in `basis`. `now` is the UTC timestamp the countdown counts from; the component
-/// reads no clock, so without it the settlement time shows instead.
+/// The display texts of `snapshot` in `basis`.
 #[must_use]
 pub fn funding_rate_model(
     snapshot: &FundingSnapshot,
     basis: FundingBasis,
-    now: Option<&str>,
     locale: Locale,
 ) -> FundingRateModel {
     let hours = snapshot.interval_hours;
     let text = |rate: f64| funding_rate_text(rate, basis, hours, locale);
-    let next = snapshot.next_funding_time.as_str();
-    let (countdown, next_funding) = funding_clock(next, now);
-    let interval_seconds = f64::from(hours) * 3600.0;
-    let elapsed = now
-        .and_then(|now| seconds_left(next, now))
-        .filter(|_| interval_seconds > 0.0)
-        .map(|left| (1.0 - left as f64 / interval_seconds).clamp(0.0, 1.0) as f32);
     let words = funding(locale);
     FundingRateModel {
         current: text(snapshot.current_rate_percent),
         predicted: snapshot.predicted_rate_percent.map(text),
-        countdown,
-        elapsed,
-        next_funding,
         values: snapshot
             .history
             .iter()
@@ -121,6 +103,35 @@ pub fn funding_rate_model(
         span: [snapshot.history.first(), snapshot.history.last()]
             .map(|p| p.map_or_else(|| NO_VALUE.to_owned(), |p| date_of(&p.time))),
         bases: [(words.interval)(hours), words.annualized.to_owned()],
+    }
+}
+
+/// The time to a funding view's next settlement: a countdown from the app's time now, or the settlement's own time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FundingClock {
+    /// Time left to the next settlement (`07:59:12`), when the app passes the time now.
+    pub countdown: Option<String>,
+    /// The share of the interval already passed, in `[0, 1]`, for the countdown ring; with the countdown.
+    pub elapsed: Option<f32>,
+    /// The next settlement's UTC time (`08:00 UTC`), when the app passes no time now.
+    pub next_funding: Option<String>,
+}
+
+/// The clock of `snapshot` at `now`, the UTC timestamp the countdown counts from. The component reads no clock, so
+/// without it the settlement time shows instead.
+#[must_use]
+pub fn funding_clock_model(snapshot: &FundingSnapshot, now: Option<&str>) -> FundingClock {
+    let next = snapshot.next_funding_time.as_str();
+    let (countdown, next_funding) = funding_clock(next, now);
+    let interval_seconds = f64::from(snapshot.interval_hours) * 3600.0;
+    let elapsed = now
+        .and_then(|now| seconds_left(next, now))
+        .filter(|_| interval_seconds > 0.0)
+        .map(|left| (1.0 - left as f64 / interval_seconds).clamp(0.0, 1.0) as f32);
+    FundingClock {
+        countdown,
+        elapsed,
+        next_funding,
     }
 }
 

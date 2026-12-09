@@ -1203,12 +1203,7 @@ fn funding_snapshots_decode_and_write_the_rate_per_interval_or_annualized() {
     stray["fundingRate"] = json!(0.01);
     assert!(from_json::<FundingSnapshot>(&stray).is_err());
 
-    let interval = funding_rate_model(
-        &snapshot,
-        FundingBasis::Interval,
-        Some("2026-12-04T00:00:48Z"),
-        Locale::En,
-    );
+    let interval = funding_rate_model(&snapshot, FundingBasis::Interval, Locale::En);
     assert_eq!(
         (interval.current.direction, interval.current.text.as_str()),
         (Some(Direction::Up), "+0.0100%")
@@ -1218,28 +1213,30 @@ fn funding_snapshots_decode_and_write_the_rate_per_interval_or_annualized() {
         (predicted.direction, predicted.text.as_str()),
         (Some(Direction::Down), "−0.0052%")
     );
+    let clock = funding_clock_model(&snapshot, Some("2026-12-04T00:00:48Z"));
     assert_eq!(
-        (interval.countdown.as_deref(), interval.next_funding),
+        (clock.countdown.as_deref(), clock.next_funding),
         (Some("07:59:12"), None)
     );
     // 48 seconds of an 8-hour interval have passed.
-    assert!((interval.elapsed.unwrap() - 48.0 / 28_800.0).abs() < 1e-6);
+    assert!((clock.elapsed.unwrap() - 48.0 / 28_800.0).abs() < 1e-6);
+    // With no time now the settlement time shows, and no ring.
+    assert_eq!(
+        funding_clock_model(&snapshot, None),
+        FundingClock {
+            countdown: None,
+            elapsed: None,
+            next_funding: Some("08:00 UTC".into())
+        }
+    );
     assert_eq!(interval.values, [-0.01, 0.0, 0.005, 0.01, 0.03, 0.015]);
     assert_eq!(interval.span, ["2026-12-02", "2026-12-04"]);
     assert_eq!(interval.bases, ["8h", "Annualized"]);
 
-    // Annualized: 1,095 settlements a year, with no time now so the settlement time shows.
-    let annual = funding_rate_model(&snapshot, FundingBasis::Annualized, None, Locale::ZhHans);
+    // Annualized: 1,095 settlements a year.
+    let annual = funding_rate_model(&snapshot, FundingBasis::Annualized, Locale::ZhHans);
     assert_eq!(annual.current.text, "+10.95%");
     assert_eq!(annual.predicted.unwrap().text, "−5.69%");
-    assert_eq!(
-        (
-            annual.countdown,
-            annual.elapsed,
-            annual.next_funding.as_deref()
-        ),
-        (None, None, Some("08:00 UTC"))
-    );
     assert!((annual.values[4] - 32.85).abs() < 1e-9);
     assert_eq!(annual.bases, ["8小时", "年化"]);
     assert_eq!(

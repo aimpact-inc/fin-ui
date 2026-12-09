@@ -9,7 +9,7 @@ use nsh_core::{SvgPaint, canvas::LineCap, element::Rows, prelude::*};
 use super::finance::{band, caption, cls, date_axis, key, owned, right_axis};
 use crate::base::{Locale, PriceConvention, direction_class, segmented};
 use crate::cards::data::{
-    FundingBasis, basis_text, funding_distribution_model, funding_rate_model,
+    FundingBasis, basis_text, funding_clock_model, funding_distribution_model, funding_rate_model,
 };
 use crate::cards::labels::{funding, quote_labels};
 use crate::cards::spec::FundingSnapshot;
@@ -106,8 +106,8 @@ fn layer(class: &'static str, draw: impl Fn(Painter) -> Painter + 'static) -> Vi
 }
 
 /// A ring filled clockwise from the top by the share of the interval already passed; the countdown beside it carries
-/// the figure, so the ring itself is not announced.
-fn ring(elapsed: f32) -> View {
+/// the figure, so the ring itself is not announced. Made once: a tick of the app's time only redraws the arc.
+fn ring(elapsed: impl Fn() -> f32 + Copy + 'static) -> View {
     let size = signal(Size::<Points>::default());
     let circle = move || {
         let s = size.get();
@@ -124,12 +124,43 @@ fn ring(elapsed: f32) -> View {
             None => p,
         }))
         .child(layer("text-foreground", move |p| match circle() {
-            Some((cx, cy, r)) if elapsed > 0.0 => p
+            Some((cx, cy, r)) if elapsed() > 0.0 => p
                 .begin_path()
-                .arc(cx, cy, r, TOP, TOP + elapsed * 2.0 * PI)
+                .arc(cx, cy, r, TOP, TOP + elapsed() * 2.0 * PI)
                 .stroke(),
             _ => p,
         }))
+}
+
+/// The time to the next settlement: a ring and a countdown from the app's `now`, or the settlement's own time. The
+/// countdown's text and the ring's arc follow `now` in place; only gaining or losing a `now` rebuilds it.
+fn clock(props: FundingRateProps) -> impl IntoElement {
+    let state = computed(move || {
+        let now = props.now.get();
+        props
+            .snapshot
+            .with(|s| funding_clock_model(s, now.as_deref()))
+    });
+    let counting = computed(move || state.get().countdown.is_some());
+    dynamic(move || {
+        let words = quote_labels(props.locale.get());
+        if counting.get() {
+            view()
+                .app_class(cls("flex-row items-center gap-2"))
+                .child(ring(move || state.get().elapsed.unwrap_or(0.0)))
+                .child(labelled(
+                    words.countdown,
+                    text(move || state.get().countdown.unwrap_or_default())
+                        .app_class(cls("text-sm text-foreground tabular-nums")),
+                ))
+        } else {
+            labelled(
+                words.next_funding,
+                text(move || state.get().next_funding.unwrap_or_default())
+                    .app_class(cls("text-sm text-foreground tabular-nums")),
+            )
+        }
+    })
 }
 
 /// The settled rates as bars from the zero line (positive up in the rise color, negative down in the fall color),
@@ -138,118 +169,109 @@ fn ring(elapsed: f32) -> View {
 #[component]
 pub fn FundingRate(props: FundingRateProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let selected = signal(0usize);
-    dynamic(move || {
+    let basis = move || BASES[selected.get().min(BASES.len() - 1)];
+    let model = computed(move || {
+        let locale = props.locale.get();
+        props
+            .snapshot
+            .with(|s| funding_rate_model(s, basis(), locale))
+    });
+    let rates = dynamic(move || {
+        let convention = PriceConvention::resolve(props.convention.get(), props.locale.get());
+        let words = funding(props.locale.get());
+        let model = model.get();
+        view()
+            .app_class(cls("flex-row items-end gap-6"))
+            .child(labelled(
+                words.current,
+                rate(&model.current, convention, "text-2xl font-semibold"),
+            ))
+            .children(
+                model
+                    .predicted
+                    .as_ref()
+                    .map(|p| labelled(words.predicted, rate(p, convention, "text-sm font-medium"))),
+            )
+    });
+    let history = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
-        let basis = BASES[selected.get().min(BASES.len() - 1)];
-        let now = props.now.get();
         let words = funding(locale);
-        let clock = quote_labels(locale);
-        props.snapshot.with(|s| {
-            let model = funding_rate_model(s, basis, now.as_deref(), locale);
-            let n = model.values.len();
-            let pick = |keep: fn(f64) -> bool| -> Vec<f64> {
-                model
-                    .values
-                    .iter()
-                    .map(|&v| if keep(v) { v } else { f64::NAN })
-                    .collect()
-            };
-            let (lo, hi) = model
+        let basis = basis();
+        let model = model.get();
+        let n = model.values.len();
+        let pick = |keep: fn(f64) -> bool| -> Vec<f64> {
+            model
                 .values
                 .iter()
-                .filter(|v| v.is_finite())
-                .fold((0.0_f64, 0.0_f64), |(lo, hi), &v| (lo.min(v), hi.max(v)));
-            let pad = if hi > lo { (hi - lo) * 0.08 } else { 1.0 };
-            let rows = Rows::from_columns(
-                n,
-                [
-                    (SharedString::from("up"), pick(|v| v > 0.0)),
-                    (SharedString::from("down"), pick(|v| v < 0.0)),
-                ],
-            );
-            let ends = edge_labels(n, &model.span);
-            let clock_view = match (&model.countdown, model.elapsed) {
-                (Some(left), elapsed) => view()
-                    .app_class(cls("flex-row items-center gap-2"))
-                    .children(elapsed.map(ring))
-                    .child(labelled(
-                        clock.countdown,
-                        text(left.clone()).app_class(cls("text-sm text-foreground tabular-nums")),
-                    )),
-                (None, _) => labelled(
-                    clock.next_funding,
-                    text(model.next_funding.clone().unwrap_or_default())
-                        .app_class(cls("text-sm text-foreground tabular-nums")),
-                ),
-            };
+                .map(|&v| if keep(v) { v } else { f64::NAN })
+                .collect()
+        };
+        let (lo, hi) = model
+            .values
+            .iter()
+            .filter(|v| v.is_finite())
+            .fold((0.0_f64, 0.0_f64), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+        let pad = if hi > lo { (hi - lo) * 0.08 } else { 1.0 };
+        let rows = Rows::from_columns(
+            n,
+            [
+                (SharedString::from("up"), pick(|v| v > 0.0)),
+                (SharedString::from("down"), pick(|v| v < 0.0)),
+            ],
+        );
+        let fill =
+            |direction: Direction| owned(format!("fill-{}", token(Some(direction), convention)));
+        view()
+            .app_class(cls("gap-3"))
+            .child(segmented(
+                model
+                    .bases
+                    .iter()
+                    .cloned()
+                    .map(SharedString::from)
+                    .enumerate(),
+                selected,
+            ))
+            .children((n > 0).then(|| {
+                plot()
+                    .data(rows)
+                    .x_scale(Some(band(0.25, 0.0, 0.0, None)))
+                    .y_scale(Some(Scale::Linear {
+                        domain: Some([lo - pad, hi + pad]),
+                        reverse: false,
+                    }))
+                    .interactive(false)
+                    .accessibility_label(Some(SharedString::from(words.history)))
+                    .app_class(cls("mr-16 mb-6 h-40"))
+                    .child(grid().ticks(Some(4)).app_class(cls("stroke-border")))
+                    .child(
+                        bar()
+                            .value(key("up"))
+                            .base(BarBase::Value(0.0))
+                            .app_class(fill(Direction::Up)),
+                    )
+                    .child(
+                        bar()
+                            .value(key("down"))
+                            .base(BarBase::Value(0.0))
+                            .app_class(fill(Direction::Down)),
+                    )
+                    .child(right_axis(move |v| basis_text(v, basis, locale)))
+                    .child(date_axis(edge_labels(n, &model.span)))
+            }))
+    });
+    view()
+        .app_class(cls("gap-3"))
+        .child(
             view()
-                .app_class(cls("gap-3"))
-                .child(
-                    view()
-                        .app_class(cls(
-                            "flex-row flex-wrap items-end justify-between gap-x-6 gap-y-3",
-                        ))
-                        .child(
-                            view()
-                                .app_class(cls("flex-row items-end gap-6"))
-                                .child(labelled(
-                                    words.current,
-                                    rate(&model.current, convention, "text-2xl font-semibold"),
-                                ))
-                                .children(model.predicted.as_ref().map(|p| {
-                                    labelled(
-                                        words.predicted,
-                                        rate(p, convention, "text-sm font-medium"),
-                                    )
-                                })),
-                        )
-                        .child(clock_view),
-                )
-                .child(segmented(
-                    model
-                        .bases
-                        .iter()
-                        .cloned()
-                        .map(SharedString::from)
-                        .enumerate(),
-                    selected,
+                .app_class(cls(
+                    "flex-row flex-wrap items-end justify-between gap-x-6 gap-y-3",
                 ))
-                .children((n > 0).then(|| {
-                    plot()
-                        .data(rows)
-                        .x_scale(Some(band(0.25, 0.0, 0.0, None)))
-                        .y_scale(Some(Scale::Linear {
-                            domain: Some([lo - pad, hi + pad]),
-                            reverse: false,
-                        }))
-                        .interactive(false)
-                        .accessibility_label(Some(SharedString::from(words.history)))
-                        .app_class(cls("mr-16 mb-6 h-40"))
-                        .child(grid().ticks(Some(4)).app_class(cls("stroke-border")))
-                        .child(
-                            bar()
-                                .value(key("up"))
-                                .base(BarBase::Value(0.0))
-                                .app_class(owned(format!(
-                                    "fill-{}",
-                                    token(Some(Direction::Up), convention)
-                                ))),
-                        )
-                        .child(
-                            bar()
-                                .value(key("down"))
-                                .base(BarBase::Value(0.0))
-                                .app_class(owned(format!(
-                                    "fill-{}",
-                                    token(Some(Direction::Down), convention)
-                                ))),
-                        )
-                        .child(right_axis(move |v| basis_text(v, basis, locale)))
-                        .child(date_axis(ends))
-                }))
-        })
-    })
+                .child(rates)
+                .child(clock(props)),
+        )
+        .child(history)
 }
 
 /// The history's rates counted in equal-width bins (positive bins faded in the rise color, negative in the fall
