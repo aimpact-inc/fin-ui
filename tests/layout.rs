@@ -1085,6 +1085,368 @@ mod valuation_band_tests {
     }
 }
 
+mod heatmap_tests {
+    use super::*;
+    use fin_ui::core::layout::{
+        HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, blend, contrast_ratio,
+        correlation_grid, ink_on, row_extremes, row_spread,
+    };
+    use fin_ui::core::stats::{Date, ReturnSeries, correlation_matrix};
+
+    fn labels(names: &[&str]) -> Vec<String> {
+        names.iter().map(ToString::to_string).collect()
+    }
+
+    fn grid(values: Vec<Vec<Option<f64>>>) -> HeatGrid {
+        let rows = (0..values.len()).map(|i| format!("r{i}")).collect();
+        let columns = (0..values[0].len()).map(|i| format!("c{i}")).collect();
+        HeatGrid::new(rows, columns, values).unwrap()
+    }
+
+    fn shade(side: HeatSide, level: u8) -> HeatShade {
+        HeatShade { side, level }
+    }
+
+    #[test]
+    fn diverging_scale_is_symmetric_around_its_center_and_clamps() {
+        // The half-span is the farthest value's distance from the center: |-0.8 - 0.2| = 1.0.
+        let g = grid(vec![vec![Some(-0.8), Some(0.25), Some(1.0)]]);
+        let s = HeatScale::diverging(&g, 0.2, None).unwrap();
+        assert_eq!(
+            s,
+            HeatScale::Diverging {
+                center: 0.2,
+                extent: 1.0
+            }
+        );
+        assert_eq!(s.shade(0.9), shade(HeatSide::High, 3));
+        assert_eq!(s.shade(-0.5), shade(HeatSide::Low, 3));
+        // Within the first step of the center: no fill.
+        assert_eq!(s.shade(0.25).level, 0);
+        assert_eq!(s.shade(-0.8), shade(HeatSide::Low, HEAT_LEVELS));
+
+        // A fixed extent clamps values beyond it to the strongest shade.
+        let fixed = HeatScale::diverging(&g, 0.0, Some(0.5)).unwrap();
+        assert_eq!(fixed.position(3.0), 1.0);
+        assert_eq!(fixed.position(-3.0), -1.0);
+        assert_eq!(fixed.shade(3.0), shade(HeatSide::High, HEAT_LEVELS));
+        assert_eq!(fixed.shade(-3.0), shade(HeatSide::Low, HEAT_LEVELS));
+
+        // Swatches run low to high through an unfilled center, and the ends sit an extent either side of it.
+        let legend = fixed.legend();
+        assert_eq!(legend.len(), 2 * usize::from(HEAT_LEVELS) + 1);
+        assert_eq!(legend[0], shade(HeatSide::Low, HEAT_LEVELS));
+        assert_eq!(legend[usize::from(HEAT_LEVELS)].level, 0);
+        assert_eq!(legend.last(), Some(&shade(HeatSide::High, HEAT_LEVELS)));
+        assert_eq!(fixed.legend_values(), vec![-0.5, 0.0, 0.5]);
+        assert_eq!(legend[0].alpha(), legend.last().unwrap().alpha());
+        assert_eq!(legend[usize::from(HEAT_LEVELS)].alpha(), 0.0);
+
+        assert!(matches!(
+            HeatScale::diverging(&g, 0.0, Some(0.0)),
+            Err(LayoutError::InvalidValue {
+                field: "extent",
+                ..
+            })
+        ));
+        assert_eq!(
+            HeatScale::diverging(&grid(vec![vec![Some(0.0), Some(0.0)]]), 0.0, None),
+            Err(LayoutError::DegenerateSpan { field: "values" })
+        );
+    }
+
+    #[test]
+    fn sequential_scale_shades_every_value_from_least_to_greatest() {
+        let g = grid(vec![
+            vec![Some(10.0), Some(20.0)],
+            vec![Some(30.0), Some(50.0)],
+        ]);
+        let s = HeatScale::sequential(&g).unwrap();
+        assert_eq!(
+            s,
+            HeatScale::Sequential {
+                min: 10.0,
+                max: 50.0
+            }
+        );
+        assert_eq!(s.position(30.0), 0.5);
+        // The least value still has a fill, so it never reads as a missing cell.
+        assert_eq!(s.shade(10.0), shade(HeatSide::High, 1));
+        assert_eq!(s.shade(30.0), shade(HeatSide::High, 3));
+        assert_eq!(s.shade(50.0), shade(HeatSide::High, HEAT_LEVELS));
+        assert_eq!(s.legend().len(), usize::from(HEAT_LEVELS));
+        assert_eq!(s.legend_values(), vec![10.0, 50.0]);
+        assert_eq!(
+            HeatScale::sequential(&grid(vec![vec![Some(4.0), Some(4.0)]])),
+            Err(LayoutError::DegenerateSpan { field: "values" })
+        );
+    }
+
+    #[test]
+    fn row_extremes_ring_every_tie_and_none_in_a_flat_row() {
+        let got = row_extremes(&[Some(2.0), Some(-1.0), Some(2.0), Some(-1.0), Some(0.5)]);
+        assert_eq!(got.max, vec![0, 2]);
+        assert_eq!(got.min, vec![1, 3]);
+        let flat = row_extremes(&[Some(3.0), Some(3.0)]);
+        assert!(flat.max.is_empty() && flat.min.is_empty());
+    }
+
+    #[test]
+    fn row_spread_keeps_its_operands_precision_and_needs_two_values() {
+        assert_eq!(
+            row_spread(&[Some(0.0125), Some(-0.01), Some(0.003)]),
+            Some(0.0225)
+        );
+        assert_eq!(row_spread(&[Some(0.1), Some(0.3)]), Some(0.2));
+        assert_eq!(row_spread(&[Some(0.0125), None]), None);
+    }
+
+    #[test]
+    fn missing_cells_take_no_part() {
+        let g = grid(vec![
+            vec![Some(1.0), None, Some(-3.0)],
+            vec![None, None, Some(2.0)],
+        ]);
+        assert_eq!(g.present().collect::<Vec<_>>(), vec![1.0, -3.0, 2.0]);
+        assert_eq!(
+            HeatScale::sequential(&g),
+            Ok(HeatScale::Sequential {
+                min: -3.0,
+                max: 2.0
+            })
+        );
+        let extremes = row_extremes(&g.values()[0]);
+        assert_eq!((extremes.max, extremes.min), (vec![0], vec![2]));
+        assert_eq!(row_spread(&g.values()[1]), None);
+        assert_eq!(
+            HeatScale::diverging(&grid(vec![vec![None, None]]), 0.0, None),
+            Err(LayoutError::EmptyInput { field: "values" })
+        );
+        // A present value must be finite, and the grid rectangular.
+        assert_eq!(
+            HeatGrid::new(labels(&["a"]), labels(&["x"]), vec![vec![Some(f64::NAN)]]),
+            Err(LayoutError::NonFinite { field: "values" })
+        );
+        assert!(matches!(
+            HeatGrid::new(labels(&["a"]), labels(&["x", "y"]), vec![vec![Some(1.0)]]),
+            Err(LayoutError::InvalidValue {
+                field: "values",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn correlation_grid_labels_both_axes_and_keeps_two_decimals() {
+        let dates = (1..=4)
+            .map(|d| Date::new(2026, 1, d).unwrap())
+            .collect::<Vec<_>>();
+        let a = ReturnSeries::new(dates.clone(), vec![0.01, -0.02, 0.03, 0.005]).unwrap();
+        let b = ReturnSeries::new(dates.clone(), vec![0.02, -0.01, 0.025, -0.004]).unwrap();
+        let c = ReturnSeries::new(dates, vec![-0.01, 0.02, -0.03, 0.001]).unwrap();
+        let m = correlation_matrix(&[&a, &b, &c]).unwrap();
+        let g = correlation_grid(&m, &labels(&["BTC", "ETH", "SOL"])).unwrap();
+        assert_eq!(g.rows(), labels(&["BTC", "ETH", "SOL"]).as_slice());
+        assert_eq!(g.columns(), g.rows());
+        let r = m.get(0, 1).unwrap();
+        assert_eq!(g.values()[0][1], Some((r * 100.0).round() / 100.0));
+        assert_eq!(g.values()[1][0], g.values()[0][1]);
+        assert_eq!(g.values()[2][2], Some(1.0));
+        assert!(matches!(
+            correlation_grid(&m, &labels(&["BTC", "ETH"])),
+            Err(LayoutError::InvalidValue {
+                field: "labels",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn cell_ink_is_whichever_of_black_and_white_reads_better() {
+        assert_eq!(ink_on([1.0, 1.0, 1.0]), HeatInk::Dark);
+        assert_eq!(ink_on([0.1, 0.1, 0.12]), HeatInk::Light);
+        // Every fill a token can blend to over any surface keeps its ink at WCAG AA (4.5:1) for small text.
+        let tokens = [
+            [0.243, 0.388, 0.867],
+            [0.671, 0.392, 0.0],
+            [1.0, 0.792, 0.086],
+        ];
+        let surfaces = [[1.0, 1.0, 1.0], [0.133, 0.133, 0.129]];
+        for hue in tokens {
+            for surface in surfaces {
+                for step in 0..=20 {
+                    let fill = blend(hue, surface, f64::from(step) / 20.0);
+                    let on = match ink_on(fill) {
+                        HeatInk::Dark => [0.0; 3],
+                        HeatInk::Light => [1.0; 3],
+                    };
+                    assert!(contrast_ratio(fill, on) >= 4.5, "{fill:?}");
+                }
+            }
+        }
+    }
+}
+
+mod signals_tests {
+    use fin_ui::core::layout::Rect;
+    use fin_ui::core::signals::{
+        Age, DeadZone, QuadrantConfig, QuadrantInput, Regime, Signal, SignalDirection, bias_score,
+        quadrant_layout, regime, signal_age,
+    };
+
+    use SignalDirection::{Long, Short};
+
+    fn signal(direction: SignalDirection, weight: f64, strength: u32) -> Signal {
+        Signal::new(direction, weight, strength).unwrap()
+    }
+
+    #[test]
+    fn bias_is_the_weighted_net_strength_over_the_total_weight() {
+        // 100 × (3 × 5/5 − 1 × 2/5) / (3 + 1) = 65; scaling every weight keeps it.
+        let score = bias_score(&[signal(Long, 3.0, 5), signal(Short, 1.0, 2)]).unwrap();
+        assert!((score - 65.0).abs() < 1e-9, "{score}");
+        let scaled = bias_score(&[signal(Long, 30.0, 5), signal(Short, 10.0, 2)]).unwrap();
+        assert!((scaled - score).abs() < 1e-9, "{scaled}");
+        // A zero-weight signal counts for nothing.
+        let ignored = bias_score(&[signal(Long, 1.0, 5), signal(Short, 0.0, 5)]).unwrap();
+        assert!((ignored - 100.0).abs() < 1e-9, "{ignored}");
+    }
+
+    #[test]
+    fn bias_reaches_its_bounds_only_at_full_strength_on_one_side() {
+        let long = [
+            signal(Long, 0.7, 5),
+            signal(Long, 0.1, 5),
+            signal(Long, 0.2, 5),
+        ];
+        assert_eq!(bias_score(&long), Some(100.0));
+        let short = [signal(Short, 2.0, 5), signal(Short, 1.0, 5)];
+        assert_eq!(bias_score(&short), Some(-100.0));
+        assert_eq!(bias_score(&[signal(Long, 1.0, 1)]), Some(20.0));
+    }
+
+    #[test]
+    fn bias_without_weighted_signals_is_none_not_zero() {
+        assert_eq!(bias_score(&[]), None);
+        assert_eq!(
+            bias_score(&[signal(Long, 0.0, 5), signal(Short, 0.0, 3)]),
+            None
+        );
+        // Balanced evidence is a real 0.
+        assert_eq!(
+            bias_score(&[signal(Long, 1.0, 4), signal(Short, 1.0, 4)]),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn regimes_follow_the_signs_of_price_and_open_interest_changes() {
+        let zero = DeadZone::default();
+        assert_eq!(regime(1.0, 2.0, zero), Some(Regime::LongBuildUp));
+        assert_eq!(regime(1.0, -2.0, zero), Some(Regime::ShortCovering));
+        assert_eq!(regime(-1.0, 2.0, zero), Some(Regime::ShortBuildUp));
+        assert_eq!(regime(-1.0, -2.0, zero), Some(Regime::LongLiquidation));
+        // With no dead zone only an unchanged side is neutral.
+        assert_eq!(regime(0.0, 2.0, zero), None);
+        assert_eq!(regime(1e-9, -1e-9, zero), Some(Regime::ShortCovering));
+    }
+
+    #[test]
+    fn moves_within_the_dead_zone_are_neutral() {
+        let zone = DeadZone::new(0.5, 1.0).unwrap();
+        assert_eq!(regime(0.5, 3.0, zone), None);
+        assert_eq!(regime(-2.0, -1.0, zone), None);
+        assert_eq!(regime(0.51, -1.01, zone), Some(Regime::ShortCovering));
+        assert!(DeadZone::new(-0.1, 0.0).is_err());
+    }
+
+    fn config() -> QuadrantConfig {
+        QuadrantConfig {
+            rect: Rect::new(0.0, 0.0, 200.0, 100.0),
+            max_radius: 20.0,
+            min_radius: 2.0,
+            target_ticks: 5,
+            dead_zone: DeadZone::default(),
+        }
+    }
+
+    fn asset(open_interest_change: f64, price_change: f64, open_interest: f64) -> QuadrantInput {
+        QuadrantInput {
+            open_interest_change,
+            price_change,
+            open_interest,
+        }
+    }
+
+    #[test]
+    fn quadrant_axes_are_symmetric_nice_extents_with_regimes_in_their_corners() {
+        let assets = [
+            asset(7.3, 2.1, 100.0),   // long build-up
+            asset(-3.0, 1.0, 100.0),  // short covering
+            asset(4.0, -0.4, 100.0),  // short build-up
+            asset(-1.0, -0.8, 100.0), // long liquidation
+        ];
+        let l = quadrant_layout(&assets, &config()).unwrap();
+        assert_eq!((l.x_extent, l.y_extent), (10.0, 3.0));
+        assert_eq!(l.x_ticks.first().copied(), Some(-10.0));
+        assert_eq!(l.x_ticks.last().copied(), Some(10.0));
+        let origin = l.origin();
+        assert_eq!((origin.x, origin.y), (100.0, 50.0));
+        let corners: Vec<_> = l
+            .points
+            .iter()
+            .map(|p| (p.center.x > origin.x, p.center.y < origin.y, p.regime))
+            .collect();
+        assert_eq!(
+            corners,
+            [
+                (true, true, Some(Regime::LongBuildUp)),
+                (false, true, Some(Regime::ShortCovering)),
+                (true, false, Some(Regime::ShortBuildUp)),
+                (false, false, Some(Regime::LongLiquidation)),
+            ]
+        );
+        // Every change zero: one unit each way, the point at the center.
+        let flat = quadrant_layout(&[asset(0.0, 0.0, 1.0)], &config()).unwrap();
+        assert_eq!((flat.x_extent, flat.y_extent), (1.0, 1.0));
+        assert_eq!(flat.points[0].center, flat.origin());
+    }
+
+    #[test]
+    fn point_area_is_proportional_to_open_interest_above_the_least_radius() {
+        let l = quadrant_layout(
+            &[
+                asset(1.0, 1.0, 400.0),
+                asset(1.0, 1.0, 100.0),
+                asset(1.0, 1.0, 0.1),
+            ],
+            &config(),
+        )
+        .unwrap();
+        let radii: Vec<_> = l.points.iter().map(|p| p.radius).collect();
+        assert_eq!(radii[0], 20.0);
+        assert!((radii[1] - 10.0).abs() < 1e-9, "{radii:?}");
+        assert_eq!(radii[2], 2.0);
+        let none = quadrant_layout(&[asset(1.0, 1.0, 0.0)], &config()).unwrap();
+        assert_eq!(none.points[0].radius, 2.0);
+    }
+
+    #[test]
+    fn signal_age_takes_its_largest_whole_unit() {
+        let as_of = "2026-12-09T12:00:00Z";
+        let age = |at: &str| signal_age(at, as_of);
+        assert_eq!(age("2026-12-09T11:59:01Z"), Some(Age::JustNow));
+        assert_eq!(age("2026-12-09T11:59:00.000Z"), Some(Age::Minutes(1)));
+        assert_eq!(age("2026-12-09T11:00:01Z"), Some(Age::Minutes(59)));
+        assert_eq!(age("2026-12-09T09:30:00Z"), Some(Age::Hours(2)));
+        assert_eq!(age("2026-12-06T12:00:00Z"), Some(Age::Days(3)));
+        // Fired after the snapshot, or not a UTC timestamp: no age.
+        assert_eq!(age("2026-12-09T12:00:01Z"), None);
+        assert_eq!(age("2026-12-09"), None);
+        assert_eq!(signal_age("2026-12-09T11:00:00Z", "2026-12-09"), None);
+    }
+}
+
 mod derivatives_tests {
     use fin_ui::core::layout::{
         MarginLevel, MarginThresholds, drawdown_interval, margin_level, period_start,

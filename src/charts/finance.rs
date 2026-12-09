@@ -37,21 +37,21 @@ pub const SERIES: [&str; 6] = [
     "foreground",
 ];
 
-fn series(index: usize) -> &'static str {
+pub(super) fn series(index: usize) -> &'static str {
     SERIES[index % SERIES.len()]
 }
 
-fn cls(classes: &'static str) -> Option<SharedString> {
+pub(super) fn cls(classes: &'static str) -> Option<SharedString> {
     Some(SharedString::from(classes))
 }
 
-fn owned(classes: String) -> Option<SharedString> {
+pub(super) fn owned(classes: String) -> Option<SharedString> {
     Some(SharedString::from(classes))
 }
 
-const TICK: &str = "text-xs tabular-nums text-muted-foreground";
+pub(super) const TICK: &str = "text-xs tabular-nums text-muted-foreground";
 
-fn caption(content: impl Into<SharedString>) -> Text {
+pub(super) fn caption(content: impl Into<SharedString>) -> Text {
     text(content.into()).app_class(cls("text-xs text-muted-foreground"))
 }
 
@@ -65,14 +65,14 @@ pub fn price_caption(currency: &str, basis: Option<AdjustmentBasis>, locale: Loc
 }
 
 /// A series by name, so none depends on its color alone; a dashed one is a benchmark.
-struct LegendEntry {
-    label: String,
-    color: usize,
-    dashed: bool,
-    delta: Option<(String, &'static str, Option<SharedString>)>,
+pub(super) struct LegendEntry {
+    pub(super) label: String,
+    pub(super) color: usize,
+    pub(super) dashed: bool,
+    pub(super) delta: Option<(String, &'static str, Option<SharedString>)>,
 }
 
-fn legend(entries: Vec<LegendEntry>) -> View {
+pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
     view()
         .app_class(cls("flex-row flex-wrap gap-x-3 gap-y-1"))
         .children(
@@ -175,14 +175,14 @@ fn runs(values: &[Option<f64>]) -> Vec<Vec<(usize, f64)>> {
 
 /// A series with gaps on a linear x scale of row indices; a run of one point shows as a dot.
 /// The benchmark's dash: 4 pt on, 3 pt off.
-fn dash() -> ElementStyle {
+pub(super) fn dash() -> ElementStyle {
     ElementStyle::default().with(
         StyleKey::StrokeDasharray,
         PropertyValue::Dashes(Some(std::sync::Arc::from([px(4.), px(3.)]))),
     )
 }
 
-fn gapped_line(values: &[Option<f64>], color: usize, dashed: bool) -> Vec<AnyElement> {
+pub(super) fn gapped_line(values: &[Option<f64>], color: usize, dashed: bool) -> Vec<AnyElement> {
     runs(values)
         .into_iter()
         .map(|run| {

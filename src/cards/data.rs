@@ -1,16 +1,21 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
 mod derivatives;
+mod quote;
+mod signals;
 mod tables;
 
 pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
     margin_summary_model, performance_model, position_row, side_direction, signed_amount,
 };
+pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{
     DataCell, DataTableModel, FinanceItem, finance_missing_values, finance_tables,
     metric_table_model,
 };
+
+pub use signals::{bias_text, regime_inputs, signal_age_text, signal_value_text, snapshot_bias};
 
 use super::labels::labels;
 use super::spec::{

@@ -3,4 +3,5 @@
 pub mod format;
 pub mod kline;
 pub mod layout;
+pub mod signals;
 pub mod stats;

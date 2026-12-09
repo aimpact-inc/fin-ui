@@ -6,18 +6,22 @@
 //! optional members use `skip_none` to omit absent values.
 
 mod companies;
+mod crypto;
 mod derivatives;
 mod limits;
 mod props;
+mod signals;
 mod snapshots;
 mod trends;
 mod valuation;
 mod wire;
 
 pub use companies::*;
+pub use crypto::*;
 pub use derivatives::*;
 pub use limits::*;
 pub use props::*;
+pub use signals::*;
 pub use snapshots::*;
 pub use trends::*;
 pub use valuation::*;
