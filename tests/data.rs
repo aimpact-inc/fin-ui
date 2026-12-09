@@ -729,6 +729,156 @@ fn tiny_prices_speak_their_zeros() {
 }
 
 #[test]
+fn signal_snapshots_decode_and_show_their_readings_ages_and_bias() {
+    let snapshot: SignalSnapshot = decode(&json!({
+        "asOf": "2026-12-09T12:00:00Z",
+        "signals": [
+            { "direction": "long", "category": "open_interest", "name": "OI surge", "timeframe": "4h",
+              "value": 12.5, "kind": "percent", "unit": "one", "strength": 4, "weight": 2.0,
+              "firedAt": "2026-12-09T09:15:00Z" },
+            { "direction": "short", "category": "liquidation", "name": "Long liquidations", "timeframe": "1h",
+              "value": 2.4, "kind": "amount", "unit": "million", "strength": 2, "weight": 1.0,
+              "firedAt": "2026-12-09T13:00:00Z" }
+        ]
+    }));
+    let [oi, liq] = [&snapshot.signals[0], &snapshot.signals[1]];
+    assert_eq!(
+        (oi.direction, oi.category, liq.direction, liq.category),
+        (
+            SignalSide::Long,
+            SignalCategory::OpenInterest,
+            SignalSide::Short,
+            SignalCategory::Liquidation
+        )
+    );
+    assert_eq!(
+        decode::<SignalCategory>(&json!("funding")),
+        SignalCategory::Funding
+    );
+    assert_eq!(
+        decode::<SignalCategory>(&json!("technical")),
+        SignalCategory::Technical
+    );
+    assert_eq!(signal_value_text(oi, Locale::En), "12.5%");
+    assert_eq!(signal_value_text(liq, Locale::ZhHans), "240万");
+    assert_eq!(signal_age_text(oi, &snapshot.as_of, Locale::En), "2h ago");
+    assert_eq!(
+        signal_age_text(oi, &snapshot.as_of, Locale::ZhHk),
+        "2 小時前"
+    );
+    // Dated after the snapshot: blank.
+    assert_eq!(signal_age_text(liq, &snapshot.as_of, Locale::En), "");
+    // 100 × (2 × 4/5 − 1 × 2/5) / 3 = 40.
+    let score = snapshot_bias(&snapshot);
+    assert_eq!(bias_text(score, Locale::En), "+40");
+    assert_eq!(bias_text(Some(-12.6), Locale::En), "−13");
+    assert_eq!(bias_text(Some(-0.4), Locale::En), "0");
+    assert_eq!(bias_text(None, Locale::En), "");
+    // One signal out of range: no score rather than a partial one.
+    let mut invalid = snapshot.clone();
+    invalid.signals[1].strength = 6;
+    assert_eq!(snapshot_bias(&invalid), None);
+}
+
+#[test]
+fn regime_snapshots_decode_into_quadrant_inputs() {
+    let snapshot: RegimeSnapshot = decode(&json!({
+        "asOf": "2026-12-09",
+        "assets": [{ "code": "BTC", "priceChangePercent": 2.1, "openInterestChangePercent": -3.5, "openInterest": 5.2e9 }]
+    }));
+    let inputs = regime_inputs(&snapshot);
+    assert_eq!(
+        (
+            inputs[0].price_change,
+            inputs[0].open_interest_change,
+            inputs[0].open_interest
+        ),
+        (2.1, -3.5, 5.2e9)
+    );
+}
+
+#[test]
+fn signal_labels_use_position_terms_in_every_locale() {
+    use fin_ui::cards::labels::signals;
+    use fin_ui::core::signals::Regime;
+    let words = |locale| {
+        let s = signals(locale);
+        [
+            s.side(SignalSide::Long),
+            s.side(SignalSide::Short),
+            s.category(SignalCategory::Funding),
+            s.category(SignalCategory::OpenInterest),
+            s.category(SignalCategory::Liquidation),
+            s.category(SignalCategory::Technical),
+            s.regime(Regime::LongBuildUp),
+            s.regime(Regime::ShortCovering),
+            s.regime(Regime::ShortBuildUp),
+            s.regime(Regime::LongLiquidation),
+        ]
+    };
+    assert_eq!(
+        words(Locale::En),
+        [
+            "Long",
+            "Short",
+            "Funding",
+            "Open interest",
+            "Liquidation",
+            "Technical",
+            "Long build-up",
+            "Short covering",
+            "Short build-up",
+            "Long liquidation"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHans),
+        [
+            "多头",
+            "空头",
+            "资金费率",
+            "持仓量",
+            "强平",
+            "技术指标",
+            "多头增仓",
+            "空头回补",
+            "空头增仓",
+            "多头平仓"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHant),
+        [
+            "多頭",
+            "空頭",
+            "資金費率",
+            "持倉量",
+            "強平",
+            "技術指標",
+            "多頭增倉",
+            "空頭回補",
+            "空頭增倉",
+            "多頭平倉"
+        ]
+    );
+    assert_eq!(
+        words(Locale::ZhHk),
+        [
+            "好倉",
+            "淡倉",
+            "資金費率",
+            "未平倉合約",
+            "強制平倉",
+            "技術指標",
+            "好倉增加",
+            "淡倉回補",
+            "淡倉增加",
+            "好倉平倉"
+        ]
+    );
+}
+
+#[test]
 fn data_and_label_module_exports_match_core_helpers() {
     use fin_ui::exports::{
         FigureValue, FinanceExports, MetricKindInput, OwnedFinanceItem, PeriodInput,

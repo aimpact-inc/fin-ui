@@ -13,5 +13,6 @@ pub mod metric_table;
 pub mod portfolio;
 pub mod research;
 pub mod shareholding;
+pub mod signal_list;
 pub mod spec;
 pub mod valuation_sensitivity;

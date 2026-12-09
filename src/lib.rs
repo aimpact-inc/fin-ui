@@ -54,6 +54,11 @@ pub use crate::charts::more::{
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
+// Signals (#35).
+pub use crate::cards::signal_list::{SignalList, SignalListProps};
+pub use crate::charts::bias_gauge::{BiasGauge, BiasGaugeProps};
+pub use crate::charts::regime_quadrant::{RegimeQuadrant, RegimeQuadrantProps};
+
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
 fn native(registry: &mut Registry) {
@@ -101,4 +106,8 @@ fn native(registry: &mut Registry) {
     registry.register::<Intraday>();
     registry.register::<DividendHistory>();
     registry.module::<exports::FinanceExports>();
+    // Signals (#35).
+    registry.register::<SignalList>();
+    registry.register::<BiasGauge>();
+    registry.register::<RegimeQuadrant>();
 }
