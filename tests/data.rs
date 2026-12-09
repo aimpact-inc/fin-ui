@@ -727,3 +727,142 @@ fn tiny_prices_speak_their_zeros() {
     assert_eq!(Locale::En.spoken("97,412.3"), None);
     assert_eq!(Locale::ZhHk.spoken("").as_deref(), Some("無數據"));
 }
+
+#[test]
+fn data_and_label_module_exports_match_core_helpers() {
+    use fin_ui::exports::{
+        FigureValue, FinanceExports, MetricKindInput, OwnedFinanceItem, PeriodInput,
+    };
+
+    assert_eq!(
+        FinanceExports::metric_figure(
+            MetricKindInput {
+                kind: MetricKind::Amount
+            },
+            Some(Unit::Trillion),
+            Some(1.5),
+        )
+        .unwrap(),
+        metric_figure(MetricKind::Amount, Some(Unit::Trillion), Some(1.5))
+    );
+    assert!(
+        FinanceExports::metric_figure(
+            MetricKindInput {
+                kind: MetricKind::Amount
+            },
+            None,
+            Some(1.0),
+        )
+        .is_err()
+    );
+
+    for locale in [Locale::En, Locale::ZhHans, Locale::ZhHant, Locale::ZhHk] {
+        assert_eq!(
+            FinanceExports::price_text(FigureValue(Some(12.345)), locale),
+            price_text(Some(12.345), locale)
+        );
+        assert_eq!(
+            FinanceExports::currency_text(FigureValue(Some(1.5e12)), locale),
+            currency_text(Some(1.5e12), locale)
+        );
+        assert_eq!(
+            FinanceExports::count_text(FigureValue(Some(999_999.0)), locale),
+            count_text(Some(999_999.0), locale)
+        );
+        assert_eq!(
+            FinanceExports::percent_text(FigureValue(Some(0.004)), locale),
+            percent_text(Some(0.004), locale)
+        );
+        // PeriodInput accepts StatementPeriod (with extra `metrics` field).
+        let period: PeriodInput = decode(&json!({
+            "periodEnd": "2026-09-30",
+            "periodType": "TTM",
+            "metrics": { "revenue": 100.0 }
+        }));
+        assert_eq!(
+            FinanceExports::period_text(period.clone(), locale),
+            period_text(&period.0, locale)
+        );
+        let values = vec![Some(100.0), Some(112.5)];
+        assert_eq!(
+            FinanceExports::rebased(values.clone(), 1),
+            rebased(&values, 1)
+        );
+        assert_eq!(
+            FinanceExports::relative_change(values.clone(), 1, locale),
+            relative_change(&values, 1, locale)
+        );
+        assert!(std::ptr::eq(
+            FinanceExports::finance_labels(locale),
+            labels(locale)
+        ));
+        assert_eq!(
+            FinanceExports::qualified_label("Revenue".into(), "HKD".into(), locale),
+            (labels(locale).qualified)("Revenue", "HKD")
+        );
+    }
+
+    // OwnedFinanceItem ignores Host envelope fields while validating props/snapshot.
+    let item: OwnedFinanceItem = decode(&json!({
+        "kind": "widget",
+        "specVersion": 1,
+        "id": "w_trend",
+        "rev": 1,
+        "state": "degraded",
+        "source": { "label": "Tool", "asOf": "2026-03-27" },
+        "component": "financial_trend",
+        "props": { "title": "Trend" },
+        "snapshot": {
+            "asOf": "2026-03-27",
+            "currency": "HKD",
+            "periods": [{ "periodEnd": "2025-12-31", "revenue": 1.5e12, "parentNetIncome": null }]
+        }
+    }));
+    assert_eq!(
+        FinanceExports::finance_tables(item.clone(), Locale::ZhHk),
+        finance_tables(item.as_item(), Locale::ZhHk)
+    );
+    assert_eq!(
+        FinanceExports::finance_missing_values(item.clone()),
+        finance_missing_values(item.as_item())
+    );
+}
+
+#[test]
+fn registry_exports_all_helper_functions_and_declarations() {
+    let registry = fin_ui::registry();
+    let specs = registry.module_specs();
+    let names: Vec<_> = specs
+        .iter()
+        .flat_map(|spec| spec.functions.iter().map(|f| f.name))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "formatFigure",
+            "formatDifference",
+            "formatPercentChange",
+            "formatChange",
+            "figureValue",
+            "metricFigure",
+            "priceText",
+            "currencyText",
+            "countText",
+            "percentText",
+            "periodText",
+            "rebased",
+            "relativeChange",
+            "financeTables",
+            "financeMissingValues",
+            "financeLabels",
+            "qualifiedLabel",
+        ]
+    );
+    let declarations = nsh_core::element::declarations(&registry, &[]);
+    for name in names {
+        assert!(
+            declarations.contains(&format!("export declare function {name}(")),
+            "missing declaration for {name}"
+        );
+    }
+}

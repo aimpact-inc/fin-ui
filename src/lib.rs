@@ -7,6 +7,7 @@ pub mod base;
 pub mod cards;
 pub mod charts;
 pub mod core;
+pub mod exports;
 
 use nsh_core::prelude::*;
 
@@ -99,4 +100,5 @@ fn native(registry: &mut Registry) {
     registry.register::<MoneyFlow>();
     registry.register::<Intraday>();
     registry.register::<DividendHistory>();
+    registry.module::<exports::FinanceExports>();
 }
