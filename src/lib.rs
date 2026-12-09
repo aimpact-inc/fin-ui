@@ -34,7 +34,10 @@ pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
 };
-pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
+pub use crate::charts::kline::{
+    KLine, KLineIndicator, KLineOverlay, KLinePaneKind, KLinePaneSpec, KLineProps, KLineSession,
+};
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
@@ -52,6 +55,7 @@ fn native(registry: &mut Registry) {
     registry.register::<ValuationSensitivityCard>();
     registry.register::<CryptoQuote>();
     registry.register::<Sankey>();
+    registry.register::<Heatmap>();
     registry.register::<PriceChart>();
     registry.register::<PriceTrendChart>();
     registry.register::<RelativeTrendChart>();

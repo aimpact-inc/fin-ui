@@ -1,7 +1,7 @@
 import { mount, Scroll, Text, View } from "nsh";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
-  ChangeListCard, CryptoQuote, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
+  ChangeListCard, CryptoQuote, EventTimelineCard, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures.ts";
@@ -99,6 +99,28 @@ const PERP_PANES = [
   { key: "openInterest", label: "持仓量", kind: "line" },
 ] as const;
 
+const ASSETS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
+
+/** Daily return correlation, as `core::stats::correlation_matrix` and `correlation_grid` give it. */
+const CORRELATION = [
+  [1, 0.86, 0.78, 0.71, 0.58, 0.66],
+  [0.86, 1, 0.81, 0.74, 0.55, 0.62],
+  [0.78, 0.81, 1, 0.64, 0.49, 0.6],
+  [0.71, 0.74, 0.64, 1, 0.46, 0.52],
+  [0.58, 0.55, 0.49, 0.46, 1, 0.41],
+  [0.66, 0.62, 0.6, 0.52, 0.41, 1],
+];
+
+const SECTORS = ["电子", "医药生物", "银行", "食品饮料", "有色金属"];
+const PERIODS = ["1月", "3月", "6月", "今年", "1年"];
+const SECTOR_RETURNS = [
+  [3.42, 8.15, 12.6, 18.3, 24.7],
+  [-1.25, -4.8, -2.1, 1.35, -6.4],
+  [0.8, 2.45, 5.9, 9.2, 14.1],
+  [-2.6, -5.35, -8.7, null, -12.3],
+  [5.1, 11.8, 19.4, 26.5, 31.2],
+];
+
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
@@ -164,6 +186,20 @@ function App() {
             locale={locale}
             currency="CNY"
             showPercent
+          />
+        </Frame>
+        <Frame title="收益相关性 · 日度" asOf="2026-12-08">
+          <Heatmap rows={ASSETS} columns={ASSETS} values={CORRELATION} kind="per_share" extent={1} locale={locale} />
+        </Frame>
+        <Frame title="行业涨跌幅" asOf="2026-12-08">
+          <Heatmap
+            rows={SECTORS}
+            columns={PERIODS}
+            values={SECTOR_RETURNS}
+            kind="percent"
+            extremes
+            spreadLabel="区间差"
+            locale={locale}
           />
         </Frame>
         <Frame title="K 线" asOf={trend.snapshot.asOf}>
