@@ -21,7 +21,7 @@ function Frame(props: { title: string; asOf?: string; children?: JSX.Element }) 
     <View class="gap-3 rounded-xl border border-border bg-card p-4">
       <Text class="text-sm font-semibold text-card-foreground">{props.title}</Text>
       {props.children}
-      {props.asOf ? <Text class="text-xs text-muted-foreground">数据截至 {props.asOf}</Text> : null}
+      {props.asOf ? <AsOf date={props.asOf} locale={locale} /> : null}
     </View>
   );
 }

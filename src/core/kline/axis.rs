@@ -96,6 +96,15 @@ impl UtcDateTime {
         })
     }
 
+    /// The reader's form, to the minute: `2026-12-04 08:00 UTC`.
+    #[must_use]
+    pub fn minute_text(self) -> String {
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02} UTC",
+            self.year, self.month, self.day, self.hour, self.minute
+        )
+    }
+
     /// The date and time `secs` seconds after 1970-01-01T00:00:00Z.
     pub fn from_unix_seconds(secs: i64) -> Self {
         let days = secs.div_euclid(DAY);
