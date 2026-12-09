@@ -50,11 +50,14 @@ fn position(
         .child(share_bar(
             h.weight_percent / heaviest * 100.0,
             "bg-chart-1",
-            "w-10",
+            "w-8 shrink-0",
         ))
         .child(
             text(percent_text(Some(h.weight_percent), locale))
-                .app_class(cls("w-11 text-right text-sm tabular-nums text-foreground")),
+                .number_of_lines(1)
+                .app_class(cls(
+                    "w-12 shrink-0 text-right text-sm tabular-nums text-foreground",
+                )),
         );
     let gain_rate = format_percent_change_in(h.gain_percent, l);
     let mut cells = vec![
