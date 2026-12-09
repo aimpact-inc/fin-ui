@@ -2,4 +2,5 @@
 
 pub mod finance;
 pub mod kline;
+pub mod portfolio;
 pub mod sankey;

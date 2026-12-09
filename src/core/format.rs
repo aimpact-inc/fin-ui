@@ -403,6 +403,31 @@ pub fn format_figure(figure: Figure, locale: Locale) -> String {
     )
 }
 
+/// Formats a sum of money in ones of its currency, as a statement shows it: never shortened, grouped, always two
+/// decimals (`8,412.60`). `signed` writes a `+` before a gain, as a gain or loss column does; a loss always has its
+/// `−`. Missing is [`NO_VALUE`].
+#[must_use]
+pub fn format_money(value: Option<f64>, signed: bool, locale: Locale) -> String {
+    let Some(value) = value else {
+        return NO_VALUE.to_owned();
+    };
+    let cents = to_fixed_number(value.abs(), 2);
+    let sign = if value < 0.0 && cents > 0.0 {
+        "−"
+    } else if signed && cents > 0.0 {
+        "+"
+    } else {
+        ""
+    };
+    let digits = format_number(cents, locale);
+    let padded = match digits.split_once('.') {
+        Some((_, fraction)) if fraction.len() == 1 => format!("{digits}0"),
+        Some(_) => digits,
+        None => format!("{digits}.00"),
+    };
+    format!("{sign}{padded}")
+}
+
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]
 /// (`formatDifference` in `byok-sdk`).
 ///
@@ -455,6 +480,17 @@ pub fn format_change(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn money_keeps_two_decimals_and_is_never_shortened() {
+        let m = |v, signed| super::format_money(v, signed, Locale::ZhHans);
+        assert_eq!(m(Some(1_286_420.35), false), "1,286,420.35");
+        assert_eq!(m(Some(8412.6), true), "+8,412.60");
+        assert_eq!(m(Some(-11284.664), true), "−11,284.66");
+        assert_eq!(m(Some(90_049.0), false), "90,049.00");
+        assert_eq!(m(Some(-0.001), true), "0.00");
+        assert_eq!(m(None, true), "");
+    }
     use super::*;
 
     #[test]

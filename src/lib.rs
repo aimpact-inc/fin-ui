@@ -18,6 +18,13 @@ pub use crate::cards::event_timeline::{
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
+pub use crate::cards::portfolio::allocation::{Allocation, AllocationProps};
+pub use crate::cards::portfolio::cashflow::{CashflowList, CashflowListProps};
+pub use crate::cards::portfolio::contribution::{Contribution, ContributionProps};
+pub use crate::cards::portfolio::holdings::{Holdings, HoldingsProps};
+pub use crate::cards::portfolio::rebalance::{Rebalance, RebalanceProps};
+pub use crate::cards::portfolio::risk::{RiskPanel, RiskPanelProps};
+pub use crate::cards::portfolio::summary::{PortfolioSummary, PortfolioSummaryProps};
 pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
@@ -27,6 +34,7 @@ pub use crate::charts::finance::{
     StatementChart,
 };
 pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
@@ -48,4 +56,13 @@ fn native(registry: &mut Registry) {
     registry.register::<FinancialTrendChart>();
     registry.register::<StatementChart>();
     registry.register::<PeerComparisonChart>();
+    registry.register::<PortfolioSummary>();
+    registry.register::<Allocation>();
+    registry.register::<Holdings>();
+    registry.register::<Contribution>();
+    registry.register::<RiskPanel>();
+    registry.register::<Rebalance>();
+    registry.register::<CashflowList>();
+    registry.register::<NavChart>();
+    registry.register::<YieldCurve>();
 }
