@@ -22,8 +22,9 @@ pub use derivatives::{
 };
 pub use donut::{DonutConfig, DonutSlice, donut_layout};
 pub use heatmap::{
-    HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, Rgb, RowExtremes, blend,
-    contrast_ratio, correlation_grid, ink_on, relative_luminance, row_extremes, row_spread,
+    HEAT_LEVELS, HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, Rgb, RowExtremes, VenueFunding,
+    blend, contrast_ratio, correlation_grid, funding_grid, ink_on, relative_luminance,
+    row_extremes, row_spread,
 };
 pub use sankey::{
     SankeyConfig, SankeyLayout, SankeyLink, SankeyLinkInput, SankeyNode, sankey_layout,

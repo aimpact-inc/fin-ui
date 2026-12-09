@@ -1217,6 +1217,8 @@ pub struct FundingLabels {
     pub interval: fn(u16) -> String,
     /// A percentile rank `0..=100`: `92nd percentile`.
     pub percentile: fn(u8) -> String,
+    /// The heading of a funding matrix's column of each asset's gap between its highest and lowest venue rate.
+    pub spread: &'static str,
 }
 
 fn en_interval(hours: u16) -> String {
@@ -1254,6 +1256,7 @@ static EN_FUNDING: FundingLabels = FundingLabels {
     distribution: "Funding rate distribution",
     interval: en_interval,
     percentile: en_percentile,
+    spread: "Spread",
 };
 
 static ZH_HANS_FUNDING: FundingLabels = FundingLabels {
@@ -1264,6 +1267,7 @@ static ZH_HANS_FUNDING: FundingLabels = FundingLabels {
     distribution: "资金费率分布",
     interval: zh_hans_interval,
     percentile: zh_percentile,
+    spread: "费率差",
 };
 
 // zh-HK uses the same funding terms.
@@ -1275,6 +1279,7 @@ static ZH_HANT_FUNDING: FundingLabels = FundingLabels {
     distribution: "資金費率分佈",
     interval: zh_hant_interval,
     percentile: zh_percentile,
+    spread: "費率差",
 };
 
 /// Looks up the funding labels for a display locale.

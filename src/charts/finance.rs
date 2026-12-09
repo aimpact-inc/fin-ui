@@ -67,7 +67,7 @@ pub fn price_caption(currency: &str, basis: Option<AdjustmentBasis>, locale: Loc
 /// A series by name, so none depends on its color alone; a dashed one is a benchmark.
 pub(super) struct LegendEntry {
     pub(super) label: String,
-    pub(super) color: usize,
+    pub(super) color: &'static str,
     pub(super) dashed: bool,
     pub(super) delta: Option<(String, &'static str, Option<SharedString>)>,
 }
@@ -79,7 +79,7 @@ pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
             entries
                 .into_iter()
                 .map(|e| {
-                    let swatch = series(e.color);
+                    let swatch = e.color;
                     let mark =
                         view()
                             .app_class(cls("flex-row gap-0.5"))
@@ -157,7 +157,7 @@ pub(super) fn nan(values: impl IntoIterator<Item = Option<f64>>) -> Vec<f64> {
 }
 
 /// The runs of values between gaps, each its own line (a line would join the points around a gap).
-fn runs(values: &[Option<f64>]) -> Vec<Vec<(usize, f64)>> {
+pub(crate) fn runs(values: &[Option<f64>]) -> Vec<Vec<(usize, f64)>> {
     let mut found = Vec::new();
     let mut run = Vec::new();
     for (i, v) in values.iter().enumerate() {
@@ -322,7 +322,7 @@ pub fn RelativeTrendChart(props: RelativeTrendChartProps, _cx: Scope<NoEvent>) -
                         } else {
                             x.name.to_string()
                         },
-                        color: i,
+                        color: series(i),
                         dashed: benchmark,
                         delta: Some((
                             delta.text.clone(),
@@ -409,13 +409,13 @@ pub fn FinancialTrendChart(
                 .child(legend(vec![
                     LegendEntry {
                         label: columns.revenue.into(),
-                        color: 0,
+                        color: series(0),
                         dashed: false,
                         delta: None,
                     },
                     LegendEntry {
                         label: columns.parent_net_income.into(),
-                        color: 1,
+                        color: series(1),
                         dashed: false,
                         delta: None,
                     },
@@ -450,7 +450,7 @@ pub fn FinancialTrendChart(
 const LINE_HEIGHT: f32 = 32.0;
 
 /// The current period in the first chart color, the comparison period in the fifth.
-const fn period_color(index: usize) -> usize {
+pub(crate) const fn period_color(index: usize) -> usize {
     if index == 0 { 0 } else { 4 }
 }
 
@@ -509,7 +509,7 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                         },
                         locale,
                     ),
-                    color: period_color(i),
+                    color: series(period_color(i)),
                     dashed: false,
                     delta: None,
                 })
@@ -743,7 +743,7 @@ const PANES: [PriceIndicator; 4] = [
     PriceIndicator::None,
 ];
 
-const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
+pub(crate) const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
     match o {
         PriceOverlay::Ma => KLineOverlay::Ma,
         PriceOverlay::Ema => KLineOverlay::Ema,
@@ -752,7 +752,7 @@ const fn overlay_of(o: PriceOverlay) -> KLineOverlay {
     }
 }
 
-const fn pane_of(i: PriceIndicator) -> KLineIndicator {
+pub(crate) const fn pane_of(i: PriceIndicator) -> KLineIndicator {
     match i {
         PriceIndicator::Macd => KLineIndicator::Macd,
         PriceIndicator::Rsi => KLineIndicator::Rsi,

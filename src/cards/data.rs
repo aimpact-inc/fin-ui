@@ -18,8 +18,8 @@ pub use derivatives::{
 };
 pub use funding::{
     FundingBasis, FundingClock, FundingDistributionModel, FundingRateModel, basis_text,
-    funding_clock_model, funding_distribution_model, funding_rate_model, funding_rate_text,
-    rate_in,
+    funding_clock_model, funding_distribution_model, funding_matrix_grid, funding_rate_model,
+    funding_rate_text, rate_in,
 };
 pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{

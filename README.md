@@ -37,4 +37,4 @@ FIN_UI_BLESS=1 cargo test --test spec_package
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

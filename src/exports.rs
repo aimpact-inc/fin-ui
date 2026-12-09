@@ -6,14 +6,15 @@
 use nsh_core::element::{
     JsError, JsHost, JsIn, JsKind, JsOwned, JsRaw, JsValue, PropError, TsTypes,
 };
-use nsh_core::prelude::{PropEnum, SharedString, module};
+use nsh_core::prelude::{JsObject, PropEnum, SharedString, module};
 
-use crate::base::Locale;
+use crate::base::{Locale, PriceConvention};
 use crate::cards::data::{self, DataCell, DataTableModel, FinanceItem, RebasedChange};
 use crate::cards::labels::{
     self, ColumnLabels, ComponentLabels, EventLabels, FinanceLabels, IndicatorLabels, PeriodLabels,
     ReportLabels,
 };
+use crate::cards::print::{self, ChartSvgOptions};
 use crate::cards::spec::*;
 use crate::core::format::{self, AmountUnit, Comparison, Delta, Direction, Figure, Measure};
 
@@ -71,6 +72,11 @@ fn set_measure(host: &dyn JsHost, obj: JsRaw, measure: Measure) -> Result<(), Pr
             host.set_field(obj, "decimals", host.new_number(decimals.into()))?;
             "quantity"
         }
+        Measure::Rate { places } => {
+            host.set_field(obj, "places", host.new_number(places.into()))?;
+            "rate"
+        }
+        Measure::Points => "points",
     };
     host.set_field(obj, "kind", host.new_string(kind)?)?;
     Ok(())
@@ -151,7 +157,7 @@ impl JsValue for Measure {
         types.declare("Measure", |types| {
             let unit = Unit::ts_type(types);
             format!(
-                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }};"
+                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"points\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }}\n  | {{ kind: \"rate\"; places: number }};"
             )
         })
     }
@@ -172,9 +178,13 @@ impl JsValue for Measure {
             "quantity" => Self::Quantity {
                 decimals: read_digits(value, "decimals", 0..=100)?,
             },
+            "rate" => Self::Rate {
+                places: read_digits(value, "places", 0..=100)?,
+            },
+            "points" => Self::Points,
             _ => {
                 return Err(PropError(format!(
-                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\", got {kind:?}"
+                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\" | \"rate\" | \"points\", got {kind:?}"
                 )));
             }
         })
@@ -1030,5 +1040,107 @@ impl FinanceExports {
     /// Formats `label` qualified by `qualifier` in `locale` (e.g. `"Revenue (HKD)"` / `"营业收入（HKD）"`).
     pub fn qualified_label(label: SharedString, qualifier: SharedString, locale: Locale) -> String {
         (labels::labels(locale).qualified)(&label, &qualifier)
+    }
+
+    /// Draws a chart item (`price_chart`, `price_trend`, `relative_trend`, `financial_trend`, `statement_chart` or
+    /// `peer_comparison`) as a self-contained SVG document for print. Throws for any other component, an
+    /// out-of-range width or a snapshot the chart cannot draw.
+    pub fn render_chart_svg(
+        item: OwnedFinanceItem,
+        options: ChartSvgOptionsInput,
+    ) -> Result<String, JsError> {
+        print::render_chart_svg(item.as_item(), &options.into_options()?)
+            .map_err(|error| JsError::Type(error.to_string()))
+    }
+}
+
+/// Colors of a print chart; each one left out keeps the light gallery default.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct ChartPaletteInput {
+    /// Fill behind the chart; transparent when left out.
+    #[prop(skip_none)]
+    pub background: Option<SharedString>,
+    /// Primary text.
+    #[prop(skip_none)]
+    pub foreground: Option<SharedString>,
+    /// Secondary text, ticks and the zero line.
+    #[prop(skip_none)]
+    pub muted_foreground: Option<SharedString>,
+    /// Grid lines.
+    #[prop(skip_none)]
+    pub border: Option<SharedString>,
+    /// The five series colors `chart-1` to `chart-5`.
+    #[prop(skip_none)]
+    pub chart: Option<Vec<SharedString>>,
+    /// The `price-up` token.
+    #[prop(skip_none)]
+    pub price_up: Option<SharedString>,
+    /// The `price-down` token.
+    #[prop(skip_none)]
+    pub price_down: Option<SharedString>,
+}
+
+/// How `renderChartSvg` draws.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct ChartSvgOptionsInput {
+    /// The language of the figures and chrome.
+    pub locale: Locale,
+    /// Width in CSS pixels (240 to 4096, 712 by default); the height follows from the chart.
+    #[prop(skip_none)]
+    pub width: Option<f64>,
+    /// Which color a rise takes; the locale's by default.
+    #[prop(skip_none)]
+    pub convention: Option<PriceConvention>,
+    /// Colors; the light gallery theme by default.
+    #[prop(skip_none)]
+    pub palette: Option<ChartPaletteInput>,
+    /// The CSS font family of all text.
+    #[prop(skip_none)]
+    pub font_family: Option<SharedString>,
+    /// What screen readers say of the chart; the component's localized name by default.
+    #[prop(skip_none)]
+    pub label: Option<SharedString>,
+}
+
+impl ChartSvgOptionsInput {
+    /// The renderer's options, the defaults filling what is left out.
+    ///
+    /// # Errors
+    ///
+    /// A palette whose `chart` does not hold exactly five colors.
+    pub fn into_options(self) -> Result<ChartSvgOptions, JsError> {
+        let mut options = ChartSvgOptions::new(self.locale);
+        if let Some(width) = self.width {
+            options.width = width;
+        }
+        options.convention = self.convention;
+        if let Some(family) = self.font_family {
+            options.font_family = family.to_string();
+        }
+        options.label = self.label.map(|l| l.to_string());
+        if let Some(p) = self.palette {
+            let palette = &mut options.palette;
+            let set = |slot: &mut String, value: Option<SharedString>| {
+                if let Some(v) = value {
+                    *slot = v.to_string();
+                }
+            };
+            palette.background = p.background.map(|b| b.to_string());
+            set(&mut palette.foreground, p.foreground);
+            set(&mut palette.muted_foreground, p.muted_foreground);
+            set(&mut palette.border, p.border);
+            set(&mut palette.price_up, p.price_up);
+            set(&mut palette.price_down, p.price_down);
+            if let Some(chart) = p.chart {
+                let chart: [SharedString; 5] =
+                    chart.try_into().map_err(|c: Vec<SharedString>| {
+                        JsError::Type(format!("palette.chart needs 5 colors, got {}", c.len()))
+                    })?;
+                palette.chart = chart.map(|c| c.to_string());
+            }
+        }
+        Ok(options)
     }
 }
