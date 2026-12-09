@@ -7,6 +7,7 @@
 
 use std::fmt;
 
+pub mod derivatives;
 pub mod donut;
 pub mod sankey;
 pub mod scale;
@@ -14,6 +15,9 @@ pub mod treemap;
 pub mod valuation_band;
 pub mod waterfall;
 
+pub use derivatives::{
+    DrawdownInterval, MarginLevel, MarginThresholds, drawdown_interval, margin_level, period_start,
+};
 pub use donut::{DonutConfig, DonutSlice, donut_layout};
 pub use sankey::{
     SankeyConfig, SankeyLayout, SankeyLink, SankeyLinkInput, SankeyNode, sankey_layout,

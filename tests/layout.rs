@@ -1084,3 +1084,55 @@ mod valuation_band_tests {
         ));
     }
 }
+
+mod derivatives_tests {
+    use fin_ui::core::layout::{
+        MarginLevel, MarginThresholds, drawdown_interval, margin_level, period_start,
+    };
+    use fin_ui::core::stats::{Date, ReturnSeries, StatsError, max_drawdown};
+
+    fn dates(isos: &[&str]) -> Vec<Date> {
+        isos.iter().map(|d| Date::from_iso(d).unwrap()).collect()
+    }
+
+    #[test]
+    fn margin_level_turns_at_each_threshold() {
+        let t = MarginThresholds::default();
+        assert_eq!((t.warning, t.danger), (50.0, 80.0));
+        assert_eq!(margin_level(49.99, t), MarginLevel::Normal);
+        assert_eq!(margin_level(50.0, t), MarginLevel::Warning);
+        assert_eq!(margin_level(80.0, t), MarginLevel::Danger);
+    }
+
+    #[test]
+    fn period_start_keeps_the_trailing_days_through_the_last_date() {
+        let d = dates(&["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-08"]);
+        assert_eq!(period_start(&d, Some(7)), 2);
+        assert_eq!(period_start(&d, Some(1)), 3);
+        assert_eq!(period_start(&d, None), 0);
+    }
+
+    #[test]
+    fn drawdown_interval_is_max_drawdown_peak_to_trough_on_the_values() {
+        let d = dates(&[
+            "2026-12-01",
+            "2026-12-02",
+            "2026-12-03",
+            "2026-12-04",
+            "2026-12-05",
+        ]);
+        let values = [100.0, 120.0, 90.0, 110.0, 96.0];
+        let interval = drawdown_interval(&d, &values).unwrap().unwrap();
+        assert_eq!((interval.peak, interval.trough), (1, 2));
+        // The same depth core::stats reports for the value-to-value returns.
+        let returns = vec![0.0, 0.2, -0.25, 110.0 / 90.0 - 1.0, 96.0 / 110.0 - 1.0];
+        let stats = max_drawdown(&ReturnSeries::new(d.clone(), returns).unwrap()).unwrap();
+        assert_eq!(interval.value, stats.value);
+
+        assert_eq!(drawdown_interval(&d, &[1.0, 2.0, 3.0, 3.0, 4.0]), Ok(None));
+        assert_eq!(
+            drawdown_interval(&d, &[1.0, -2.0, -3.0, 3.0, 4.0]),
+            Err(StatsError::NonPositiveWealth { index: 1 })
+        );
+    }
+}

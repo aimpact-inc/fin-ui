@@ -628,3 +628,158 @@ pub const fn disclosures(locale: Locale) -> &'static DisclosureLabels {
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_DISCLOSURES,
     }
 }
+
+use super::spec::{PerformancePeriod, PositionSide};
+
+/// Localized derivatives labels: position columns and sides, margin figures and the performance curve.
+#[derive(Debug)]
+pub struct DerivativesLabels {
+    pub market: &'static str,
+    pub side: &'static str,
+    pub size: &'static str,
+    pub position_value: &'static str,
+    pub entry_price: &'static str,
+    pub mark_price: &'static str,
+    pub pnl_roe: &'static str,
+    pub liquidation_price: &'static str,
+    pub margin: &'static str,
+    pub funding: &'static str,
+    pub long: &'static str,
+    pub short: &'static str,
+    pub equity: &'static str,
+    pub unrealized_pnl: &'static str,
+    pub maintenance_margin: &'static str,
+    pub available_balance: &'static str,
+    pub margin_usage: &'static str,
+    pub account_value: &'static str,
+    pub pnl: &'static str,
+    pub week: &'static str,
+    pub month: &'static str,
+    pub quarter: &'static str,
+    pub all: &'static str,
+    pub max_drawdown: &'static str,
+}
+
+impl DerivativesLabels {
+    /// The label of a position side.
+    #[must_use]
+    pub const fn side(&self, side: PositionSide) -> &'static str {
+        match side {
+            PositionSide::Long => self.long,
+            PositionSide::Short => self.short,
+        }
+    }
+
+    /// The label of a performance period.
+    #[must_use]
+    pub const fn period(&self, period: PerformancePeriod) -> &'static str {
+        match period {
+            PerformancePeriod::Week => self.week,
+            PerformancePeriod::Month => self.month,
+            PerformancePeriod::Quarter => self.quarter,
+            PerformancePeriod::All => self.all,
+        }
+    }
+}
+
+static EN_DERIVATIVES: DerivativesLabels = DerivativesLabels {
+    market: "Market",
+    side: "Side",
+    size: "Size",
+    position_value: "Value",
+    entry_price: "Entry",
+    mark_price: "Mark",
+    pnl_roe: "PNL (ROE)",
+    liquidation_price: "Liq. price",
+    margin: "Margin",
+    funding: "Funding",
+    long: "Long",
+    short: "Short",
+    equity: "Equity",
+    unrealized_pnl: "Unrealized PNL",
+    maintenance_margin: "Maintenance margin",
+    available_balance: "Available",
+    margin_usage: "Margin usage",
+    account_value: "Account value",
+    pnl: "PNL",
+    week: "7D",
+    month: "30D",
+    quarter: "90D",
+    all: "All",
+    max_drawdown: "Max drawdown",
+};
+
+static ZH_HANS_DERIVATIVES: DerivativesLabels = DerivativesLabels {
+    market: "市场",
+    side: "方向",
+    size: "数量",
+    position_value: "仓位价值",
+    entry_price: "开仓价",
+    mark_price: "标记价",
+    pnl_roe: "未实现盈亏（回报率）",
+    liquidation_price: "强平价",
+    margin: "保证金",
+    funding: "资金费",
+    long: "多头",
+    short: "空头",
+    equity: "账户权益",
+    unrealized_pnl: "未实现盈亏",
+    maintenance_margin: "维持保证金",
+    available_balance: "可用余额",
+    margin_usage: "保证金使用率",
+    account_value: "账户价值",
+    pnl: "盈亏",
+    week: "7天",
+    month: "30天",
+    quarter: "90天",
+    all: "全部",
+    max_drawdown: "最大回撤",
+};
+
+const ZH_HANT_DERIVATIVES: DerivativesLabels = DerivativesLabels {
+    market: "市場",
+    side: "方向",
+    size: "數量",
+    position_value: "倉位價值",
+    entry_price: "開倉價",
+    mark_price: "標記價",
+    pnl_roe: "未實現盈虧（報酬率）",
+    liquidation_price: "強平價",
+    margin: "保證金",
+    funding: "資金費",
+    long: "多頭",
+    short: "空頭",
+    equity: "帳戶權益",
+    unrealized_pnl: "未實現盈虧",
+    maintenance_margin: "維持保證金",
+    available_balance: "可用餘額",
+    margin_usage: "保證金使用率",
+    account_value: "帳戶價值",
+    pnl: "盈虧",
+    week: "7天",
+    month: "30天",
+    quarter: "90天",
+    all: "全部",
+    max_drawdown: "最大回撤",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_DERIVATIVES: DerivativesLabels = DerivativesLabels {
+    pnl_roe: "未實現盈虧（回報率）",
+    long: "好倉",
+    short: "淡倉",
+    equity: "賬戶權益",
+    account_value: "賬戶價值",
+    ..ZH_HANT_DERIVATIVES
+};
+
+/// Looks up the derivatives labels for a display locale.
+#[must_use]
+pub const fn derivatives(locale: Locale) -> &'static DerivativesLabels {
+    match locale {
+        Locale::En => &EN_DERIVATIVES,
+        Locale::ZhHans => &ZH_HANS_DERIVATIVES,
+        Locale::ZhHant => &ZH_HANT_DERIVATIVES,
+        Locale::ZhHk => &ZH_HK_DERIVATIVES,
+    }
+}

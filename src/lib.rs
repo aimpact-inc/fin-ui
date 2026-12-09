@@ -29,6 +29,11 @@ pub use crate::charts::finance::{
 pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
+// Derivatives account views.
+pub use crate::cards::margin_summary::{MarginSummary, MarginSummaryProps};
+pub use crate::cards::position_table::{PositionTable, PositionTableProps};
+pub use crate::charts::performance::{PerformanceChart, PerformanceChartProps};
+
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
 fn native(registry: &mut Registry) {
@@ -48,4 +53,9 @@ fn native(registry: &mut Registry) {
     registry.register::<FinancialTrendChart>();
     registry.register::<StatementChart>();
     registry.register::<PeerComparisonChart>();
+
+    // Derivatives account views.
+    registry.register::<PositionTable>();
+    registry.register::<MarginSummary>();
+    registry.register::<PerformanceChart>();
 }

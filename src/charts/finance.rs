@@ -115,7 +115,7 @@ fn legend(entries: Vec<LegendEntry>) -> View {
 }
 
 /// The x axis over dates: the first and the last.
-fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
+pub(crate) fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
     let last = dates.len().saturating_sub(1) as f64;
     plot_axis()
         .tick_values(Some(vec![0.0, last]))
@@ -125,7 +125,7 @@ fn date_axis(dates: Vec<SharedString>) -> impl IntoElement {
         .label_class(owned(format!("pt-2 {TICK}")))
 }
 
-fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoElement {
+pub(crate) fn right_axis(format: impl Fn(f64) -> String + 'static) -> impl IntoElement {
     plot_axis()
         .placement(AxisPlacement::Right)
         .ticks(Some(4))
@@ -147,7 +147,7 @@ fn band(
     Scale::Band(b)
 }
 
-fn key(name: &'static str) -> Option<RowAccessor> {
+pub(crate) fn key(name: &'static str) -> Option<RowAccessor> {
     Some(RowAccessor::Key(name.into()))
 }
 

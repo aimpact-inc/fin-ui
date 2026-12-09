@@ -6,6 +6,7 @@
 //! optional members use `skip_none` to omit absent values.
 
 mod companies;
+mod derivatives;
 mod limits;
 mod props;
 mod snapshots;
@@ -14,6 +15,7 @@ mod valuation;
 mod wire;
 
 pub use companies::*;
+pub use derivatives::*;
 pub use limits::*;
 pub use props::*;
 pub use snapshots::*;
