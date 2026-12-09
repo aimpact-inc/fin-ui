@@ -267,14 +267,23 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 }));
             let places = price_places(&chosen.rows);
             let mut lines: Vec<AnyElement> = Vec::new();
+            // The price goes above the first strike at or past it, or under the last row when every strike is below
+            // it, so it shows whether it falls between strikes, on one, or outside the chain.
+            let at = chosen
+                .rows
+                .iter()
+                .position(|r| r.strike >= s.spot)
+                .unwrap_or(chosen.rows.len());
             for (i, row) in chosen.rows.iter().enumerate() {
-                lines.push(line(row, s.spot, shown, places, locale, convention).into_element());
-                let next = chosen.rows.get(i + 1).map(|r| r.strike);
-                if row.strike < s.spot && next.is_some_and(|n| n > s.spot) {
+                if i == at {
                     lines.push(
                         spot_line((w.spot)(&price_text(Some(s.spot), locale))).into_element(),
                     );
                 }
+                lines.push(line(row, s.spot, shown, places, locale, convention).into_element());
+            }
+            if at == chosen.rows.len() {
+                lines.push(spot_line((w.spot)(&price_text(Some(s.spot), locale))).into_element());
             }
             view()
                 .app_class(cls("gap-3"))

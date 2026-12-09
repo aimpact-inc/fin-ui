@@ -5,24 +5,30 @@
 //! NSH decodes both null and absence as `None`. Such members emit explicit null;
 //! optional members use `skip_none` to omit absent values.
 
+mod book;
 mod companies;
 mod crypto;
 mod derivatives;
+mod funding;
 mod limits;
 mod props;
 mod signals;
 mod snapshots;
+mod supply;
 mod trends;
 mod valuation;
 mod wire;
 
+pub use book::*;
 pub use companies::*;
 pub use crypto::*;
 pub use derivatives::*;
+pub use funding::*;
 pub use limits::*;
 pub use props::*;
 pub use signals::*;
 pub use snapshots::*;
+pub use supply::*;
 pub use trends::*;
 pub use valuation::*;
 pub use wire::Record;

@@ -498,7 +498,11 @@ pub fn strategy_legs(s: &StrategySnapshot) -> Vec<Leg> {
                 },
                 _ => Instrument::Underlying,
             },
-            quantity: l.quantity,
+            // The core counts every leg in contracts of `multiplier`; an underlying leg comes in shares.
+            quantity: match l.instrument {
+                LegInstrument::Underlying => l.quantity / s.multiplier,
+                _ => l.quantity,
+            },
             price: l.price,
             vol: Some(l.iv_percent.unwrap_or(s.vol_percent) / 100.0),
         })
@@ -783,6 +787,33 @@ pub fn StrategyPayoff(props: StrategyPayoffProps, _cx: Scope<NoEvent>) -> impl I
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cards::options::spec::StrategyLeg;
+
+    #[test]
+    fn a_covered_call_in_shares_has_a_capped_profit() {
+        let s = StrategySnapshot {
+            multiplier: 100.0,
+            legs: vec![
+                StrategyLeg {
+                    instrument: LegInstrument::Underlying,
+                    quantity: 100.0,
+                    price: 100.0,
+                    ..StrategyLeg::default()
+                },
+                StrategyLeg {
+                    instrument: LegInstrument::Call,
+                    strike: Some(110.0),
+                    quantity: -1.0,
+                    price: 2.0,
+                    ..StrategyLeg::default()
+                },
+            ],
+            ..StrategySnapshot::default()
+        };
+        let summary = strategy_summary(&strategy_legs(&s), s.multiplier);
+        assert_eq!(summary.max_profit, Some(1200.0));
+        assert_eq!(summary.breakevens, vec![98.0]);
+    }
 
     #[test]
     fn iv_interpolates_between_known_strikes() {

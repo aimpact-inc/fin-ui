@@ -1,14 +1,25 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
+mod book;
 mod derivatives;
+mod funding;
 mod quote;
 mod signals;
+mod supply;
 mod tables;
 
+pub use book::{
+    BookRowText, book_depth, book_row_text, distance_text, liquidation_bands, liquidation_size_text,
+};
 pub use derivatives::{
     MarginSummaryModel, PerformanceModel, PositionRow, amount_text, crypto_price_text,
     drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
     signed_amount,
+};
+pub use funding::{
+    FundingBasis, FundingClock, FundingDistributionModel, FundingRateModel, basis_text,
+    funding_clock_model, funding_distribution_model, funding_rate_model, funding_rate_text,
+    rate_in,
 };
 pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{
@@ -17,6 +28,9 @@ pub use tables::{
 };
 
 pub use signals::{bias_text, regime_inputs, signal_age_text, signal_value_text, snapshot_bias};
+pub use supply::{
+    SupplyModel, SupplyTierKind, SupplyTierText, UnlockRow, supply_model, unlock_rows,
+};
 
 use super::labels::labels;
 use super::spec::{
@@ -68,6 +82,18 @@ pub fn count_text(value: Option<f64>, locale: Locale) -> String {
 #[must_use]
 pub fn percent_text(value: Option<f64>, locale: Locale) -> String {
     format_figure(Figure::new(Measure::Percent, value), locale.format())
+}
+
+/// A percent computed by fin-ui (`16.4216…`) to two places (`16.42%`): a computed value carries every binary digit
+/// `Measure::Percent` would print. One under 0.01% stays unrounded so it reads `<0.01%`, not 0%.
+#[must_use]
+pub fn computed_percent_text(percent: f64, locale: Locale) -> String {
+    let shown = if percent.abs() < 0.01 {
+        percent
+    } else {
+        (percent * 100.0).round() / 100.0
+    };
+    percent_text(Some(shown), locale)
 }
 
 /// A relative change since the first level in a series.

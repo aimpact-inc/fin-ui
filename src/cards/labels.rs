@@ -1053,3 +1053,236 @@ pub const fn derivatives(locale: Locale) -> &'static DerivativesLabels {
         Locale::ZhHk => &ZH_HK_DERIVATIVES,
     }
 }
+
+use crate::core::book::Side as BookSide;
+
+/// Localized depth chart labels: the book's sides, its mid and spread, a level's fill summary and the liquidation
+/// band.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepthLabels {
+    pub bid: &'static str,
+    pub ask: &'static str,
+    pub mid: &'static str,
+    pub spread: &'static str,
+    pub from_mid: &'static str,
+    pub average_price: &'static str,
+    pub total: &'static str,
+    pub liquidation: &'static str,
+}
+
+impl DepthLabels {
+    /// The label of a book side.
+    #[must_use]
+    pub const fn side(&self, side: BookSide) -> &'static str {
+        match side {
+            BookSide::Bid => self.bid,
+            BookSide::Ask => self.ask,
+        }
+    }
+}
+
+static EN_DEPTH: DepthLabels = DepthLabels {
+    bid: "Bid",
+    ask: "Ask",
+    mid: "Mid",
+    spread: "Spread",
+    from_mid: "From mid",
+    average_price: "Avg. price",
+    total: "Total",
+    liquidation: "Est. liquidations",
+};
+
+static ZH_HANS_DEPTH: DepthLabels = DepthLabels {
+    bid: "买盘",
+    ask: "卖盘",
+    mid: "中间价",
+    spread: "价差",
+    from_mid: "距中间价",
+    average_price: "成交均价",
+    total: "累计",
+    liquidation: "预估强平",
+};
+
+const ZH_HANT_DEPTH: DepthLabels = DepthLabels {
+    bid: "買盤",
+    ask: "賣盤",
+    mid: "中間價",
+    spread: "價差",
+    from_mid: "距中間價",
+    average_price: "成交均價",
+    total: "累計",
+    liquidation: "預估強平",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_DEPTH: DepthLabels = DepthLabels {
+    liquidation: "預估強制平倉",
+    ..ZH_HANT_DEPTH
+};
+
+/// Looks up the depth chart labels for a display locale.
+#[must_use]
+pub const fn depth(locale: Locale) -> &'static DepthLabels {
+    match locale {
+        Locale::En => &EN_DEPTH,
+        Locale::ZhHans => &ZH_HANS_DEPTH,
+        Locale::ZhHant => &ZH_HANT_DEPTH,
+        Locale::ZhHk => &ZH_HK_DEPTH,
+    }
+}
+
+/// Localized token supply labels: the supply tiers, the token's values and the unlock schedule's columns. The
+/// schedule's date column reuses the lock-up expiry event label.
+#[derive(Debug)]
+pub struct SupplyLabels {
+    pub circulating: &'static str,
+    /// The tier unlocking within the window, given its length in days.
+    pub unlocking: fn(&str) -> String,
+    pub locked: &'static str,
+    pub market_cap: &'static str,
+    pub fully_diluted_value: &'static str,
+    pub total_supply: &'static str,
+    pub max_supply: &'static str,
+    pub recipient: &'static str,
+    pub amount: &'static str,
+    pub share_of_circulating: &'static str,
+}
+
+static EN_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "Circulating",
+    unlocking: |days| format!("Unlocks in {days}d"),
+    locked: "Locked",
+    market_cap: "Market cap",
+    fully_diluted_value: "FDV",
+    total_supply: "Total supply",
+    max_supply: "Max supply",
+    recipient: "Recipient",
+    amount: "Amount",
+    share_of_circulating: "% of circulating",
+};
+
+static ZH_HANS_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "流通",
+    unlocking: |days| format!("{days}天内解锁"),
+    locked: "锁定",
+    market_cap: "流通市值",
+    fully_diluted_value: "完全稀释估值",
+    total_supply: "总供应量",
+    max_supply: "最大供应量",
+    recipient: "接收方",
+    amount: "数量",
+    share_of_circulating: "占流通量",
+};
+
+const ZH_HANT_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "流通",
+    unlocking: |days| format!("{days}天內解鎖"),
+    locked: "鎖定",
+    market_cap: "流通市值",
+    fully_diluted_value: "完全稀釋估值",
+    total_supply: "總供應量",
+    max_supply: "最大供應量",
+    recipient: "接收方",
+    amount: "數量",
+    share_of_circulating: "佔流通量",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_SUPPLY: SupplyLabels = SupplyLabels {
+    fully_diluted_value: "全面攤薄估值",
+    ..ZH_HANT_SUPPLY
+};
+
+/// Looks up the token supply labels for a display locale.
+#[must_use]
+pub const fn supply(locale: Locale) -> &'static SupplyLabels {
+    match locale {
+        Locale::En => &EN_SUPPLY,
+        Locale::ZhHans => &ZH_HANS_SUPPLY,
+        Locale::ZhHant => &ZH_HANT_SUPPLY,
+        Locale::ZhHk => &ZH_HK_SUPPLY,
+    }
+}
+
+/// Localized funding labels: the current and predicted rates, the interval / annualized switch, a rate's percentile
+/// in its history, and what screen readers say of the two charts.
+#[derive(Debug)]
+pub struct FundingLabels {
+    pub current: &'static str,
+    pub predicted: &'static str,
+    pub annualized: &'static str,
+    pub history: &'static str,
+    pub distribution: &'static str,
+    /// The interval switch's label: `8h`.
+    pub interval: fn(u16) -> String,
+    /// A percentile rank `0..=100`: `92nd percentile`.
+    pub percentile: fn(u8) -> String,
+}
+
+fn en_interval(hours: u16) -> String {
+    format!("{hours}h")
+}
+
+fn en_percentile(rank: u8) -> String {
+    let suffix = match (rank % 10, rank % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{rank}{suffix} percentile")
+}
+
+fn zh_hans_interval(hours: u16) -> String {
+    format!("{hours}小时")
+}
+
+fn zh_hant_interval(hours: u16) -> String {
+    format!("{hours}小時")
+}
+
+fn zh_percentile(rank: u8) -> String {
+    format!("第 {rank} 百分位")
+}
+
+static EN_FUNDING: FundingLabels = FundingLabels {
+    current: "Current",
+    predicted: "Predicted",
+    annualized: "Annualized",
+    history: "Funding rate history",
+    distribution: "Funding rate distribution",
+    interval: en_interval,
+    percentile: en_percentile,
+};
+
+static ZH_HANS_FUNDING: FundingLabels = FundingLabels {
+    current: "当期",
+    predicted: "预测",
+    annualized: "年化",
+    history: "资金费率历史",
+    distribution: "资金费率分布",
+    interval: zh_hans_interval,
+    percentile: zh_percentile,
+};
+
+// zh-HK uses the same funding terms.
+static ZH_HANT_FUNDING: FundingLabels = FundingLabels {
+    current: "當期",
+    predicted: "預測",
+    annualized: "年化",
+    history: "資金費率歷史",
+    distribution: "資金費率分佈",
+    interval: zh_hant_interval,
+    percentile: zh_percentile,
+};
+
+/// Looks up the funding labels for a display locale.
+#[must_use]
+pub const fn funding(locale: Locale) -> &'static FundingLabels {
+    match locale {
+        Locale::En => &EN_FUNDING,
+        Locale::ZhHans => &ZH_HANS_FUNDING,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_FUNDING,
+    }
+}

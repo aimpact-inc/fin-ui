@@ -18,5 +18,7 @@ pub mod research;
 pub mod shareholding;
 pub mod signal_list;
 pub mod spec;
+pub mod token_supply;
+pub mod token_unlock;
 pub mod valuation_sensitivity;
 pub mod warrants;

@@ -75,6 +75,15 @@ pub use crate::charts::regime_quadrant::{RegimeQuadrant, RegimeQuadrantProps};
 pub use crate::cards::margin_summary::{MarginSummary, MarginSummaryProps};
 pub use crate::cards::position_table::{PositionTable, PositionTableProps};
 pub use crate::charts::performance::{PerformanceChart, PerformanceChartProps};
+// Token supply (#37).
+pub use crate::cards::token_supply::{TokenSupply, TokenSupplyProps};
+pub use crate::cards::token_unlock::{TokenUnlock, TokenUnlockProps};
+// Funding (#33).
+pub use crate::charts::funding::{
+    FundingDistribution, FundingDistributionProps, FundingRate, FundingRateProps,
+};
+// Order-book depth.
+pub use crate::charts::depth::{DepthChart, DepthChartProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
@@ -149,4 +158,14 @@ fn native(registry: &mut Registry) {
     registry.register::<IssuerVol>();
     registry.register::<CalledCbbc>();
     registry.register::<CalledCalendar>();
+
+    // Token supply (#37).
+    registry.register::<TokenSupply>();
+    registry.register::<TokenUnlock>();
+
+    // Funding (#33).
+    registry.register::<FundingRate>();
+    registry.register::<FundingDistribution>();
+    // Order-book depth.
+    registry.register::<DepthChart>();
 }
