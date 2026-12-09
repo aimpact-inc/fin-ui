@@ -1,16 +1,12 @@
 //! `<Holdings>`: a portfolio's positions with their weight, value, today's move, gain and a short trend.
 
-use nsh_base::plot::{Curve, line, plot};
-use nsh_core::{
-    element::{RowAccessor, Rows},
-    prelude::*,
-};
+use nsh_core::prelude::*;
 
 use super::labels::portfolio_labels;
 use super::spec::{Holding, HoldingsSnapshot};
 use super::{Side, figure, head, row, signed_percent, tone};
-use crate::base::{Locale, PriceConvention, direction_class, weight_bar};
-use crate::cards::common::{caption, classes, cls};
+use crate::base::{Locale, PriceConvention, direction_class, share_bar, trend_line};
+use crate::cards::common::{caption, cls};
 use crate::cards::data::percent_text;
 use crate::core::format::{format_money, format_percent_change_in};
 
@@ -24,37 +20,6 @@ pub struct HoldingsProps {
     pub locale: Prop<Locale>,
     /// Which color a gain takes; the locale's by default.
     pub convention: Prop<Option<PriceConvention>>,
-}
-
-/// A small line of recent closes, in the color of its move from the first to the last.
-fn sparkline(values: &[f64], convention: PriceConvention) -> AnyElement {
-    let change = match (values.first(), values.last()) {
-        (Some(a), Some(b)) => Some(b - a),
-        _ => None,
-    };
-    let color = direction_class(super::direction(change), convention).trim_start_matches("text-");
-    let rows = Rows::from_columns(
-        values.len(),
-        [
-            (
-                SharedString::from("i"),
-                (0..values.len()).map(|i| i as f64).collect(),
-            ),
-            (SharedString::from("v"), values.to_vec()),
-        ],
-    );
-    plot()
-        .data(rows)
-        .x(RowAccessor::key("i"))
-        .y(RowAccessor::key("v"))
-        .interactive(false)
-        .app_class(cls("h-6 w-16"))
-        .child(
-            line()
-                .curve(Curve::Linear)
-                .app_class(classes(format!("stroke-{color} stroke-2"))),
-        )
-        .into_element()
 }
 
 /// The columns' shares of the width: name, weight, value, today, gain, return, trend.
@@ -82,14 +47,17 @@ fn position(
     let weight = view()
         .app_class(cls("flex-row items-center gap-2"))
         // Against the heaviest position, so the differences show.
-        .child(weight_bar(
+        .child(share_bar(
             h.weight_percent / heaviest * 100.0,
             "bg-chart-1",
-            "w-10",
+            "w-8 shrink-0",
         ))
         .child(
             text(percent_text(Some(h.weight_percent), locale))
-                .app_class(cls("w-11 text-right text-sm tabular-nums text-foreground")),
+                .number_of_lines(1)
+                .app_class(cls(
+                    "w-12 shrink-0 text-right text-sm tabular-nums text-foreground",
+                )),
         );
     let gain_rate = format_percent_change_in(h.gain_percent, l);
     let mut cells = vec![
@@ -133,7 +101,7 @@ fn position(
             GROW[6],
             Side::End,
             match &h.trend {
-                Some(values) if values.len() > 1 => sparkline(values, convention),
+                Some(values) if values.len() > 1 => trend_line(values, false, convention),
                 _ => figure("", ""),
             },
         ));

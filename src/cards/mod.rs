@@ -10,6 +10,7 @@ pub mod labels;
 pub mod metric_compare;
 pub mod metric_table;
 pub mod portfolio;
+pub mod research;
 pub mod shareholding;
 pub mod spec;
 pub mod valuation_sensitivity;

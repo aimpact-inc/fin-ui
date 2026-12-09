@@ -19,7 +19,7 @@ use crate::cards::data::percent_text;
 use crate::core::format::{self, Direction, format_number};
 
 /// One color per part, in order: the five chart tokens, then the muted foreground.
-pub(crate) const PARTS: [&str; 6] = [
+pub const PARTS: [&str; 6] = [
     "chart-1",
     "chart-2",
     "chart-3",
@@ -29,19 +29,19 @@ pub(crate) const PARTS: [&str; 6] = [
 ];
 
 /// The color token of part `index`.
-pub(crate) fn part(index: usize) -> &'static str {
+pub fn part(index: usize) -> &'static str {
     PARTS[index % PARTS.len()]
 }
 
 /// Which side of its column a cell keeps to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Side {
+pub enum Side {
     Start,
     End,
 }
 
 /// A table line of cells, each `(share of the width, side, content)`, over a thin rule.
-pub(crate) fn row(cells: Vec<(f32, Side, AnyElement)>, header: bool) -> View {
+pub fn row(cells: Vec<(f32, Side, AnyElement)>, header: bool) -> View {
     view()
         .app_class(cls(if header {
             "flex-row items-center gap-3 border-b border-border pb-1.5"
@@ -66,7 +66,7 @@ pub(crate) fn row(cells: Vec<(f32, Side, AnyElement)>, header: bool) -> View {
 }
 
 /// A column header.
-pub(crate) fn head(label: impl Into<SharedString>) -> AnyElement {
+pub fn head(label: impl Into<SharedString>) -> AnyElement {
     text(label.into())
         .number_of_lines(1)
         .app_class(cls("text-xs font-medium text-muted-foreground"))
@@ -74,7 +74,7 @@ pub(crate) fn head(label: impl Into<SharedString>) -> AnyElement {
 }
 
 /// A figure in tabular digits, with `class` for its color and size.
-pub(crate) fn figure(content: impl Into<SharedString>, class: &str) -> AnyElement {
+pub fn figure(content: impl Into<SharedString>, class: &str) -> AnyElement {
     text(content.into())
         .number_of_lines(1)
         .app_class(classes(format!("text-sm tabular-nums {class}")))
@@ -82,7 +82,7 @@ pub(crate) fn figure(content: impl Into<SharedString>, class: &str) -> AnyElemen
 }
 
 /// A value's direction; missing has none.
-pub(crate) fn direction(value: Option<f64>) -> Option<Direction> {
+pub fn direction(value: Option<f64>) -> Option<Direction> {
     value.map(|v| {
         if v > 0.0 {
             Direction::Up
@@ -95,12 +95,12 @@ pub(crate) fn direction(value: Option<f64>) -> Option<Direction> {
 }
 
 /// The text color of a gain or loss.
-pub(crate) fn tone(value: Option<f64>, convention: PriceConvention) -> &'static str {
+pub fn tone(value: Option<f64>, convention: PriceConvention) -> &'static str {
     direction_class(direction(value), convention)
 }
 
 /// A percent with its sign and no mark, as a return column shows it: `+9.8%`, `−3.18%`.
-pub(crate) fn signed_percent(value: Option<f64>, locale: Locale) -> String {
+pub fn signed_percent(value: Option<f64>, locale: Locale) -> String {
     let Some(v) = value else {
         return format::NO_VALUE.to_owned();
     };
@@ -115,12 +115,12 @@ pub(crate) fn signed_percent(value: Option<f64>, locale: Locale) -> String {
 }
 
 /// Rounds away the binary noise of a sum or difference of figures given to two decimals.
-pub(crate) fn cents(value: f64) -> f64 {
+pub fn cents(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
 /// A size in percentage points, no sign: `9.75 pp`, `9.75 个百分点`.
-pub(crate) fn points_text(value: f64, locale: Locale) -> String {
+pub fn points_text(value: f64, locale: Locale) -> String {
     let l = locale.format();
     format!(
         "{}{}",

@@ -165,7 +165,7 @@ pub fn Allocation(props: AllocationProps, _cx: Scope<NoEvent>) -> impl IntoEleme
                 .app_class(cls("gap-3"))
                 .children((s.groupings.len() > 1).then(|| {
                     segmented(
-                        s.groupings.iter().map(|g| g.name.clone()).collect(),
+                        s.groupings.iter().map(|g| g.name.clone()).enumerate(),
                         selected,
                     )
                 }))

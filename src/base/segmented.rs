@@ -4,15 +4,18 @@ use nsh_core::prelude::*;
 
 use super::card::cls;
 
-/// The choices `options`, the one at `selected` on; pressing another selects it.
-pub fn segmented(options: Vec<SharedString>, selected: Signal<usize>) -> View {
+/// The choices `options`, each with its key; the one whose key is `selected` is on, pressing another selects its
+/// key. Keys stay with their choices when the list changes, so a choice survives others coming and going.
+pub fn segmented(
+    options: impl IntoIterator<Item = (usize, SharedString)>,
+    selected: Signal<usize>,
+) -> View {
     view()
         .role(AccessibilityRole::Tablist)
         .app_class(cls("flex-row self-start gap-0.5 rounded-lg bg-muted p-0.5"))
         .children(
             options
                 .into_iter()
-                .enumerate()
                 .map(|(i, option)| {
                     let on = move || selected.get() == i;
                     view()
