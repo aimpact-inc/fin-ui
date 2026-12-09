@@ -52,8 +52,9 @@ fn y_of((low, high): (f64, f64), height: f32, price: f64) -> f32 {
     ((high - price) / (high - low)) as f32 * height
 }
 
-/// The share of the holdings in profit, the average cost and the current price over the bars, by price, the current
-/// price a solid line and the average cost a dashed one. A distribution the core rejects draws the blank mark.
+/// The prices' currency, the share of the holdings in profit, the average cost and the current price over the bars,
+/// by price, the current price a solid line and the average cost a dashed one. A distribution the core rejects draws
+/// the blank mark.
 #[component]
 pub fn ChipDistribution(props: ChipDistributionProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let width = signal(0.0_f32);
@@ -71,6 +72,7 @@ pub fn ChipDistribution(props: ChipDistributionProps, _cx: Scope<NoEvent>) -> im
                 .child(
                     view()
                         .app_class(cls("flex-row flex-wrap items-baseline gap-x-3 gap-y-1"))
+                        .child(caption(props.snapshot.with(|s| s.currency.clone())))
                         .child(stat(
                             words.profitable,
                             model.profitable.clone(),

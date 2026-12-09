@@ -30,8 +30,9 @@ pub struct OrderBookProps {
 
 /// The asks above the bids around the mid and spread. Each row's bar is its side's size from the best level through
 /// it, against the deeper side's total over the rows shown. Hovering a row, pressing it, or the up and down arrows
-/// once the ladder has the focus pick a level, and the line under the ladder sums filling the book through it; away
-/// from the rows that line shows each side's total. A book the core rejects draws the blank mark.
+/// once the ladder has the focus pick a level, and the line under the ladder sums filling the book through it;
+/// Escape, leaving the ladder or its losing the focus clears the pick, and that line then shows each side's total.
+/// A book the core rejects draws the blank mark.
 #[component]
 pub fn OrderBook(props: OrderBookProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let picked = signal(None::<(Side, usize)>);
@@ -269,9 +270,8 @@ fn ladder_row(
     view()
         .app_class(cls("relative flex-row gap-3 px-1 py-0.5"))
         .on_mouse_enter(move |_: &MouseEvent| picked.set(Some(level)))
-        .on_press(move |_: &PressEvent| {
-            picked.update(|p| *p = if *p == Some(level) { None } else { Some(level) });
-        })
+        // A press pins the level, as hovering it does, so a click on the hovered row keeps its summary.
+        .on_press(move |_: &PressEvent| picked.set(Some(level)))
         .child(
             view()
                 .app_class(cls("absolute inset-0 bg-muted"))
