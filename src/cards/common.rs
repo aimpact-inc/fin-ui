@@ -2,7 +2,7 @@
 
 use nsh_core::prelude::*;
 
-use crate::base::{Locale, PriceConvention, direction_class};
+use crate::base::{Cell, Locale, PriceConvention, direction_class};
 use crate::core::format::Delta;
 
 /// Static classes, as the `Option` that `app_class` takes.
@@ -41,6 +41,28 @@ pub(crate) fn delta_text(
         Some(label) => t.label(label),
         None => t,
     }
+}
+
+/// A table cell of a figure, its blank value spoken as one.
+pub(crate) fn figure_cell(content: String, locale: Locale) -> Cell {
+    let spoken = locale.spoken(&content);
+    let cell = Cell::new(content);
+    match spoken {
+        Some(label) => cell.label(label),
+        None => cell,
+    }
+}
+
+/// A figure under its label, one of a wrapping row of tiles.
+pub(crate) fn tile(label: impl Into<SharedString>, value: impl IntoElement) -> View {
+    view()
+        .app_class(cls("min-w-32 flex-1 basis-0 gap-0.5"))
+        .child(
+            text(label.into())
+                .number_of_lines(1)
+                .app_class(cls("text-xs text-muted-foreground")),
+        )
+        .child(value)
 }
 
 /// A small muted caption line.

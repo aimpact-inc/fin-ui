@@ -10,9 +10,13 @@ import {
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
+import type { TokenSupplySnapshot } from "fin-ui";
+import { TokenSupply, TokenUnlock } from "fin-ui";
+import { FundingDistribution, FundingRate } from "fin-ui";
 import type { LiquidationLevels, OrderBookSnapshot } from "fin-ui";
 import { DepthChart } from "fin-ui";
 import { FIXTURES } from "./fixtures";
+import { BTC_FUNDING } from "./funding-fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
 const locale = "zh-Hans" as Locale;
@@ -194,6 +198,25 @@ const PERFORMANCE: PerformanceSnapshot = {
   }),
 };
 
+/** A capped token on 2026-12-08: monthly unlocks to its team and investors, the first two within 30 days. */
+const TOKEN_SUPPLY: TokenSupplySnapshot = {
+  asOf: "2026-12-08",
+  symbol: "ARB",
+  quote: "USD",
+  decimals: 0,
+  price: 0.2934,
+  circulating: 4_350_000_000,
+  total: 10_000_000_000,
+  max: 10_000_000_000,
+  unlocks: [
+    { date: "2026-12-16", recipient: "Team", amount: 56_130_000 },
+    { date: "2026-12-16", recipient: "Investors", amount: 36_520_000 },
+    { date: "2027-01-16", recipient: "Team", amount: 56_130_000 },
+    { date: "2027-01-16", recipient: "Investors", amount: 36_520_000 },
+    { date: "2027-03-16", recipient: "Ecosystem", amount: 120_000_000 },
+  ],
+};
+
 /** A BTC-USDT perpetual book: 40 levels a side 2 USDT apart, with a bid wall 34 USDT under the mid. */
 const BOOK: OrderBookSnapshot = {
   asOf: "2026-12-04T08:00:00Z",
@@ -365,6 +388,18 @@ function App() {
         </Frame>
         <Frame title="账户表现" asOf={PERFORMANCE.asOf}>
           <PerformanceChart snapshot={PERFORMANCE} period="90d" locale={locale} />
+        </Frame>
+        <Frame title="ARB 供应" asOf={TOKEN_SUPPLY.asOf}>
+          <TokenSupply snapshot={TOKEN_SUPPLY} locale={locale} />
+        </Frame>
+        <Frame title="ARB 解锁计划" asOf={TOKEN_SUPPLY.asOf}>
+          <TokenUnlock snapshot={TOKEN_SUPPLY} locale={locale} />
+        </Frame>
+        <Frame title="资金费率 · BTC-USDT 永续" asOf="2026-12-04">
+          <FundingRate snapshot={BTC_FUNDING} now="2026-12-04T05:12:30Z" locale={locale} />
+        </Frame>
+        <Frame title="资金费率分布 · 30 天" asOf="2026-12-04">
+          <FundingDistribution snapshot={BTC_FUNDING} locale={locale} />
         </Frame>
         <Frame title="BTC-USDT 永续 · 深度" asOf={BOOK.asOf}>
           <DepthChart snapshot={BOOK} liquidations={BOOK_LIQUIDATIONS} locale={locale} />

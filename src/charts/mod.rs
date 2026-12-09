@@ -3,6 +3,7 @@
 pub mod bias_gauge;
 pub mod depth;
 pub mod finance;
+pub mod funding;
 pub mod heatmap;
 pub mod kline;
 pub mod more;

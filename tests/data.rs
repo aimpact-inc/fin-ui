@@ -1230,3 +1230,228 @@ fn order_books_decode_and_write_the_hovered_level_and_liquidation_sizes() {
         ["Est. liquidations", "预估强平", "預估強平", "預估強制平倉"]
     );
 }
+
+#[test]
+fn token_supply_decodes_optional_tiers_and_writes_its_figures() {
+    let snapshot: TokenSupplySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0,
+        "price": 0.2934, "circulating": 4_350_000_000.0, "total": 10_000_000_000.0, "max": 10_000_000_000.0,
+        "unlocks": [
+            { "date": "2026-12-16", "recipient": "Team", "amount": 56_130_000.0 },
+            { "date": "2026-12-16", "recipient": "Investors", "amount": 36_520_000.0 },
+            { "date": "2027-01-16", "recipient": "Team", "amount": 56_130_000.0 }
+        ]
+    }));
+    // Only the two December unlocks fall in the 30 days after 2026-12-08.
+    let model = supply_model(&snapshot, 30, Locale::En).unwrap();
+    let tiers: Vec<_> = model
+        .tiers
+        .iter()
+        .map(|t| {
+            (
+                t.kind,
+                t.label.as_str(),
+                t.amount.as_str(),
+                t.percent.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tiers,
+        [
+            (
+                SupplyTierKind::Circulating,
+                "Circulating",
+                "4,350,000,000",
+                "43.5%"
+            ),
+            (
+                SupplyTierKind::Unlocking,
+                "Unlocks in 30d",
+                "92,650,000",
+                "0.93%"
+            ),
+            (SupplyTierKind::Locked, "Locked", "5,557,350,000", "55.57%"),
+        ]
+    );
+    assert_eq!(model.market_cap.as_deref(), Some("1.28B"));
+    assert_eq!(model.fully_diluted_value.as_deref(), Some("2.93B"));
+    assert_eq!(model.max.as_deref(), Some("10,000,000,000"));
+    let rows = unlock_rows(&snapshot, Locale::En).unwrap();
+    assert_eq!(
+        (
+            rows[0].recipient.as_str(),
+            rows[0].amount.as_str(),
+            rows[0].share.as_str()
+        ),
+        ("Team", "56,130,000", "1.29%")
+    );
+
+    // Every figure is optional: an empty snapshot draws no tier, no figure and no row.
+    let bare: TokenSupplySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0
+    }));
+    let empty = supply_model(&bare, 30, Locale::En).unwrap();
+    assert!(empty.tiers.is_empty() && empty.market_cap.is_none() && empty.max.is_none());
+    assert!(unlock_rows(&bare, Locale::En).unwrap().is_empty());
+
+    // Without circulating supply an unlock has no share to show.
+    let mut uncirculated = snapshot.clone();
+    uncirculated.circulating = None;
+    assert_eq!(
+        unlock_rows(&uncirculated, Locale::En).unwrap()[0].share,
+        NO_VALUE
+    );
+
+    // A date that does not parse cannot be placed in the window: rejected, not skipped.
+    let mut undated = snapshot.clone();
+    undated.unlocks.as_mut().unwrap()[0].date = "2026-12-32".into();
+    assert!(supply_model(&undated, 30, Locale::En).is_err());
+}
+
+fn btc_funding() -> Value {
+    let point = |time: &str, rate: f64| json!({ "time": time, "ratePercent": rate });
+    json!({
+        "asOf": "2026-12-04T00:00:48Z", "intervalHours": 8,
+        "currentRatePercent": 0.01, "predictedRatePercent": -0.0052,
+        "nextFundingTime": "2026-12-04T08:00:00Z",
+        "history": [
+            point("2026-12-02T08:00:00Z", -0.01),
+            point("2026-12-02T16:00:00Z", 0.0),
+            point("2026-12-03T00:00:00Z", 0.005),
+            point("2026-12-03T08:00:00Z", 0.01),
+            point("2026-12-03T16:00:00Z", 0.03),
+            point("2026-12-04T00:00:00Z", 0.015)
+        ]
+    })
+}
+
+#[test]
+fn funding_snapshots_decode_and_write_the_rate_per_interval_or_annualized() {
+    let snapshot: FundingSnapshot = decode(&btc_funding());
+    assert_eq!((snapshot.interval_hours, snapshot.history.len()), (8, 6));
+    let mut stray = btc_funding();
+    stray["fundingRate"] = json!(0.01);
+    assert!(from_json::<FundingSnapshot>(&stray).is_err());
+
+    let interval = funding_rate_model(&snapshot, FundingBasis::Interval, Locale::En);
+    assert_eq!(
+        (interval.current.direction, interval.current.text.as_str()),
+        (Some(Direction::Up), "+0.0100%")
+    );
+    let predicted = interval.predicted.unwrap();
+    assert_eq!(
+        (predicted.direction, predicted.text.as_str()),
+        (Some(Direction::Down), "−0.0052%")
+    );
+    let clock = funding_clock_model(&snapshot, Some("2026-12-04T00:00:48Z"));
+    assert_eq!(
+        (clock.countdown.as_deref(), clock.next_funding),
+        (Some("07:59:12"), None)
+    );
+    // 48 seconds of an 8-hour interval have passed.
+    assert!((clock.elapsed.unwrap() - 48.0 / 28_800.0).abs() < 1e-6);
+    // With no time now the settlement time shows, and no ring.
+    assert_eq!(
+        funding_clock_model(&snapshot, None),
+        FundingClock {
+            countdown: None,
+            elapsed: None,
+            next_funding: Some("08:00 UTC".into())
+        }
+    );
+    assert_eq!(interval.values, [-0.01, 0.0, 0.005, 0.01, 0.03, 0.015]);
+    assert_eq!(interval.span, ["2026-12-02", "2026-12-04"]);
+    assert_eq!(interval.bases, ["8h", "Annualized"]);
+
+    // Annualized: 1,095 settlements a year.
+    let annual = funding_rate_model(&snapshot, FundingBasis::Annualized, Locale::ZhHans);
+    assert_eq!(annual.current.text, "+10.95%");
+    assert_eq!(annual.predicted.unwrap().text, "−5.69%");
+    assert!((annual.values[4] - 32.85).abs() < 1e-9);
+    assert_eq!(annual.bases, ["8小时", "年化"]);
+    assert_eq!(
+        basis_text(-43.8, FundingBasis::Annualized, Locale::En),
+        "−43.80%"
+    );
+}
+
+#[test]
+fn funding_distribution_places_the_current_rate_in_its_history() {
+    let snapshot: FundingSnapshot = decode(&btc_funding());
+    let model = funding_distribution_model(&snapshot, 4, Locale::En);
+    // Four bins of 0.01 from −0.01 to 0.03: the current 0.01 opens the third.
+    let counts: Vec<_> = model.bins.iter().map(|b| b.count).collect();
+    assert_eq!(counts, [1, 2, 2, 1]);
+    assert_eq!(model.current_bin, Some(2));
+    assert_eq!(model.current.text, "+0.0100%");
+    // Three below and one equal of six: 58.3, the 58th percentile.
+    assert_eq!(model.percentile.as_deref(), Some("58th percentile"));
+    // Mean 0.00833, sample standard deviation 0.01366: (0.01 − 0.00833) / 0.01366 = 0.12.
+    assert_eq!(model.z_score.as_deref(), Some("+0.1σ"));
+    assert_eq!(
+        model.range,
+        Some(["−0.0100%".to_owned(), "+0.0300%".to_owned()])
+    );
+
+    // A rate past the history's highest marks the last bin.
+    let mut high = snapshot.clone();
+    high.current_rate_percent = 0.08;
+    assert_eq!(
+        funding_distribution_model(&high, 4, Locale::En).current_bin,
+        Some(3)
+    );
+
+    // A window of one rate has a rank but no bins and no z-score: nothing is drawn rather than an invented spread.
+    let mut flat = snapshot.clone();
+    for point in &mut flat.history {
+        point.rate_percent = 0.01;
+    }
+    let flat = funding_distribution_model(&flat, 4, Locale::ZhHk);
+    assert!(flat.bins.is_empty() && flat.range.is_none() && flat.current_bin.is_none());
+    assert_eq!(
+        (flat.percentile.as_deref(), flat.z_score),
+        (Some("第 50 百分位"), None)
+    );
+}
+
+#[test]
+fn funding_labels_read_in_every_locale() {
+    use fin_ui::cards::labels::funding;
+
+    let en = funding(Locale::En);
+    let ranks: Vec<_> = [1, 2, 3, 11, 12, 13, 21, 92, 100]
+        .into_iter()
+        .map(en.percentile)
+        .collect();
+    assert_eq!(
+        ranks,
+        [
+            "1st percentile",
+            "2nd percentile",
+            "3rd percentile",
+            "11th percentile",
+            "12th percentile",
+            "13th percentile",
+            "21st percentile",
+            "92nd percentile",
+            "100th percentile"
+        ]
+    );
+    let words = |locale: Locale| {
+        let l = funding(locale);
+        [
+            l.current.to_owned(),
+            l.predicted.to_owned(),
+            l.annualized.to_owned(),
+            (l.interval)(4),
+        ]
+    };
+    assert_eq!(
+        words(Locale::En),
+        ["Current", "Predicted", "Annualized", "4h"]
+    );
+    assert_eq!(words(Locale::ZhHans), ["当期", "预测", "年化", "4小时"]);
+    assert_eq!(words(Locale::ZhHant), ["當期", "預測", "年化", "4小時"]);
+    assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
+}

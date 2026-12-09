@@ -1499,6 +1499,296 @@ mod derivatives_tests {
     }
 }
 
+mod supply_tests {
+    use fin_ui::core::layout::{
+        LayoutError, SupplyInput, SupplyTier, supply_layout, unlock_shares, unlocking_within,
+    };
+    use fin_ui::core::stats::Date;
+
+    fn date(iso: &str) -> Date {
+        Date::from_iso(iso).unwrap()
+    }
+
+    fn input() -> SupplyInput {
+        SupplyInput {
+            price: Some(0.5),
+            circulating: Some(4_000.0),
+            total: Some(8_000.0),
+            max: Some(10_000.0),
+            unlocking: Some(500.0),
+        }
+    }
+
+    #[test]
+    fn tiers_split_the_max_supply_and_value_the_token() {
+        let layout = supply_layout(input()).unwrap();
+        let tier = |amount, percent| {
+            Some(SupplyTier {
+                amount,
+                percent: Some(percent),
+            })
+        };
+        assert_eq!(layout.circulating, tier(4_000.0, 40.0));
+        assert_eq!(layout.unlocking, tier(500.0, 5.0));
+        // Issued but neither circulating nor unlocking; the 2,000 not yet issued stay off the bar.
+        assert_eq!(layout.locked, tier(3_500.0, 35.0));
+        assert_eq!(layout.market_cap, Some(2_000.0));
+        assert_eq!(layout.fully_diluted_value, Some(5_000.0));
+
+        // Uncapped: the total is the diluted supply.
+        let uncapped = supply_layout(SupplyInput {
+            max: None,
+            ..input()
+        })
+        .unwrap();
+        assert_eq!(uncapped.circulating, tier(4_000.0, 50.0));
+        assert_eq!(uncapped.fully_diluted_value, Some(4_000.0));
+    }
+
+    #[test]
+    fn a_missing_figure_leaves_out_what_needs_it() {
+        let layout = supply_layout(SupplyInput {
+            price: None,
+            total: None,
+            unlocking: None,
+            ..input()
+        })
+        .unwrap();
+        assert_eq!(
+            layout.circulating,
+            Some(SupplyTier {
+                amount: 4_000.0,
+                percent: Some(40.0)
+            })
+        );
+        assert_eq!((layout.unlocking, layout.locked), (None, None));
+        assert_eq!(
+            (layout.market_cap, layout.fully_diluted_value),
+            (None, None)
+        );
+
+        let bare = supply_layout(SupplyInput {
+            circulating: Some(10.0),
+            ..SupplyInput::default()
+        })
+        .unwrap();
+        assert_eq!(
+            bare.circulating,
+            Some(SupplyTier {
+                amount: 10.0,
+                percent: None
+            })
+        );
+    }
+
+    #[test]
+    fn inconsistent_tiers_are_rejected() {
+        let rejected = |field, reason| Err(LayoutError::InvalidValue { field, reason });
+        assert_eq!(
+            supply_layout(SupplyInput {
+                circulating: Some(9_000.0),
+                ..input()
+            }),
+            rejected("circulating", "exceeds total or max supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                total: Some(12_000.0),
+                ..input()
+            }),
+            rejected("total", "exceeds max supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                unlocking: Some(4_001.0),
+                ..input()
+            }),
+            rejected("unlocking", "exceeds locked supply")
+        );
+        assert_eq!(
+            supply_layout(SupplyInput {
+                price: Some(-1.0),
+                ..input()
+            }),
+            rejected("price", "must not be negative")
+        );
+    }
+
+    #[test]
+    fn the_window_counts_unlocks_after_the_date_through_its_last_day() {
+        let unlocks = [
+            (date("2026-12-08"), 1.0),
+            (date("2026-12-09"), 2.0),
+            (date("2027-01-07"), 4.0),
+            (date("2027-01-08"), 8.0),
+        ];
+        assert_eq!(unlocking_within(date("2026-12-08"), 30, &unlocks), Ok(6.0));
+        assert_eq!(
+            unlocking_within(date("2026-12-08"), 30, &[(date("2027-06-01"), -1.0)]),
+            Err(LayoutError::InvalidValue {
+                field: "unlocks.amount",
+                reason: "must not be negative"
+            })
+        );
+    }
+
+    #[test]
+    fn unlock_shares_are_of_circulating_supply_when_known() {
+        assert_eq!(
+            unlock_shares(Some(400.0), &[100.0, 4.0]),
+            Ok(vec![Some(25.0), Some(1.0)])
+        );
+        assert_eq!(unlock_shares(None, &[100.0]), Ok(vec![None]));
+        assert_eq!(unlock_shares(Some(0.0), &[100.0]), Ok(vec![None]));
+    }
+}
+
+mod funding_tests {
+    use super::assert_approx;
+    use fin_ui::core::funding::{
+        Settlement, Side, annualized_rate, cumulative_funding, settlements_per_year,
+    };
+    use fin_ui::core::stats::{StatsError, histogram_of, percentile_rank, z_score};
+
+    #[test]
+    fn annualization_counts_every_day_of_the_year_per_interval() {
+        assert_eq!(settlements_per_year(8), Ok(1095.0));
+        assert_approx(annualized_rate(0.01, 8).unwrap(), 10.95, 1e-12);
+        assert_approx(annualized_rate(0.01, 4).unwrap(), 21.9, 1e-12);
+        assert_approx(annualized_rate(-0.005, 1).unwrap(), -43.8, 1e-12);
+        assert!(matches!(
+            annualized_rate(0.01, 0),
+            Err(StatsError::InvalidParameter {
+                name: "interval_hours",
+                ..
+            })
+        ));
+        assert!(matches!(
+            annualized_rate(f64::NAN, 8),
+            Err(StatsError::InvalidParameter {
+                name: "rate_percent",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn percentile_and_z_score_place_a_rate_in_its_window() {
+        let window = [0.01, 0.02, 0.03, 0.04, 0.05];
+        // Three below and one equal: (3 + 0.5) / 5.
+        assert_approx(percentile_rank(&window, 0.04).unwrap(), 70.0, 1e-12);
+        assert_eq!(percentile_rank(&window, 0.09), Ok(100.0));
+        assert_eq!(percentile_rank(&window, -0.01), Ok(0.0));
+        // Mean 0.03, sample standard deviation sqrt(0.00025).
+        assert_approx(
+            z_score(&window, 0.04).unwrap(),
+            0.01 / 0.00025_f64.sqrt(),
+            1e-9,
+        );
+        assert_eq!(percentile_rank(&[], 0.01), Err(StatsError::EmptySeries));
+        assert_eq!(
+            percentile_rank(&[0.01, f64::NAN], 0.01),
+            Err(StatsError::NonFiniteValue { index: 1 })
+        );
+    }
+
+    #[test]
+    fn a_degenerate_window_ranks_but_has_no_z_score_or_histogram() {
+        let flat = [0.01, 0.01, 0.01];
+        assert_eq!(percentile_rank(&flat, 0.01), Ok(50.0));
+        // Ninety equal rates, whose mean is not exactly 0.01 in f64, have no spread either.
+        for window in [&flat[..], &[0.01; 90]] {
+            assert_eq!(
+                z_score(window, 0.02),
+                Err(StatsError::ZeroVariance { context: "z_score" })
+            );
+        }
+        assert_eq!(
+            z_score(&[0.01], 0.02),
+            Err(StatsError::InsufficientData {
+                required: 2,
+                actual: 1
+            })
+        );
+        assert_eq!(
+            histogram_of(&flat, 4),
+            Err(StatsError::ZeroVariance {
+                context: "histogram"
+            })
+        );
+        assert_eq!(
+            histogram_of(&[0.01, f64::INFINITY], 4),
+            Err(StatsError::NonFiniteValue { index: 1 })
+        );
+        assert_eq!(histogram_of(&[], 4), Err(StatsError::EmptySeries));
+    }
+
+    #[test]
+    fn histogram_of_counts_values_with_no_dates() {
+        // Three settlements a day would break a dated series' strictly ascending days.
+        let h = histogram_of(&[-0.01, 0.0, 0.01, 0.01, 0.03], 2).unwrap();
+        let counts: Vec<_> = h.bins().iter().map(|b| b.count).collect();
+        assert_eq!(counts, [2, 3]);
+        assert_eq!((h.min(), h.max(), h.total_count()), (-0.01, 0.03, 5));
+    }
+
+    #[test]
+    fn cumulative_funding_sums_the_settlements_inside_the_window() {
+        const H: i64 = 3600;
+        let settlements = [
+            Settlement {
+                time: 0,
+                rate_percent: 0.01,
+            },
+            Settlement {
+                time: 8 * H,
+                rate_percent: -0.02,
+            },
+            Settlement {
+                time: 16 * H,
+                rate_percent: 0.03,
+            },
+        ];
+        // (0, 16h]: the settlements at 8h and 16h, net +0.01% of 10,000; a long pays it.
+        let long = cumulative_funding(&settlements, Side::Long, 10_000.0, 0, 16 * H).unwrap();
+        assert_approx(long, -1.0, 1e-9);
+        let short = cumulative_funding(&settlements, Side::Short, 10_000.0, 0, 16 * H).unwrap();
+        assert_approx(short, 1.0, 1e-9);
+        assert_eq!(
+            cumulative_funding(&settlements, Side::Long, 10_000.0, 16 * H, 24 * H),
+            Ok(0.0)
+        );
+
+        let invalid = |result: Result<f64, StatsError>, field: &str| {
+            assert!(
+                matches!(result, Err(StatsError::InvalidParameter { name, .. }) if name == field),
+                "{result:?}"
+            );
+        };
+        invalid(
+            cumulative_funding(&settlements, Side::Long, -1.0, 0, H),
+            "notional",
+        );
+        invalid(
+            cumulative_funding(&settlements, Side::Long, 1.0, H, 0),
+            "from",
+        );
+        let unsorted = [settlements[1], settlements[0]];
+        invalid(
+            cumulative_funding(&unsorted, Side::Long, 1.0, 0, H),
+            "settlements",
+        );
+        let broken = [Settlement {
+            time: 0,
+            rate_percent: f64::NAN,
+        }];
+        assert_eq!(
+            cumulative_funding(&broken, Side::Long, 1.0, -H, H),
+            Err(StatsError::NonFiniteValue { index: 0 })
+        );
+    }
+}
+
 mod book_tests {
     use fin_ui::core::book::{BookError, Depth, Level, PriceBand, Side, visible_bands};
 

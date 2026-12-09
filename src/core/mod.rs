@@ -2,7 +2,10 @@
 
 pub mod book;
 pub mod format;
+pub mod funding;
 pub mod kline;
 pub mod layout;
+pub mod options;
 pub mod signals;
 pub mod stats;
+pub mod warrants;
