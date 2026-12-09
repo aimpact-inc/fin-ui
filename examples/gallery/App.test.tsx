@@ -15,3 +15,9 @@ test("opens the research cards", async () => {
   const app = await open("./Research.tsx");
   expect(app.texts()).toContain("同行对比");
 });
+
+test("opens the order book ladder and the chip distribution", async () => {
+  const app = await open("./App.tsx");
+  expect(app.texts()).toContain("价格 (USDT)");
+  expect(app.texts()).toContain("获利比例");
+});

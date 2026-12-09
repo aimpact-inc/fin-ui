@@ -149,8 +149,8 @@ pub struct KLineProps {
     /// `fill-warning text-warning`. Each band's opacity grows with its share of the largest estimate.
     pub liquidation_class: Prop<Option<SharedString>>,
     /// Dated markers: corporate actions as dots over their bars, signals as arrows (a long's under the bar's low in
-    /// the rise classes, a short's over its high in the fall classes), each with its label beside it when there is
-    /// room. A marker whose date has no bar, or whose bar is off screen, draws nothing.
+    /// the rise classes, a short's over its high in the fall classes), each with its label beside it, boxed in
+    /// `tag_class`, when there is room. A marker whose date has no bar, or whose bar is off screen, draws nothing.
     #[prop(default)]
     pub markers: Prop<Vec<KLineMarker>>,
     /// The classes of the event markers and their labels: a fill and a text color, such as
@@ -377,7 +377,12 @@ pub(crate) fn kline_view(
         .child(marker_layer(marker_class, placed, Glyph::Event))
         .child(marker_layer(props.up_class, placed, Glyph::Long))
         .child(marker_layer(props.down_class, placed, Glyph::Short))
-        .child(marker_labels(placed, marker_class, props.label_class))
+        .child(marker_labels(
+            placed,
+            marker_class,
+            props.label_class,
+            props.tag_class,
+        ))
         .child(crosshair_layer(props.crosshair_class, frame, ctx, hovered))
         .child(labels(frame, spots, props.label_class, session))
         .child(legend(
@@ -1550,15 +1555,24 @@ fn place_markers(
                             return None;
                         }
                         stacked.push((*index, above));
+                        // Right of the glyph, else left of it near the plot's right edge.
                         let label = marker.label.as_ref().and_then(|text| {
+                            let width = text_width(text) + TAG_PAD * 2.0;
+                            let right = c.x + MARKER_RADIUS + 2.0;
+                            let x = if right + width <= plot {
+                                right
+                            } else {
+                                c.x - MARKER_RADIUS - 2.0 - width
+                            };
                             let label = Label {
-                                x: c.x + MARKER_RADIUS + 3.0,
-                                y: y - LEGEND_LINE / 2.0,
+                                x,
+                                y: y - (LEGEND_LINE + 2.0) / 2.0,
                                 text: text.clone(),
                             };
-                            let rect = label.boxed(0.0);
-                            let clear =
-                                rect.right() <= plot && !kept.iter().any(|k| overlaps(k, &rect));
+                            let rect = label.boxed(TAG_PAD);
+                            let clear = x >= 0.0
+                                && rect.right() <= plot
+                                && !kept.iter().any(|k| overlaps(k, &rect));
                             clear.then(|| {
                                 kept.push(rect);
                                 label
@@ -1622,11 +1636,13 @@ where
         )
 }
 
-/// The markers' labels: an event's in `event_class`'s text color, a signal's in the axis labels' classes.
+/// The markers' labels, boxed in `tag_class` like the crosshair's tags: an event's in `event_class`'s text color, a
+/// signal's in the axis labels' classes.
 fn marker_labels(
     placed: Memo<Vec<PlacedMarker>>,
     event_class: Prop<Option<SharedString>>,
     label_class: Prop<Option<SharedString>>,
+    tag_class: Prop<Option<SharedString>>,
 ) -> impl IntoElement {
     view()
         .absolute()
@@ -1644,13 +1660,17 @@ fn marker_labels(
                             label_class
                         };
                         Some(
-                            text(l.text.clone())
+                            view()
                                 .absolute()
                                 .left(px(l.x))
                                 .top(px(l.y))
-                                .text_xs()
-                                .whitespace_nowrap()
-                                .app_class(class),
+                                .app_class(tag_class)
+                                .child(
+                                    text(l.text.clone())
+                                        .text_xs()
+                                        .whitespace_nowrap()
+                                        .app_class(class),
+                                ),
                         )
                     })
                     .collect::<Vec<_>>()
