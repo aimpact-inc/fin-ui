@@ -80,7 +80,8 @@ pub use crate::cards::token_supply::{TokenSupply, TokenSupplyProps};
 pub use crate::cards::token_unlock::{TokenUnlock, TokenUnlockProps};
 // Funding (#33).
 pub use crate::charts::funding::{
-    FundingDistribution, FundingDistributionProps, FundingRate, FundingRateProps,
+    FundingDistribution, FundingDistributionProps, FundingMatrix, FundingMatrixProps, FundingRate,
+    FundingRateProps,
 };
 // Order-book depth.
 pub use crate::charts::depth::{DepthChart, DepthChartProps};
@@ -169,6 +170,7 @@ fn native(registry: &mut Registry) {
     // Funding (#33).
     registry.register::<FundingRate>();
     registry.register::<FundingDistribution>();
+    registry.register::<FundingMatrix>();
     // Order-book depth.
     registry.register::<DepthChart>();
     // Order book ladder, chip distribution (#25).

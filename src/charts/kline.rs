@@ -570,7 +570,11 @@ fn series_of(rows: &Rows, panes: &[KLinePaneSpec]) -> Vec<PaneSeries> {
         .collect()
 }
 
-fn indicators_of(overlay: KLineOverlay, indicator: KLineIndicator, volume: bool) -> Vec<Indicator> {
+pub(crate) fn indicators_of(
+    overlay: KLineOverlay,
+    indicator: KLineIndicator,
+    volume: bool,
+) -> Vec<Indicator> {
     let mut all: Vec<Indicator> = match overlay {
         KLineOverlay::Ma => Indicator::default_ma().to_vec(),
         KLineOverlay::Ema => Indicator::default_ema().to_vec(),
@@ -1166,7 +1170,7 @@ fn labels(
         }))
 }
 
-fn date_label(date: &str, kind: DateTickKind, session: KLineSession) -> String {
+pub(crate) fn date_label(date: &str, kind: DateTickKind, session: KLineSession) -> String {
     if session == KLineSession::Continuous {
         // The core ticks only the timestamps it parses.
         let Some(t) = UtcDateTime::parse(date) else {
@@ -1331,7 +1335,7 @@ fn session_items(r: &Readout, session: KLineSession) -> Vec<String> {
     items
 }
 
-fn series_name(kind: kline::SeriesKind) -> String {
+pub(crate) fn series_name(kind: kline::SeriesKind) -> String {
     use kline::SeriesKind as K;
     match kind {
         K::Ma(n) => format!("MA{n}"),

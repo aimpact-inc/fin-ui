@@ -8,6 +8,48 @@ use crate::core::stats::StatsError;
 /// Days per year of a market that never closes.
 pub const CRYPTO_DAYS_PER_YEAR: f64 = 365.0;
 
+/// Decimal places a funding rate per settlement interval is read at: `+0.0100%`.
+pub const RATE_PLACES: u8 = 4;
+/// Decimal places an annualized funding rate is read at: `+10.95%`.
+pub const ANNUALIZED_PLACES: u8 = 2;
+
+/// The settlement interval [`RateBasis::Per8h`] restates a rate on: the most common venue interval.
+const BASIS_HOURS: u16 = 8;
+
+/// One basis on which rates of venues settling on different intervals compare: `0.01` every 8 hours and `0.00125`
+/// every hour are the same carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RateBasis {
+    /// The simple annual rate, as [`annualized_rate`] gives it.
+    #[default]
+    Annualized,
+    /// The rate the same carry pays every 8 hours.
+    Per8h,
+}
+
+impl RateBasis {
+    /// `rate_percent` paid every `interval_hours`, restated on this basis.
+    ///
+    /// # Errors
+    /// As [`annualized_rate`]: `interval_hours` is 0 or `rate_percent` is not finite.
+    pub fn rate(self, rate_percent: f64, interval_hours: u16) -> Result<f64, StatsError> {
+        let annual = annualized_rate(rate_percent, interval_hours)?;
+        match self {
+            Self::Annualized => Ok(annual),
+            Self::Per8h => Ok(annual / settlements_per_year(BASIS_HOURS)?),
+        }
+    }
+
+    /// The decimal places a rate on this basis is read at.
+    #[must_use]
+    pub const fn places(self) -> u8 {
+        match self {
+            Self::Annualized => ANNUALIZED_PLACES,
+            Self::Per8h => RATE_PLACES,
+        }
+    }
+}
+
 /// How many times a year a funding of every `interval_hours` settles: `365 × 24 / interval_hours`.
 ///
 /// # Errors

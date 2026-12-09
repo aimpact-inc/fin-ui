@@ -17,6 +17,7 @@ import {
   qualifiedLabel,
   rebased,
   relativeChange,
+  renderChartSvg,
   type FinanceItem,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures";
@@ -93,4 +94,31 @@ test("label exports expose localized chrome and qualified labels", () => {
 
   expect(qualifiedLabel("Revenue", "HKD", "en")).toBe("Revenue (HKD)");
   expect(qualifiedLabel("收益", "HKD", "zh-HK")).toBe("收益（HKD）");
+});
+
+test("renderChartSvg draws the six charts as self-contained SVG and throws for anything else", () => {
+  for (const id of ["w02", "w03", "w04", "w05", "w06", "w08"]) {
+    const svg = renderChartSvg(FIXTURES[id]! as FinanceItem, { locale: "en" });
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect(svg.endsWith("</svg>")).toBe(true);
+  }
+
+  // Axis and bar labels are fin-ui's own figures.
+  const price = renderChartSvg(FIXTURES["w05"]! as FinanceItem, { locale: "en", width: 480 });
+  expect(price.includes(">2026-03-23</text>")).toBe(true);
+  expect(price.includes(`>${priceText(40, "en")}</text>`)).toBe(true);
+  const statement = renderChartSvg(FIXTURES["w02"]! as FinanceItem, {
+    locale: "zh-Hans",
+    palette: { chart: ["#111", "#222", "#333", "#444", "#555"], background: "#fff" },
+    label: "A & B",
+  });
+  expect(statement.includes(`>${formatFigure({ kind: "amount", unit: "million", value: 48_210 }, "zh-Hans")}</text>`)).toBe(true);
+  expect(statement.includes('fill="#111"')).toBe(true);
+  expect(statement.includes('aria-label="A &amp; B"')).toBe(true);
+
+  expect(() => renderChartSvg(FIXTURES["w11"]! as FinanceItem, { locale: "en" })).toThrow();
+  expect(() => renderChartSvg(FIXTURES["w05"]! as FinanceItem, { locale: "en", width: 10 })).toThrow();
+  expect(() =>
+    renderChartSvg(FIXTURES["w05"]! as FinanceItem, { locale: "en", palette: { chart: ["#111"] } }),
+  ).toThrow();
 });
