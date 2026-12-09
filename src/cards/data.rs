@@ -1,8 +1,10 @@
 //! Finance figures, changes and Data tables built from Host-validated snapshots.
 
+mod quote;
 mod signals;
 mod tables;
 
+pub use quote::{QuoteModel, countdown, pair_text, quote_model};
 pub use tables::{
     DataCell, DataTableModel, FinanceItem, finance_missing_values, finance_tables,
     metric_table_model,

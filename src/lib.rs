@@ -12,12 +12,20 @@ use nsh_core::prelude::*;
 
 pub use crate::base::{AsOf, AsOfProps};
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
+pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
     EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
 };
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
+pub use crate::cards::portfolio::allocation::{Allocation, AllocationProps};
+pub use crate::cards::portfolio::cashflow::{CashflowList, CashflowListProps};
+pub use crate::cards::portfolio::contribution::{Contribution, ContributionProps};
+pub use crate::cards::portfolio::holdings::{Holdings, HoldingsProps};
+pub use crate::cards::portfolio::rebalance::{Rebalance, RebalanceProps};
+pub use crate::cards::portfolio::risk::{RiskPanel, RiskPanelProps};
+pub use crate::cards::portfolio::summary::{PortfolioSummary, PortfolioSummaryProps};
 pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
@@ -26,7 +34,11 @@ pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
 };
-pub use crate::charts::kline::{KLine, KLineIndicator, KLineOverlay, KLineProps};
+pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
+pub use crate::charts::kline::{
+    KLine, KLineIndicator, KLineOverlay, KLinePaneKind, KLinePaneSpec, KLineProps, KLineSession,
+};
+pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
 
 // Signals (#35).
@@ -46,13 +58,24 @@ fn native(registry: &mut Registry) {
     registry.register::<EventTimelineCard>();
     registry.register::<ChangeListCard>();
     registry.register::<ValuationSensitivityCard>();
+    registry.register::<CryptoQuote>();
     registry.register::<Sankey>();
+    registry.register::<Heatmap>();
     registry.register::<PriceChart>();
     registry.register::<PriceTrendChart>();
     registry.register::<RelativeTrendChart>();
     registry.register::<FinancialTrendChart>();
     registry.register::<StatementChart>();
     registry.register::<PeerComparisonChart>();
+    registry.register::<PortfolioSummary>();
+    registry.register::<Allocation>();
+    registry.register::<Holdings>();
+    registry.register::<Contribution>();
+    registry.register::<RiskPanel>();
+    registry.register::<Rebalance>();
+    registry.register::<CashflowList>();
+    registry.register::<NavChart>();
+    registry.register::<YieldCurve>();
     // Signals (#35).
     registry.register::<SignalList>();
     registry.register::<BiasGauge>();

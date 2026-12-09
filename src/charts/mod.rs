@@ -2,6 +2,8 @@
 
 pub mod bias_gauge;
 pub mod finance;
+pub mod heatmap;
 pub mod kline;
+pub mod portfolio;
 pub mod regime_quadrant;
 pub mod sankey;
