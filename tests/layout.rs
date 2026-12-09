@@ -1,5 +1,6 @@
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
+use fin_ui::core::layout::sankey::sankey_root_shares;
 use fin_ui::core::layout::{
     CubicBezier, DonutConfig, EpsPoint, LayoutError, LinearScale, LogScale, Point, Rect,
     SankeyConfig, SankeyLinkInput, Scale, WaterfallBarKind, WaterfallStep, donut_layout,
@@ -602,6 +603,24 @@ mod sankey_tests {
         let y0 = fan_layout.nodes[0].rect.center().y;
         let y1 = fan_layout.nodes[1].rect.center().y;
         assert_eq!(y0 < y1, link_from_0.top.p3.y < link_from_1.top.p3.y);
+    }
+
+    #[test]
+    fn sankey_root_shares_use_the_combined_value_of_the_nodes_no_link_enters() {
+        let link = |source, target, value| SankeyLinkInput {
+            source,
+            target,
+            value,
+        };
+        let config = SankeyConfig::new(Rect::new(0.0, 0.0, 200.0, 100.0), 10.0, 8.0);
+
+        // One root: it reads 100%, and shares round to one decimal.
+        let single = sankey_layout(3, &[link(0, 1, 1.0), link(0, 2, 2.0)], &config).unwrap();
+        assert_eq!(sankey_root_shares(&single), [100.0, 33.3, 66.7]);
+
+        // Two roots: the denominator is their sum, so they read 75% and 25%.
+        let multi = sankey_layout(3, &[link(0, 2, 30.0), link(1, 2, 10.0)], &config).unwrap();
+        assert_eq!(sankey_root_shares(&multi), [75.0, 25.0, 100.0]);
     }
 
     #[test]
