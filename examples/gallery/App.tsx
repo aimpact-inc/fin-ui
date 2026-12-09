@@ -4,6 +4,7 @@ import {
   ChangeListCard, EventTimelineCard, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   ValuationSensitivityCard,
 } from "fin-ui";
+import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { FIXTURES } from "./fixtures.ts";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
@@ -66,6 +67,29 @@ const PERP_PANES = [
   { key: "funding", label: "资金费率" },
   { key: "openInterest", label: "持仓量", kind: "line" },
 ] as const;
+
+/** Signals an app computed for BTC-USDT perpetuals; the list and the gauge read the same snapshot. */
+const SIGNALS = {
+  asOf: "2026-12-04T08:00:00Z",
+  signals: [
+    { direction: "long", category: "open_interest", name: "持仓量放大", timeframe: "4h", value: 6.8, kind: "percent", unit: "one", strength: 4, weight: 2, firedAt: "2026-12-04T06:00:00Z" },
+    { direction: "short", category: "funding", name: "资金费率偏高", timeframe: "8h", value: 0.045, kind: "percent", unit: "one", strength: 3, weight: 1.5, firedAt: "2026-12-04T00:00:00Z" },
+    { direction: "long", category: "liquidation", name: "空头强平", timeframe: "1h", value: 3.2, kind: "amount", unit: "hundred_million", strength: 2, weight: 1, firedAt: "2026-12-04T07:42:00Z" },
+    { direction: "long", category: "technical", name: "RSI", timeframe: "1d", value: 61.4, kind: "per_share", unit: "one", strength: 1, weight: 0.5, firedAt: "2026-12-02T00:00:00Z" },
+  ],
+} as const;
+
+/** 24-hour price and open-interest changes of perpetuals, open interest in USD. */
+const REGIMES = {
+  asOf: "2026-12-04",
+  assets: [
+    { code: "BTC", priceChangePercent: 2.4, openInterestChangePercent: 5.1, openInterest: 5.2e10 },
+    { code: "ETH", priceChangePercent: 1.1, openInterestChangePercent: -3.8, openInterest: 2.1e10 },
+    { code: "SOL", priceChangePercent: -4.6, openInterestChangePercent: 7.9, openInterest: 6.4e9 },
+    { code: "DOGE", priceChangePercent: -2.2, openInterestChangePercent: -6.3, openInterest: 1.9e9 },
+    { code: "XRP", priceChangePercent: 0.1, openInterestChangePercent: 1.4, openInterest: 3.3e9 },
+  ],
+};
 
 function App() {
   const compare = fx("w01");
@@ -163,6 +187,15 @@ function App() {
             labelClass="text-xs text-muted-foreground"
             tagClass="bg-muted px-1 rounded-sm"
           />
+        </Frame>
+        <Frame title="信号" asOf={SIGNALS.asOf}>
+          <SignalList snapshot={SIGNALS} locale={locale} />
+        </Frame>
+        <Frame title="多空倾向" asOf={SIGNALS.asOf}>
+          <BiasGauge snapshot={SIGNALS} locale={locale} class="h-36" />
+        </Frame>
+        <Frame title="价格 × 持仓量 · 24 小时" asOf={REGIMES.asOf}>
+          <RegimeQuadrant snapshot={REGIMES} locale={locale} priceDeadZone={0.2} class="h-80" />
         </Frame>
       </View>
     </Scroll>

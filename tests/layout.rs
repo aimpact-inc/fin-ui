@@ -1084,3 +1084,163 @@ mod valuation_band_tests {
         ));
     }
 }
+
+mod signals_tests {
+    use fin_ui::core::layout::Rect;
+    use fin_ui::core::signals::{
+        Age, DeadZone, QuadrantConfig, QuadrantInput, Regime, Signal, SignalDirection, bias_score,
+        quadrant_layout, regime, signal_age,
+    };
+
+    use SignalDirection::{Long, Short};
+
+    fn signal(direction: SignalDirection, weight: f64, strength: u32) -> Signal {
+        Signal::new(direction, weight, strength).unwrap()
+    }
+
+    #[test]
+    fn bias_is_the_weighted_net_strength_over_the_total_weight() {
+        // 100 × (3 × 5/5 − 1 × 2/5) / (3 + 1) = 65; scaling every weight keeps it.
+        let score = bias_score(&[signal(Long, 3.0, 5), signal(Short, 1.0, 2)]).unwrap();
+        assert!((score - 65.0).abs() < 1e-9, "{score}");
+        let scaled = bias_score(&[signal(Long, 30.0, 5), signal(Short, 10.0, 2)]).unwrap();
+        assert!((scaled - score).abs() < 1e-9, "{scaled}");
+        // A zero-weight signal counts for nothing.
+        let ignored = bias_score(&[signal(Long, 1.0, 5), signal(Short, 0.0, 5)]).unwrap();
+        assert!((ignored - 100.0).abs() < 1e-9, "{ignored}");
+    }
+
+    #[test]
+    fn bias_reaches_its_bounds_only_at_full_strength_on_one_side() {
+        let long = [
+            signal(Long, 0.7, 5),
+            signal(Long, 0.1, 5),
+            signal(Long, 0.2, 5),
+        ];
+        assert_eq!(bias_score(&long), Some(100.0));
+        let short = [signal(Short, 2.0, 5), signal(Short, 1.0, 5)];
+        assert_eq!(bias_score(&short), Some(-100.0));
+        assert_eq!(bias_score(&[signal(Long, 1.0, 1)]), Some(20.0));
+    }
+
+    #[test]
+    fn bias_without_weighted_signals_is_none_not_zero() {
+        assert_eq!(bias_score(&[]), None);
+        assert_eq!(
+            bias_score(&[signal(Long, 0.0, 5), signal(Short, 0.0, 3)]),
+            None
+        );
+        // Balanced evidence is a real 0.
+        assert_eq!(
+            bias_score(&[signal(Long, 1.0, 4), signal(Short, 1.0, 4)]),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn regimes_follow_the_signs_of_price_and_open_interest_changes() {
+        let zero = DeadZone::default();
+        assert_eq!(regime(1.0, 2.0, zero), Some(Regime::LongBuildUp));
+        assert_eq!(regime(1.0, -2.0, zero), Some(Regime::ShortCovering));
+        assert_eq!(regime(-1.0, 2.0, zero), Some(Regime::ShortBuildUp));
+        assert_eq!(regime(-1.0, -2.0, zero), Some(Regime::LongLiquidation));
+        // With no dead zone only an unchanged side is neutral.
+        assert_eq!(regime(0.0, 2.0, zero), None);
+        assert_eq!(regime(1e-9, -1e-9, zero), Some(Regime::ShortCovering));
+    }
+
+    #[test]
+    fn moves_within_the_dead_zone_are_neutral() {
+        let zone = DeadZone::new(0.5, 1.0).unwrap();
+        assert_eq!(regime(0.5, 3.0, zone), None);
+        assert_eq!(regime(-2.0, -1.0, zone), None);
+        assert_eq!(regime(0.51, -1.01, zone), Some(Regime::ShortCovering));
+        assert!(DeadZone::new(-0.1, 0.0).is_err());
+    }
+
+    fn config() -> QuadrantConfig {
+        QuadrantConfig {
+            rect: Rect::new(0.0, 0.0, 200.0, 100.0),
+            max_radius: 20.0,
+            min_radius: 2.0,
+            target_ticks: 5,
+            dead_zone: DeadZone::default(),
+        }
+    }
+
+    fn asset(open_interest_change: f64, price_change: f64, open_interest: f64) -> QuadrantInput {
+        QuadrantInput {
+            open_interest_change,
+            price_change,
+            open_interest,
+        }
+    }
+
+    #[test]
+    fn quadrant_axes_are_symmetric_nice_extents_with_regimes_in_their_corners() {
+        let assets = [
+            asset(7.3, 2.1, 100.0),   // long build-up
+            asset(-3.0, 1.0, 100.0),  // short covering
+            asset(4.0, -0.4, 100.0),  // short build-up
+            asset(-1.0, -0.8, 100.0), // long liquidation
+        ];
+        let l = quadrant_layout(&assets, &config()).unwrap();
+        assert_eq!((l.x_extent, l.y_extent), (10.0, 3.0));
+        assert_eq!(l.x_ticks.first().copied(), Some(-10.0));
+        assert_eq!(l.x_ticks.last().copied(), Some(10.0));
+        let origin = l.origin();
+        assert_eq!((origin.x, origin.y), (100.0, 50.0));
+        let corners: Vec<_> = l
+            .points
+            .iter()
+            .map(|p| (p.center.x > origin.x, p.center.y < origin.y, p.regime))
+            .collect();
+        assert_eq!(
+            corners,
+            [
+                (true, true, Some(Regime::LongBuildUp)),
+                (false, true, Some(Regime::ShortCovering)),
+                (true, false, Some(Regime::ShortBuildUp)),
+                (false, false, Some(Regime::LongLiquidation)),
+            ]
+        );
+        // Every change zero: one unit each way, the point at the center.
+        let flat = quadrant_layout(&[asset(0.0, 0.0, 1.0)], &config()).unwrap();
+        assert_eq!((flat.x_extent, flat.y_extent), (1.0, 1.0));
+        assert_eq!(flat.points[0].center, flat.origin());
+    }
+
+    #[test]
+    fn point_area_is_proportional_to_open_interest_above_the_least_radius() {
+        let l = quadrant_layout(
+            &[
+                asset(1.0, 1.0, 400.0),
+                asset(1.0, 1.0, 100.0),
+                asset(1.0, 1.0, 0.1),
+            ],
+            &config(),
+        )
+        .unwrap();
+        let radii: Vec<_> = l.points.iter().map(|p| p.radius).collect();
+        assert_eq!(radii[0], 20.0);
+        assert!((radii[1] - 10.0).abs() < 1e-9, "{radii:?}");
+        assert_eq!(radii[2], 2.0);
+        let none = quadrant_layout(&[asset(1.0, 1.0, 0.0)], &config()).unwrap();
+        assert_eq!(none.points[0].radius, 2.0);
+    }
+
+    #[test]
+    fn signal_age_takes_its_largest_whole_unit() {
+        let as_of = "2026-12-09T12:00:00Z";
+        let age = |at: &str| signal_age(at, as_of);
+        assert_eq!(age("2026-12-09T11:59:01Z"), Some(Age::JustNow));
+        assert_eq!(age("2026-12-09T11:59:00.000Z"), Some(Age::Minutes(1)));
+        assert_eq!(age("2026-12-09T11:00:01Z"), Some(Age::Minutes(59)));
+        assert_eq!(age("2026-12-09T09:30:00Z"), Some(Age::Hours(2)));
+        assert_eq!(age("2026-12-06T12:00:00Z"), Some(Age::Days(3)));
+        // Fired after the snapshot, or not a UTC timestamp: no age.
+        assert_eq!(age("2026-12-09T12:00:01Z"), None);
+        assert_eq!(age("2026-12-09"), None);
+        assert_eq!(signal_age("2026-12-09T11:00:00Z", "2026-12-09"), None);
+    }
+}

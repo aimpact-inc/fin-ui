@@ -8,6 +8,7 @@
 mod companies;
 mod limits;
 mod props;
+mod signals;
 mod snapshots;
 mod trends;
 mod valuation;
@@ -16,6 +17,7 @@ mod wire;
 pub use companies::*;
 pub use limits::*;
 pub use props::*;
+pub use signals::*;
 pub use snapshots::*;
 pub use trends::*;
 pub use valuation::*;
