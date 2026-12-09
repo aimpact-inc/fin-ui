@@ -16,8 +16,9 @@ use nsh_core::{
 
 use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
-    InputEvent, Key, LayoutOptions, PaneRatios, Point as CorePoint, Readout, Rect, Sign, Viewport,
-    bars_from_columns, layout, readout,
+    InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint, Readout, Rect,
+    SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout, readout,
+    series_from_columns,
 };
 
 /// The bars shown when the data first arrives (fewer when the chart is narrow).
@@ -61,13 +62,54 @@ pub enum KLineIndicator {
     Kdj,
 }
 
+/// How the bars are keyed in time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineSession {
+    /// One bar per trading session, `date` as `YYYY-MM-DD`; closed days take no slot.
+    #[default]
+    Trading,
+    /// A market that never closes, such as crypto: `date` is a UTC timestamp (`2026-12-04T08:00:00Z`) and the axis
+    /// reads clock times, in UTC.
+    Continuous,
+}
+
+/// How a sub-pane draws its field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLinePaneKind {
+    /// Bars up or down from zero in the rise and fall classes, such as a funding rate.
+    #[default]
+    Bars,
+    /// A line, such as open interest.
+    Line,
+}
+
+/// A sub-pane under the price for one more field of the rows.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLinePaneSpec {
+    /// The rows' number field it draws; a row without it draws nothing at that bar.
+    pub key: SharedString,
+    /// Its name in the pane's legend.
+    pub label: SharedString,
+    /// Bars from zero by default.
+    pub kind: Option<KLinePaneKind>,
+}
+
 /// The props of [`KLine`].
 #[derive(Debug, Clone, PartialEq, Props)]
 #[props(generic)]
 pub struct KLineProps {
-    /// The sessions, oldest first: `{ date, open, high, low, close, volume }` each. `open`, `high`, `low` and
-    /// `volume` may be missing or `null`: a session without all of open, high and low draws its close only.
+    /// The sessions, oldest first: `{ date, open, high, low, close, volume }` each, plus the fields `panes` draw.
+    /// `open`, `high`, `low` and `volume` may be missing or `null`: a session without all of open, high and low draws
+    /// its close only.
     pub data: Prop<Rows>,
+    /// How `date` keys the bars: trading sessions (default) or a continuous 24/7 market in UTC.
+    #[prop(default)]
+    pub session: Prop<KLineSession>,
+    /// Sub-panes under the price for more fields of the rows, top to bottom; they pan, zoom and follow the
+    /// crosshair with the price.
+    #[prop(default)]
+    pub panes: Prop<Vec<KLinePaneSpec>>,
     /// The overlay on the price pane (moving averages by default).
     #[prop(default)]
     pub overlay: Prop<KLineOverlay>,
@@ -77,14 +119,15 @@ pub struct KLineProps {
     /// Whether the volume pane shows (default true).
     #[prop(default = true)]
     pub volume: Prop<bool>,
-    /// The classes of a rising session (candle, volume bar, positive MACD bar), such as the app's up color.
+    /// The classes of a rising session (candle, volume bar, positive MACD bar, positive pane bar), such as the app's
+    /// up color.
     pub up_class: Prop<Option<SharedString>>,
     /// The classes of a falling session.
     pub down_class: Prop<Option<SharedString>>,
     /// The classes of a session that closed at its open, and of a close-only session.
     pub flat_class: Prop<Option<SharedString>>,
     /// The classes of the lines, in order: the overlay's (MA5, MA10, …), and again from the first for the
-    /// indicator pane's (DIF, DEA; K, D, J) and the volume averages.
+    /// indicator pane's (DIF, DEA; K, D, J), the volume averages and the line panes'.
     #[prop(default)]
     pub series_classes: Prop<Vec<SharedString>>,
     /// The classes of the grid lines.
@@ -148,12 +191,18 @@ type Shared = Rc<RefCell<Input>>;
 /// A candlestick chart of `data` with volume and indicator panes, zoom, pan and a crosshair.
 #[component]
 pub fn KLine(props: KLineProps, _cx: Scope<NoEvent>) -> impl IntoElement {
-    let data = props.data;
-    kline_view(computed(move || bars_of(&data.get())), props)
+    let (data, panes) = (props.data, props.panes);
+    let series = computed(move || data.with(|rows| panes.with(|panes| series_of(rows, panes))));
+    kline_view(computed(move || bars_of(&data.get())), series, props)
 }
 
-/// The chart of `bars`, with `props`' options (its `data` unread): for Rust callers that hold sessions, not rows.
-pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
+/// The chart of `bars` and the sub-panes' `series`, with `props`' options (its `data` and `panes` unread): for Rust
+/// callers that hold sessions, not rows.
+pub(crate) fn kline_view(
+    bars: Memo<Vec<Bar>>,
+    series: Memo<Vec<PaneSeries>>,
+    props: KLineProps,
+) -> View {
     let size = signal(Size::<Points>::default());
     let indicators = computed(move || {
         indicators_of(
@@ -190,6 +239,11 @@ pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
                 main: 0.6,
                 volume: 0.2,
                 indicator: 0.2,
+                series: 0.2,
+            },
+            session: match props.session.get() {
+                KLineSession::Trading => Session::TradingDay,
+                KLineSession::Continuous => Session::Continuous,
             },
             ..LayoutOptions::default()
         };
@@ -197,17 +251,20 @@ pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
         let viewport = ctx.viewport.get();
         bars.with(|bars| {
             indicators.with(|indicators| {
-                layout(
-                    bars,
-                    &viewport,
-                    indicators,
-                    kline::Size {
-                        width: s.width.0,
-                        height: s.height.0,
-                    },
-                    &options,
-                    &measure,
-                )
+                series.with(|series| {
+                    layout(
+                        bars,
+                        &viewport,
+                        indicators,
+                        series,
+                        kline::Size {
+                            width: s.width.0,
+                            height: s.height.0,
+                        },
+                        &options,
+                        &measure,
+                    )
+                })
             })
         })
     });
@@ -239,7 +296,8 @@ pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
     }));
 
     let classes = props.series_classes;
-    let spots = tag_spots(frame, ctx, hovered);
+    let session = props.session;
+    let spots = tag_spots(frame, ctx, hovered, session);
     let series_class = move |i: usize| move || classes.with(|c| c.get(i).cloned());
 
     view()
@@ -250,7 +308,7 @@ pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
         .accessibility_value(move || {
             current.with(|r| {
                 r.as_ref().map(|r| AccessibilityValue {
-                    text: Some(describe(r)),
+                    text: Some(describe(r, session.get())),
                     ..Default::default()
                 })
             })
@@ -272,8 +330,14 @@ pub(crate) fn kline_view(bars: Memo<Vec<Bar>>, props: KLineProps) -> View {
                 .collect::<Vec<_>>(),
         )
         .child(crosshair_layer(props.crosshair_class, frame, ctx, hovered))
-        .child(labels(frame, spots, props.label_class))
-        .child(legend(frame, legend_row, props.label_class))
+        .child(labels(frame, spots, props.label_class, session))
+        .child(legend(
+            frame,
+            legend_row,
+            props.panes,
+            session,
+            props.label_class,
+        ))
         .child(tags(spots, props.tag_class, props.label_class))
         .child(surface(input, ctx))
 }
@@ -435,6 +499,21 @@ fn bars_of(rows: &Rows) -> Vec<Bar> {
         &column("close"),
         &column("volume"),
     )
+}
+
+/// The sub-panes' series: each spec's field, aligned with [`bars_of`]'s bars.
+fn series_of(rows: &Rows, panes: &[KLinePaneSpec]) -> Vec<PaneSeries> {
+    let close = rows.column("close").unwrap_or_default();
+    panes
+        .iter()
+        .map(|spec| PaneSeries {
+            style: match spec.kind.unwrap_or_default() {
+                KLinePaneKind::Bars => SeriesStyle::Diverging,
+                KLinePaneKind::Line => SeriesStyle::Line,
+            },
+            values: series_from_columns(close, rows.column(&spec.key).unwrap_or_default()),
+        })
+        .collect()
 }
 
 fn indicators_of(overlay: KLineOverlay, indicator: KLineIndicator, volume: bool) -> Vec<Indicator> {
@@ -628,10 +707,7 @@ where
 
 fn paint_grid(p: Painter, f: &Frame) -> Painter {
     let right = f.size.width - f.right_axis_width;
-    let panes = std::iter::once(&f.main)
-        .chain(f.volume.as_ref().map(|v| &v.pane))
-        .chain(f.indicator.as_ref().map(|i| &i.pane));
-    panes.fold(p, |p, pane| {
+    f.panes().fold(p, |p, pane| {
         pane.ticks.iter().fold(p, |p, t| {
             let y = t.y.round() + 0.5;
             p.begin_path()
@@ -642,7 +718,7 @@ fn paint_grid(p: Painter, f: &Frame) -> Painter {
     })
 }
 
-/// Candles, volume bars and MACD bars of one direction; `None`: flat and close-only sessions.
+/// Candles, volume bars, MACD bars and pane bars of one direction; `None`: flat and close-only sessions.
 fn paint_direction(p: Painter, f: &Frame, which: Option<Direction>) -> Painter {
     let mine = |d: Option<Direction>| d.filter(|d| *d != Direction::Flat) == which;
     let p = f
@@ -670,23 +746,26 @@ fn paint_direction(p: Painter, f: &Frame, which: Option<Direction>) -> Painter {
         Some(Direction::Down) => Some(Sign::Negative),
         _ => None,
     };
-    match (&f.indicator, sign) {
-        (Some(pane), Some(sign)) => {
-            pane.histogram
-                .iter()
-                .filter(|b| b.sign == sign)
-                .fold(p.global_alpha(0.8), |p, b| {
-                    let (top, bottom) = (b.top.min(b.bottom), b.top.max(b.bottom));
-                    p.fill_rect(
-                        px(b.x - b.width / 2.0),
-                        px(top),
-                        px(b.width),
-                        px((bottom - top).max(1.0)),
-                    )
-                })
-        }
-        _ => p,
-    }
+    let Some(sign) = sign else {
+        return p;
+    };
+    let histograms = f
+        .indicator
+        .iter()
+        .map(|pane| &pane.histogram)
+        .chain(f.series.iter().map(|pane| &pane.bars));
+    histograms
+        .flatten()
+        .filter(|b| b.sign == sign)
+        .fold(p.global_alpha(0.8), |p, b| {
+            let (top, bottom) = (b.top.min(b.bottom), b.top.max(b.bottom));
+            p.fill_rect(
+                px(b.x - b.width / 2.0),
+                px(top),
+                px(b.width),
+                px((bottom - top).max(1.0)),
+            )
+        })
 }
 
 fn paint_candle(p: Painter, c: &Candle) -> Painter {
@@ -708,18 +787,28 @@ fn paint_candle(p: Painter, c: &Candle) -> Painter {
     p.fill_rect(px(c.x - c.width / 2.0), px(top), px(c.width), px(height))
 }
 
-/// The lines of slot `i`: the overlay's line `i`, the indicator pane's line `i` and the volume's average `i`. The
-/// close line, when shown, is slot 0's.
+/// The lines of slot `i`: the overlay's line `i`, the indicator pane's line `i`, the volume's average `i` and the
+/// `i`th line pane's line. The close line, when shown, is slot 0's.
 fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
     let lines = f
         .overlays
         .get(i)
         .into_iter()
         .chain(f.indicator.iter().filter_map(move |pane| pane.lines.get(i)))
-        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)));
-    let p = lines.fold(p.line_width(px(1.25)), |p, line| {
-        stroke_segments(p, line.segments.iter().map(Vec::as_slice))
-    });
+        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)))
+        .map(|line| &line.segments);
+    let line_panes = f
+        .series
+        .iter()
+        .filter(|pane| pane.style == SeriesStyle::Line)
+        .skip(i)
+        .step_by(SERIES_SLOTS)
+        .map(|pane| &pane.line);
+    let p = lines
+        .chain(line_panes)
+        .fold(p.line_width(px(1.25)), |p, segments| {
+            stroke_segments(p, segments.iter().map(Vec::as_slice))
+        });
     match (&f.close_line, i) {
         (Some(points), 0) => stroke_segments(p, std::iter::once(points.as_slice())),
         _ => p,
@@ -817,13 +906,13 @@ fn labels(
     frame: Memo<Frame>,
     tags: Memo<Vec<Label>>,
     class: Prop<Option<SharedString>>,
+    session: Prop<KLineSession>,
 ) -> impl IntoElement {
     let placed = computed(move || {
+        let session = session.get();
         let mut out = frame.with(|f| {
             let x = f.size.width - f.right_axis_width + 4.0;
-            let panes = std::iter::once(&f.main)
-                .chain(f.volume.as_ref().map(|v| &v.pane))
-                .chain(f.indicator.as_ref().map(|i| &i.pane));
+            let panes = f.panes();
             // A label that would cross its pane's edge would run into the next pane's labels.
             let inside = |rect: &Rect, y: f32| y - 7.0 >= rect.y && y + 7.0 <= rect.y + rect.height;
             // The last price is labelled only while it lies within the price pane's range.
@@ -867,7 +956,7 @@ fn labels(
                 Label {
                     x: t.x + 3.0,
                     y,
-                    text: date_label(date, t.kind).into(),
+                    text: date_label(date, t.kind, session).into(),
                 }
             }));
             out
@@ -905,22 +994,47 @@ fn labels(
         }))
 }
 
-fn date_label(date: &str, kind: DateTickKind) -> String {
+fn date_label(date: &str, kind: DateTickKind, session: KLineSession) -> String {
+    if session == KLineSession::Continuous {
+        // The core ticks only the timestamps it parses.
+        let Some(t) = UtcDateTime::parse(date) else {
+            return String::new();
+        };
+        return match kind {
+            DateTickKind::Year => format!("{:04}", t.year),
+            DateTickKind::Month => format!("{:04}-{:02}", t.year, t.month),
+            DateTickKind::Day => format!("{:02}-{:02}", t.month, t.day),
+            DateTickKind::Time => format!("{:02}:{:02}", t.hour, t.minute),
+        };
+    }
     let (year, rest) = date.split_once('-').unwrap_or((date, ""));
     match kind {
         DateTickKind::Year => year.to_owned(),
         DateTickKind::Month => format!("{year}-{}", rest.split('-').next().unwrap_or("")),
-        DateTickKind::Day => rest.to_owned(),
+        DateTickKind::Day | DateTickKind::Time => rest.to_owned(),
+    }
+}
+
+/// A bar's date as the reader sees it: as written for a trading session, `2026-12-04 08:00 UTC` for a continuous one.
+fn bar_date(date: &str, session: KLineSession) -> String {
+    match (session, UtcDateTime::parse(date)) {
+        (KLineSession::Continuous, Some(t)) => format!(
+            "{:04}-{:02}-{:02} {:02}:{:02} UTC",
+            t.year, t.month, t.day, t.hour, t.minute
+        ),
+        _ => date.to_owned(),
     }
 }
 
 /// The legends, one at the top of each pane, in the space the layout keeps clear for them: the session and the
 /// overlay's values on the price pane, the volume and its averages on the volume pane, the indicator's values on its
-/// pane. They read the session under the crosshair, else the last one, so their size never changes on hover. Each line
-/// stays on one line; what does not fit is clipped.
+/// pane, each sub-pane's name and value on it. They read the session under the crosshair, else the last one, so their
+/// size never changes on hover. Each line stays on one line; what does not fit is clipped.
 fn legend(
     frame: Memo<Frame>,
     row: Memo<Option<Readout>>,
+    panes: Prop<Vec<KLinePaneSpec>>,
+    session: Prop<KLineSession>,
     class: Prop<Option<SharedString>>,
 ) -> impl IntoElement {
     let line = move |x: f32, y: f32, width: f32, items: Vec<String>| {
@@ -976,7 +1090,7 @@ fn legend(
                     };
                     let top = f.main.rect.y + 2.0;
                     let mut lines = vec![
-                        line(x, top, width, session(r)),
+                        line(x, top, width, session_items(r, session.get())),
                         line(x, top + LEGEND_LINE, width, values(PaneOf::Main)),
                     ];
                     if let Some(v) = &f.volume {
@@ -995,6 +1109,15 @@ fn legend(
                             values(PaneOf::Indicator),
                         ));
                     }
+                    panes.with(|specs| {
+                        for ((pane, spec), value) in f.series.iter().zip(specs).zip(&r.series) {
+                            let item = match value {
+                                Some(v) => format!("{} {}", spec.label, figure(*v)),
+                                None => spec.label.to_string(),
+                            };
+                            lines.push(line(x, pane.pane.rect.y + 1.0, width, vec![item]));
+                        }
+                    });
                     lines
                 })
             })
@@ -1019,13 +1142,16 @@ fn pane_of(kind: kline::SeriesKind) -> PaneOf {
 }
 
 /// A session's date and prices, for the price pane's legend (its volume is on the volume pane's).
-fn session(r: &Readout) -> Vec<String> {
+fn session_items(r: &Readout, session: KLineSession) -> Vec<String> {
     // The close and its change first: on a narrow chart the line is clipped from the right.
     let change = r
         .change_pct
         .map(|c| format!(" {c:+.2}%"))
         .unwrap_or_default();
-    let mut items = vec![r.date.clone(), format!("C {}{change}", number(r.close))];
+    let mut items = vec![
+        bar_date(&r.date, session),
+        format!("C {}{change}", number(r.close)),
+    ];
     if let (Some(o), Some(h), Some(l)) = (r.open, r.high, r.low) {
         items.extend([
             format!("O {}", number(o)),
@@ -1066,23 +1192,38 @@ fn number(v: f64) -> String {
     format!("{v:.digits$}")
 }
 
-/// The crosshair's tags: its value on the right axis and its date under the panes.
+/// A sub-pane's value in its legend: compact from ten thousand up, like the volume, else four significant digits, so
+/// a funding rate of 0.000125 keeps its figures.
+fn figure(v: f64) -> String {
+    if v.abs() >= 1e4 {
+        return volume(v);
+    }
+    if v == 0.0 {
+        return "0".to_owned();
+    }
+    let digits = (3 - v.abs().log10().floor() as i32).clamp(0, 8) as usize;
+    format!("{v:.digits$}")
+}
+
 /// The crosshair's tags: its value on the right axis of the pane under it, and its session's date under the panes,
 /// centred on the session and kept inside the plot.
-fn tag_spots(frame: Memo<Frame>, ctx: Ctx, hovered: Memo<Option<usize>>) -> Memo<Vec<Label>> {
+fn tag_spots(
+    frame: Memo<Frame>,
+    ctx: Ctx,
+    hovered: Memo<Option<usize>>,
+    session: Prop<KLineSession>,
+) -> Memo<Vec<Label>> {
     computed(move || {
         let (Some(at), Some(index)) = (ctx.at(), hovered.get()) else {
             return Vec::new();
         };
         let plot = ctx.plot_width.get();
         let x = ctx.viewport.get().index_to_x(index, plot);
+        let session = session.get();
         frame.with(|f| {
-            let panes = std::iter::once(&f.main)
-                .chain(f.volume.as_ref().map(|v| &v.pane))
-                .chain(f.indicator.as_ref().map(|i| &i.pane));
             let mut out = Vec::new();
-            if let Some(pane) = panes
-                .into_iter()
+            if let Some(pane) = f
+                .panes()
                 .find(|p| at.y >= p.rect.y && at.y <= p.rect.bottom())
             {
                 let value = pane.scale.y_to_value(at.y);
@@ -1093,11 +1234,12 @@ fn tag_spots(frame: Memo<Frame>, ctx: Ctx, hovered: Memo<Option<usize>>) -> Memo
                 });
             }
             if let Some(date) = f.date(index) {
-                let width = text_width(date) + TAG_PAD * 2.0;
+                let date = bar_date(date, session);
+                let width = text_width(&date) + TAG_PAD * 2.0;
                 out.push(Label {
                     x: (x - width / 2.0).clamp(0.0, (plot - width).max(0.0)),
                     y: f.date_axis_rect.y + 1.0,
-                    text: SharedString::from(date.to_owned()),
+                    text: SharedString::from(date),
                 });
             }
             out
@@ -1146,8 +1288,8 @@ fn volume(v: f64) -> String {
 }
 
 /// What screen readers hear as the chart's value: the session under the crosshair.
-fn describe(r: &Readout) -> std::sync::Arc<str> {
-    let mut s = format!("{}, close {}", r.date, number(r.close));
+fn describe(r: &Readout, session: KLineSession) -> std::sync::Arc<str> {
+    let mut s = format!("{}, close {}", bar_date(&r.date, session), number(r.close));
     if let (Some(o), Some(h), Some(l)) = (r.open, r.high, r.low) {
         s.push_str(&format!(
             ", open {}, high {}, low {}",
