@@ -8,7 +8,8 @@ use fin_ui::cards::{
     labels::{disclosures, labels, quote_labels},
     spec::*,
 };
-use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure};
+use fin_ui::core::format::{AmountUnit, Delta, Direction, Figure, Measure, NO_VALUE};
+use fin_ui::core::layout::{MarginLevel, MarginThresholds};
 use nsh_core::element::{JsValue, from_json};
 use serde_json::{Value, json};
 
@@ -879,6 +880,109 @@ fn signal_labels_use_position_terms_in_every_locale() {
 }
 
 #[test]
+fn positions_decode_with_side_colors_signed_amounts_and_blank_optional_fields() {
+    let snapshot: PositionSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "positions": [
+            {
+                "market": "BTC-PERP", "side": "long", "baseAsset": "BTC", "size": 0.5,
+                "sizeDecimals": 4, "priceSigDigits": 5, "positionValue": 48250.5,
+                "entryPrice": 95000.0, "markPrice": 96501.0, "unrealizedPnl": 750.5,
+                "roePercent": 15.55, "liquidationPrice": 61234.5, "margin": 4825.05, "funding": -12.34
+            },
+            {
+                "market": "PEPE-PERP", "side": "short", "baseAsset": "PEPE", "size": 12000000.0,
+                "sizeDecimals": 0, "priceSigDigits": 3, "positionValue": 21.96,
+                "entryPrice": 0.00000175, "markPrice": 0.00000183, "unrealizedPnl": -0.96
+            }
+        ]
+    }));
+    let long = position_row(&snapshot.positions[0], snapshot.settle_decimals, Locale::En);
+    assert_eq!((long.side, long.side_direction), ("Long", Direction::Up));
+    assert_eq!(
+        [
+            long.size.as_str(),
+            &long.position_value,
+            &long.entry_price,
+            &long.mark_price,
+            &long.liquidation_price,
+            &long.margin
+        ],
+        [
+            "0.5 BTC", "48,250.5", "95,000", "96,501", "61,235", "4,825.05"
+        ]
+    );
+    assert_eq!(
+        [
+            long.pnl.direction,
+            long.roe.direction,
+            long.funding.direction
+        ],
+        [
+            Some(Direction::Up),
+            Some(Direction::Up),
+            Some(Direction::Down)
+        ]
+    );
+    assert_eq!(
+        [long.pnl.text, long.roe.text, long.funding.text],
+        ["▲ +750.5", "▲ +15.55%", "▼ −12.34"]
+    );
+
+    let short = position_row(
+        &snapshot.positions[1],
+        snapshot.settle_decimals,
+        Locale::ZhHk,
+    );
+    assert_eq!(
+        (short.side, short.side_direction),
+        ("淡倉", Direction::Down)
+    );
+    assert_eq!(short.mark_price, "0.0₅183");
+    assert_eq!(short.pnl.direction, Some(Direction::Down));
+    // What the venue did not report reads as nothing, not as zero.
+    assert_eq!(
+        [
+            &short.liquidation_price,
+            &short.margin,
+            &short.roe.text,
+            &short.funding.text
+        ],
+        [NO_VALUE; 4]
+    );
+    assert_eq!([short.roe.direction, short.funding.direction], [None, None]);
+}
+
+#[test]
+fn margin_summary_levels_usage_against_the_caller_thresholds() {
+    let snapshot: MarginSummarySnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "equity": 12500.25, "unrealizedPnl": -320.5, "maintenanceMargin": 6800.0,
+        "availableBalance": 2100.0, "marginUsagePercent": 54.4
+    }));
+    let model = margin_summary_model(&snapshot, MarginThresholds::default(), Locale::En);
+    assert_eq!(
+        [
+            model.equity.as_str(),
+            &model.maintenance_margin,
+            &model.available_balance,
+            &model.margin_usage
+        ],
+        ["12,500.25", "6,800", "2,100", "54.4%"]
+    );
+    assert_eq!(model.unrealized_pnl.text, "▼ −320.5");
+    assert_eq!(model.level, MarginLevel::Warning);
+    let lenient = MarginThresholds {
+        warning: 60.0,
+        danger: 90.0,
+    };
+    assert_eq!(
+        margin_summary_model(&snapshot, lenient, Locale::En).level,
+        MarginLevel::Normal
+    );
+}
+
+#[test]
 fn data_and_label_module_exports_match_core_helpers() {
     use fin_ui::exports::{
         FigureValue, FinanceExports, MetricKindInput, OwnedFinanceItem, PeriodInput,
@@ -976,6 +1080,59 @@ fn data_and_label_module_exports_match_core_helpers() {
         FinanceExports::finance_missing_values(item.clone()),
         finance_missing_values(item.as_item())
     );
+}
+
+#[test]
+fn performance_shades_the_account_value_drawdown_inside_the_period() {
+    let point = |date: &str, value: f64| json!({ "date": date, "accountValue": value, "pnl": value - 1000.0 });
+    let snapshot: PerformanceSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "settleAsset": "USDC", "settleDecimals": 2,
+        "points": [
+            point("2026-11-01", 1000.0),
+            point("2026-11-02", 600.0),
+            point("2026-11-03", 900.0),
+            point("2026-12-01", 1200.0),
+            point("2026-12-03", 900.0),
+            point("2026-12-05", 1000.0),
+            point("2026-12-08", 1100.0)
+        ]
+    }));
+    // The whole series' worst fall is November's -40%.
+    let all = performance_model(
+        &snapshot,
+        PerformanceMetric::AccountValue,
+        PerformancePeriod::All,
+    );
+    let worst = all.drawdown.unwrap();
+    assert_eq!((worst.peak, worst.trough), (0, 1));
+    assert!((worst.value + 0.4).abs() < 1e-12);
+    assert_eq!(drawdown_text(-0.164_216_9, Locale::En), "\u{2212}16.42%");
+    assert_eq!(drawdown_text(-0.000_01, Locale::En), "\u{2212}<0.01%");
+
+    // The last 7 days start on 2026-12-03; the PNL curve shades the account value's fall from 12-03 on.
+    let week = performance_model(&snapshot, PerformanceMetric::Pnl, PerformancePeriod::Week);
+    assert_eq!(week.dates, ["2026-12-03", "2026-12-05", "2026-12-08"]);
+    assert_eq!(week.values, [-100.0, 0.0, 100.0]);
+    assert_eq!(week.drawdown, None);
+    let month = performance_model(&snapshot, PerformanceMetric::Pnl, PerformancePeriod::Month);
+    assert_eq!(month.dates.len(), 4);
+    let fall = month.drawdown.unwrap();
+    assert_eq!((fall.peak, fall.trough), (0, 1));
+    assert_eq!(month.values[fall.peak], 200.0);
+    assert_eq!(
+        decode::<PerformancePeriod>(&json!("90d")),
+        PerformancePeriod::Quarter
+    );
+
+    // A date that cannot be placed leaves no curve rather than a window other than the one selected.
+    let mut broken = snapshot.clone();
+    broken.points[2].date = "2026-11-31".into();
+    let none = performance_model(
+        &broken,
+        PerformanceMetric::AccountValue,
+        PerformancePeriod::Week,
+    );
+    assert!(none.dates.is_empty() && none.values.is_empty() && none.drawdown.is_none());
 }
 
 #[test]

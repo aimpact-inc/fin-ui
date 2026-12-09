@@ -5,6 +5,7 @@ import {
   ValuationSensitivityCard,
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
+import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import { FIXTURES } from "./fixtures.ts";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
@@ -144,6 +145,49 @@ const REGIMES = {
   ],
 };
 
+/** A derivatives account on 2026-12-08: two open perpetual positions, its margin and 120 days of value. */
+const POSITIONS = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  positions: [
+    {
+      market: "BTC-PERP", side: "long", baseAsset: "BTC", size: 0.5, sizeDecimals: 4, priceSigDigits: 5,
+      positionValue: 48_250.5, entryPrice: 95_000, markPrice: 96_501, unrealizedPnl: 750.5, roePercent: 15.55,
+      liquidationPrice: 61_234.5, margin: 4_825.05, funding: -12.34,
+    },
+    {
+      market: "PEPE-PERP", side: "short", baseAsset: "PEPE", size: 12_000_000, sizeDecimals: 0, priceSigDigits: 3,
+      positionValue: 21.96, entryPrice: 0.00000175, markPrice: 0.00000183, unrealizedPnl: -0.96,
+    },
+  ],
+} as const;
+
+const MARGIN = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  equity: 12_500.25,
+  unrealizedPnl: 749.54,
+  maintenanceMargin: 6_800,
+  availableBalance: 2_100,
+  marginUsagePercent: 54.4,
+};
+
+const PERFORMANCE = {
+  asOf: "2026-12-08",
+  settleAsset: "USDC",
+  settleDecimals: 2,
+  points: Array.from({ length: 120 }, (_, d) => {
+    const accountValue = 10_000 + 25 * d + 1_400 * Math.sin(d / 11) - 900 * Math.max(0, Math.sin((d - 60) / 9));
+    return {
+      date: new Date(Date.UTC(2026, 7, 11) + d * 86_400_000).toISOString().slice(0, 10),
+      accountValue,
+      pnl: accountValue - 10_000,
+    };
+  }),
+};
+
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
@@ -267,6 +311,15 @@ function App() {
         </Frame>
         <Frame title="价格 × 持仓量 · 24 小时" asOf={REGIMES.asOf}>
           <RegimeQuadrant snapshot={REGIMES} locale={locale} priceDeadZone={0.2} class="h-80" />
+        </Frame>
+        <Frame title="持仓" asOf={POSITIONS.asOf}>
+          <PositionTable snapshot={POSITIONS} locale={locale} />
+        </Frame>
+        <Frame title="账户保证金" asOf={MARGIN.asOf}>
+          <MarginSummary snapshot={MARGIN} locale={locale} />
+        </Frame>
+        <Frame title="账户表现" asOf={PERFORMANCE.asOf}>
+          <PerformanceChart snapshot={PERFORMANCE} period="90d" locale={locale} />
         </Frame>
       </View>
     </Scroll>
