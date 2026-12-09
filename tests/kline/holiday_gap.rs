@@ -66,6 +66,7 @@ fn closed_days_take_no_slot_and_the_averages_skip_them() {
         &bars,
         &viewport,
         &indicators,
+        &[],
         size,
         &options,
         &|text: &str| text.len() as f32 * 6.0,

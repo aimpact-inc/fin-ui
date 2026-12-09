@@ -2,13 +2,14 @@
 //!
 //! Computes pane rectangles, linear value scales, nice value ticks, right axis width (via an injected text-width
 //! measurer), visible candles, optional close line, indicator overlay polylines with gaps, volume bars, optional
-//! indicator sub-pane series, last-price marker, trading-day date ticks, and per-bar readouts.
+//! indicator sub-pane series, extra series sub-panes (diverging bars or a line), last-price marker, date or clock
+//! ticks, and per-bar readouts. Every pane shares the one viewport, so they pan, zoom and read the crosshair together.
 
 use std::ops::Range;
 
 use super::{
     Bar, Direction, Point,
-    axis::{DateTickKind, date_ticks},
+    axis::{DateTickKind, Session, date_ticks, time_ticks},
     indicators::{Indicator, IndicatorOutput, compute},
     scale::{DEFAULT_PADDING, Scale},
     viewport::Viewport,
@@ -22,6 +23,9 @@ pub const DEFAULT_VOLUME_RATIO: f32 = 0.15;
 
 /// Default share of vertical pane space assigned to the indicator sub-pane when requested.
 pub const DEFAULT_INDICATOR_RATIO: f32 = 0.15;
+
+/// Default share of vertical pane space assigned to each extra series sub-pane.
+pub const DEFAULT_SERIES_RATIO: f32 = 0.15;
 
 /// Default height reserved at the bottom for the date axis, in points.
 pub const DEFAULT_DATE_AXIS_HEIGHT: f32 = 20.0;
@@ -69,7 +73,7 @@ impl Rect {
     }
 }
 
-/// Relative height weights for the main, volume, and indicator panes (normalized across active panes only).
+/// Relative height weights for the main, volume, indicator and series panes (normalized across active panes only).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PaneRatios {
     /// Weight for the main price pane (default: `0.70`).
@@ -78,6 +82,8 @@ pub struct PaneRatios {
     pub volume: f32,
     /// Weight for the indicator sub-pane when enabled (default: `0.15`).
     pub indicator: f32,
+    /// Weight for each extra series sub-pane (default: `0.15`).
+    pub series: f32,
 }
 
 impl Default for PaneRatios {
@@ -86,6 +92,7 @@ impl Default for PaneRatios {
             main: DEFAULT_MAIN_RATIO,
             volume: DEFAULT_VOLUME_RATIO,
             indicator: DEFAULT_INDICATOR_RATIO,
+            series: DEFAULT_SERIES_RATIO,
         }
     }
 }
@@ -109,8 +116,11 @@ pub struct LayoutOptions {
     pub date_label_gap: f32,
     /// Height at the top of the main pane kept clear of data (and ticks) for its legend lines, in points.
     pub main_legend_height: f32,
-    /// Height at the top of the volume and indicator panes kept clear of data for their legend line, in points.
+    /// Height at the top of the volume, indicator and series panes kept clear of data for their legend line, in
+    /// points.
     pub sub_legend_height: f32,
+    /// How the bars are keyed in time, which decides the date axis ticks.
+    pub session: Session,
 }
 
 impl Default for LayoutOptions {
@@ -125,6 +135,7 @@ impl Default for LayoutOptions {
             date_label_gap: DEFAULT_DATE_LABEL_GAP,
             main_legend_height: 0.0,
             sub_legend_height: 0.0,
+            session: Session::TradingDay,
         }
     }
 }
@@ -279,6 +290,40 @@ pub struct IndicatorPane {
     pub zero_y: Option<f32>,
 }
 
+/// How an extra series sub-pane draws its values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeriesStyle {
+    /// Bars up or down from a zero line (such as a funding rate), signed for directional styling; the scale always
+    /// includes zero.
+    Diverging,
+    /// A line over the visible values (such as open interest), broken across missing values.
+    Line,
+}
+
+/// One extra series drawn in its own sub-pane under the built-in panes, one value per bar (aligned by index).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaneSeries {
+    /// How the pane draws the values.
+    pub style: SeriesStyle,
+    /// The value at each bar, `None` where the source has none.
+    pub values: Vec<Option<f64>>,
+}
+
+/// Layout output for one extra series sub-pane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeriesPane {
+    /// Pane rectangle, vertical scale, and value ticks.
+    pub pane: Pane,
+    /// How the pane draws its values.
+    pub style: SeriesStyle,
+    /// Signed bars from the zero line ([`SeriesStyle::Diverging`] only).
+    pub bars: Vec<HistogramBar>,
+    /// Contiguous runs of points across missing values ([`SeriesStyle::Line`] only).
+    pub line: Vec<Vec<Point>>,
+    /// Vertical coordinate of the zero line in points ([`SeriesStyle::Diverging`] only).
+    pub zero_y: Option<f32>,
+}
+
 /// The most recent session's closing price projected onto the main pane, for the last-price line and axis tag.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LastPrice {
@@ -290,7 +335,7 @@ pub struct LastPrice {
     pub direction: Option<Direction>,
 }
 
-/// One positioned trading-day date tick along the horizontal axis.
+/// One positioned date or clock tick along the horizontal axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PositionedDateTick {
     /// Index of the session in the source bar slice.
@@ -315,7 +360,7 @@ pub struct IndicatorValue {
 pub struct Readout {
     /// Index of the session in the source bar slice.
     pub index: usize,
-    /// Session date string (`YYYY-MM-DD`).
+    /// The bar's date or timestamp as the source wrote it.
     pub date: String,
     /// Session opening price, if present.
     pub open: Option<f64>,
@@ -335,6 +380,8 @@ pub struct Readout {
     pub change_pct: Option<f64>,
     /// Computed values for every active indicator series at this bar.
     pub indicators: Vec<IndicatorValue>,
+    /// The value of each extra series at this bar, in [`Frame::series`] order.
+    pub series: Vec<Option<f64>>,
 }
 
 /// Complete paintable chart layout computed for one frame, in points from the chart's top-left corner.
@@ -346,7 +393,7 @@ pub struct Frame {
     pub visible: Range<usize>,
     /// Width reserved on the right side for value tick labels (widest measured label plus padding), in points.
     pub right_axis_width: f32,
-    /// Rectangle reserved along the bottom for trading-day date labels, in points.
+    /// Rectangle reserved along the bottom for date labels, in points.
     pub date_axis_rect: Rect,
     /// Main price pane rectangle, scale, and value ticks.
     pub main: Pane,
@@ -360,14 +407,18 @@ pub struct Frame {
     pub volume: Option<VolumePane>,
     /// Single indicator sub-pane (`MACD`, `RSI`, or `KDJ`) when requested.
     pub indicator: Option<IndicatorPane>,
+    /// One sub-pane per extra series, top to bottom under the indicator pane, in the order given to [`layout`].
+    pub series: Vec<SeriesPane>,
     /// Final bar's closing price marker on the main pane, or `None` if `bars` is empty.
     pub last_price: Option<LastPrice>,
-    /// Non-overlapping trading-day date ticks across `visible`.
+    /// Non-overlapping date ticks across `visible`: trading-day or clock boundaries, by [`LayoutOptions::session`].
     pub date_ticks: Vec<PositionedDateTick>,
     /// Bar snapshot retained so [`readout`] can serve tooltips and screen readers directly from `Frame`.
     bars_snapshot: Vec<Bar>,
     /// All active indicator series retained for [`readout`].
     series_snapshot: Vec<(SeriesKind, Vec<Option<f64>>)>,
+    /// The extra series' values retained for [`readout`].
+    extra_snapshot: Vec<Vec<Option<f64>>>,
 }
 
 impl Frame {
@@ -379,6 +430,14 @@ impl Frame {
     /// Builds a [`Readout`] for `bar_index`, or `None` if `bar_index` is out of bounds.
     pub fn readout(&self, bar_index: usize) -> Option<Readout> {
         readout(self, bar_index)
+    }
+
+    /// Every pane top to bottom: main, volume, indicator, then the series panes.
+    pub fn panes(&self) -> impl Iterator<Item = &Pane> {
+        std::iter::once(&self.main)
+            .chain(self.volume.as_ref().map(|v| &v.pane))
+            .chain(self.indicator.as_ref().map(|i| &i.pane))
+            .chain(self.series.iter().map(|s| &s.pane))
     }
 }
 
@@ -427,6 +486,11 @@ pub fn readout(frame: &Frame, bar_index: usize) -> Option<Readout> {
         change,
         change_pct,
         indicators,
+        series: frame
+            .extra_snapshot
+            .iter()
+            .map(|values| values.get(bar_index).copied().flatten())
+            .collect(),
     })
 }
 
@@ -437,31 +501,35 @@ enum SubPaneFamily {
     Kdj,
 }
 
-struct ComputedIndicators {
+/// Every series the panes draw: the indicators computed from the bars, and the extra series as given.
+struct ComputedIndicators<'a> {
     main_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
     volume_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
     sub_family: Option<SubPaneFamily>,
     sub_lines: Vec<(SeriesKind, Vec<Option<f64>>)>,
     sub_histogram: Option<Vec<Option<f64>>>,
     all_series: Vec<(SeriesKind, Vec<Option<f64>>)>,
+    extra: &'a [PaneSeries],
 }
 
 struct PaneBands {
     main: (f32, f32),
     volume: Option<(f32, f32)>,
     indicator: Option<(f32, f32)>,
+    series: Vec<(f32, f32)>,
 }
 
-/// Computes a complete paintable [`Frame`] from `bars`, `viewport`, chosen `indicators`, chart `size` (points),
-/// `options`, and a text-width measurement callback `measure` (returning width in points).
+/// Computes a complete paintable [`Frame`] from `bars`, `viewport`, chosen `indicators`, extra `series`, chart `size`
+/// (points), `options`, and a text-width measurement callback `measure` (returning width in points).
 ///
 /// Only the panes requested are allocated: the volume pane appears when `options.show_volume` is true or any
 /// [`Indicator::VolMa`] is included; at most one indicator sub-pane appears (matching the first sub-pane indicator
-/// family in `indicators`: `MACD`, `RSI`, or `KDJ`).
+/// family in `indicators`: `MACD`, `RSI`, or `KDJ`); each of `series` gets a pane of its own below those.
 pub fn layout(
     bars: &[Bar],
     viewport: &Viewport,
     indicators: &[Indicator],
+    series: &[PaneSeries],
     size: Size,
     options: &LayoutOptions,
     measure: &dyn Fn(&str) -> f32,
@@ -492,14 +560,16 @@ pub fn layout(
             overlays: Vec::new(),
             volume: None,
             indicator: None,
+            series: Vec::new(),
             last_price: None,
             date_ticks: Vec::new(),
             bars_snapshot: bars.to_vec(),
             series_snapshot: Vec::new(),
+            extra_snapshot: Vec::new(),
         };
     }
 
-    let computed = compute_all_indicators(bars, indicators);
+    let computed = compute_all_indicators(bars, indicators, series);
     let has_volume = options.show_volume || !computed.volume_overlays.is_empty();
     let has_indicator = computed.sub_family.is_some();
 
@@ -511,6 +581,7 @@ pub fn layout(
         options.pane_gap.max(0.0),
         has_volume,
         has_indicator,
+        series.len(),
     );
 
     // Two-pass right-axis width convergence:
@@ -723,6 +794,69 @@ pub fn layout(
         }
     });
 
+    let series_panes: Vec<SeriesPane> = series
+        .iter()
+        .zip(&bands.series)
+        .map(|(input, &(top, bottom))| {
+            let rect = Rect {
+                x: 0.0,
+                y: top,
+                width: plot_width,
+                height: (bottom - top).max(0.0),
+            };
+            let scale = build_series_scale(
+                input,
+                &visible,
+                below(rect.y, options.sub_legend_height, rect.bottom()),
+                rect.bottom(),
+            );
+            let ticks = build_value_ticks(&scale, is_large(&scale));
+            let at = |i: usize| input.values.get(i).copied().flatten();
+            let x = |i: usize| viewport.index_to_x(i, plot_width);
+            match input.style {
+                SeriesStyle::Diverging => {
+                    let zy = scale.value_to_y(0.0);
+                    let bars = visible
+                        .clone()
+                        .filter_map(|i| {
+                            let v = at(i)?;
+                            let vy = scale.value_to_y(v);
+                            let sign = if v > 0.0 {
+                                Sign::Positive
+                            } else if v < 0.0 {
+                                Sign::Negative
+                            } else {
+                                Sign::Zero
+                            };
+                            Some(HistogramBar {
+                                index: i,
+                                x: x(i),
+                                width: bar_width,
+                                top: vy.min(zy),
+                                bottom: vy.max(zy),
+                                sign,
+                            })
+                        })
+                        .collect();
+                    SeriesPane {
+                        pane: Pane { rect, scale, ticks },
+                        style: input.style,
+                        bars,
+                        line: Vec::new(),
+                        zero_y: Some(zy),
+                    }
+                }
+                SeriesStyle::Line => SeriesPane {
+                    line: segments(&input.values, &visible, viewport, plot_width, &scale),
+                    pane: Pane { rect, scale, ticks },
+                    style: input.style,
+                    bars: Vec::new(),
+                    zero_y: None,
+                },
+            }
+        })
+        .collect();
+
     let last_price = bars.last().map(|last| LastPrice {
         value: last.close,
         y: main_scale.value_to_y(last.close),
@@ -738,8 +872,12 @@ pub fn layout(
     let sample_date_width =
         measure("2026-12-31").max(measure("2026-01")).max(1.0) + options.date_label_gap.max(0.0);
     let dates: Vec<&str> = bars.iter().map(|b| b.date.as_str()).collect();
+    let ticks = match options.session {
+        Session::TradingDay => date_ticks,
+        Session::Continuous => time_ticks,
+    };
     let date_ticks: Vec<PositionedDateTick> =
-        date_ticks(&dates, visible.clone(), viewport.spacing, sample_date_width)
+        ticks(&dates, visible.clone(), viewport.spacing, sample_date_width)
             .into_iter()
             .map(|t| PositionedDateTick {
                 index: t.index,
@@ -759,14 +897,20 @@ pub fn layout(
         overlays,
         volume,
         indicator,
+        series: series_panes,
         last_price,
         date_ticks,
         bars_snapshot: bars.to_vec(),
         series_snapshot: computed.all_series,
+        extra_snapshot: series.iter().map(|s| s.values.clone()).collect(),
     }
 }
 
-fn compute_all_indicators(bars: &[Bar], indicators: &[Indicator]) -> ComputedIndicators {
+fn compute_all_indicators<'a>(
+    bars: &[Bar],
+    indicators: &[Indicator],
+    extra: &'a [PaneSeries],
+) -> ComputedIndicators<'a> {
     let mut main_overlays = Vec::new();
     let mut volume_overlays = Vec::new();
     let mut sub_family: Option<SubPaneFamily> = None;
@@ -851,6 +995,7 @@ fn compute_all_indicators(bars: &[Bar], indicators: &[Indicator]) -> ComputedInd
     }
 
     ComputedIndicators {
+        extra,
         main_overlays,
         volume_overlays,
         sub_family,
@@ -867,64 +1012,42 @@ fn allocate_pane_bands(
     gap: f32,
     has_volume: bool,
     has_indicator: bool,
+    series_count: usize,
 ) -> PaneBands {
-    let w_main = if ratios.main.is_finite() && ratios.main > 0.0 {
-        ratios.main
-    } else {
-        DEFAULT_MAIN_RATIO
-    };
-    let w_vol = if has_volume {
-        if ratios.volume.is_finite() && ratios.volume > 0.0 {
-            ratios.volume
-        } else {
-            DEFAULT_VOLUME_RATIO
-        }
-    } else {
-        0.0
-    };
-    let w_ind = if has_indicator {
-        if ratios.indicator.is_finite() && ratios.indicator > 0.0 {
-            ratios.indicator
-        } else {
-            DEFAULT_INDICATOR_RATIO
-        }
-    } else {
-        0.0
-    };
+    let weight = |w: f32, default: f32| if w.is_finite() && w > 0.0 { w } else { default };
+    let mut weights = vec![weight(ratios.main, DEFAULT_MAIN_RATIO)];
+    if has_volume {
+        weights.push(weight(ratios.volume, DEFAULT_VOLUME_RATIO));
+    }
+    if has_indicator {
+        weights.push(weight(ratios.indicator, DEFAULT_INDICATOR_RATIO));
+    }
+    weights.extend(std::iter::repeat_n(
+        weight(ratios.series, DEFAULT_SERIES_RATIO),
+        series_count,
+    ));
 
-    let pane_count = 1 + usize::from(has_volume) + usize::from(has_indicator);
-    let total_gaps = gap * (pane_count.saturating_sub(1) as f32);
+    let total_gaps = gap * (weights.len().saturating_sub(1) as f32);
     let usable = (total_height - total_gaps).max(0.0);
-    let weight_sum = w_main + w_vol + w_ind;
-
-    let main_h = usable * (w_main / weight_sum);
-    let vol_h = usable * (w_vol / weight_sum);
-    let ind_h = usable * (w_ind / weight_sum);
+    let weight_sum: f32 = weights.iter().sum();
 
     let mut y = 0.0;
-    let main = (y, y + main_h);
-    y += main_h;
-
-    let volume = if has_volume {
-        y += gap;
-        let band = (y, y + vol_h);
-        y += vol_h;
-        Some(band)
-    } else {
-        None
-    };
-
-    let indicator = if has_indicator {
-        y += gap;
-        Some((y, (y + ind_h).min(total_height)))
-    } else {
-        None
-    };
-
+    let mut bands = weights.iter().enumerate().map(|(k, w)| {
+        if k > 0 {
+            y += gap;
+        }
+        let top = y;
+        y += usable * (w / weight_sum);
+        (top, y.min(total_height))
+    });
+    let main = bands.next().unwrap_or((0.0, 0.0));
+    let volume = if has_volume { bands.next() } else { None };
+    let indicator = if has_indicator { bands.next() } else { None };
     PaneBands {
         main,
         volume,
         indicator,
+        series: bands.collect(),
     }
 }
 
@@ -979,6 +1102,18 @@ fn estimate_right_axis_width(
             bottom,
         );
         for tick in build_value_ticks(&ind_scale, false) {
+            max_label_w = max_label_w.max(measure(&tick.label));
+        }
+    }
+
+    for (input, &(top, bottom)) in computed.extra.iter().zip(&bands.series) {
+        let scale = build_series_scale(
+            input,
+            &visible,
+            below(top, options.sub_legend_height, bottom),
+            bottom,
+        );
+        for tick in build_value_ticks(&scale, is_large(&scale)) {
             max_label_w = max_label_w.max(measure(&tick.label));
         }
     }
@@ -1074,6 +1209,20 @@ fn build_indicator_scale(
     Scale::from_values(values, top, bottom)
 }
 
+/// A diverging series' scale always holds zero, so its bars stand on a visible zero line; a line's spans its values.
+fn build_series_scale(series: &PaneSeries, visible: &Range<usize>, top: f32, bottom: f32) -> Scale {
+    let zero = (series.style == SeriesStyle::Diverging).then_some(0.0);
+    let values = visible
+        .clone()
+        .filter_map(|i| series.values.get(i).copied().flatten());
+    Scale::from_values(zero.into_iter().chain(values), top, bottom)
+}
+
+/// Whether a series pane's ticks read better compact (`1.25M`) than in full: from ten thousand up.
+fn is_large(scale: &Scale) -> bool {
+    scale.min.abs().max(scale.max.abs()) >= 10_000.0
+}
+
 fn build_value_ticks(scale: &Scale, compact_volume: bool) -> Vec<ValueTick> {
     let raw = scale.ticks();
     let step = if raw.len() >= 2 {
@@ -1129,6 +1278,20 @@ fn build_polyline(
     plot_width: f32,
     scale: &Scale,
 ) -> Polyline {
+    Polyline {
+        kind,
+        segments: segments(values, visible, viewport, plot_width, scale),
+    }
+}
+
+/// The visible values as runs of points, broken where a value is missing.
+fn segments(
+    values: &[Option<f64>],
+    visible: &Range<usize>,
+    viewport: &Viewport,
+    plot_width: f32,
+    scale: &Scale,
+) -> Vec<Vec<Point>> {
     let mut segments: Vec<Vec<Point>> = Vec::new();
     let mut current: Vec<Point> = Vec::new();
 
@@ -1145,8 +1308,7 @@ fn build_polyline(
     if !current.is_empty() {
         segments.push(current);
     }
-
-    Polyline { kind, segments }
+    segments
 }
 
 #[cfg(test)]
@@ -1194,6 +1356,7 @@ mod tests {
             &bars,
             &vp,
             &[Indicator::Ma(5)],
+            &[],
             Size {
                 width: 460.0,
                 height: 320.0,
@@ -1251,6 +1414,7 @@ mod tests {
             &bars,
             &vp,
             &[Indicator::Ma(20), Indicator::default_boll()],
+            &[],
             Size {
                 width: 560.0,
                 height: 300.0,
@@ -1302,7 +1466,7 @@ mod tests {
             width: 560.0,
             height: 420.0,
         };
-        let frame = layout(&bars, &vp, &inds, size, &opts, &fixed_measure);
+        let frame = layout(&bars, &vp, &inds, &[], size, &opts, &fixed_measure);
 
         let main_top = frame.main.rect.y + 34.0;
         assert!(frame.main.ticks.iter().all(|t| t.y >= main_top - 1e-3));
@@ -1346,6 +1510,7 @@ mod tests {
             &bars,
             &vp,
             &inds,
+            &[],
             Size {
                 width: 560.0,
                 height: 420.0,
@@ -1401,6 +1566,118 @@ mod tests {
     }
 
     #[test]
+    fn series_panes_stack_under_volume_and_share_the_bars_x() {
+        let bars = sample_bars();
+        let vp = Viewport::fit_all(bars.len(), 500.0);
+        let opts = LayoutOptions {
+            show_volume: true,
+            ..Default::default()
+        };
+        // Funding flips sign and has a gap; open interest is a level far from zero.
+        let funding: Vec<Option<f64>> = (0..bars.len())
+            .map(|i| (i != 7).then_some((i as f64 - 20.0) * 1e-5))
+            .collect();
+        let open_interest: Vec<Option<f64>> = (0..bars.len())
+            .map(|i| (i != 30).then_some(5_000_000.0 + i as f64 * 10_000.0))
+            .collect();
+        let series = [
+            PaneSeries {
+                style: SeriesStyle::Diverging,
+                values: funding.clone(),
+            },
+            PaneSeries {
+                style: SeriesStyle::Line,
+                values: open_interest,
+            },
+        ];
+        let size = Size {
+            width: 560.0,
+            height: 500.0,
+        };
+        let frame = layout(&bars, &vp, &[], &series, size, &opts, &fixed_measure);
+
+        // 0.70 / 0.15 / 0.15 / 0.15 of the height left after the date axis and three gaps, top to bottom.
+        let usable = 500.0 - opts.date_axis_height - 3.0 * opts.pane_gap;
+        let unit = usable / 1.15;
+        let volume = &frame.volume.as_ref().expect("volume pane").pane;
+        let [funding_pane, oi_pane] = &frame.series[..] else {
+            panic!("two series panes");
+        };
+        assert!((frame.main.rect.height - unit * 0.70).abs() < 1e-2);
+        for pane in [volume, &funding_pane.pane, &oi_pane.pane] {
+            assert!((pane.rect.height - unit * 0.15).abs() < 1e-2);
+        }
+        assert!((funding_pane.pane.rect.y - (volume.rect.bottom() + opts.pane_gap)).abs() < 1e-3);
+        assert!(
+            (oi_pane.pane.rect.y - (funding_pane.pane.rect.bottom() + opts.pane_gap)).abs() < 1e-3
+        );
+        assert_eq!(frame.panes().count(), 4);
+
+        // Diverging bars stand on a zero line inside the pane; the gap draws no bar.
+        let zero = funding_pane.zero_y.expect("zero line");
+        assert!(zero > funding_pane.pane.rect.y && zero < funding_pane.pane.rect.bottom());
+        assert_eq!(funding_pane.bars.len(), bars.len() - 1);
+        for bar in &funding_pane.bars {
+            let candle = &frame.candles[bar.index];
+            assert!(
+                (bar.x - candle.x).abs() < 1e-4,
+                "the panes share the bars' x"
+            );
+            match bar.sign {
+                Sign::Positive => assert!((bar.bottom - zero).abs() < 1e-4 && bar.top < zero),
+                Sign::Negative => assert!((bar.top - zero).abs() < 1e-4 && bar.bottom > zero),
+                Sign::Zero => assert_eq!((bar.top, bar.bottom), (zero, zero)),
+            }
+        }
+
+        // A line pane spans its values, not zero, and breaks at the gap.
+        assert_eq!(oi_pane.zero_y, None);
+        assert!(oi_pane.pane.scale.min > 4_000_000.0);
+        assert_eq!(oi_pane.line.len(), 2);
+        assert!(oi_pane.pane.ticks.iter().all(|t| t.label.ends_with('M')));
+
+        let r = frame.readout(25).expect("bar 25");
+        assert_eq!(r.series, vec![funding[25], Some(5_250_000.0)]);
+    }
+
+    #[test]
+    fn continuous_session_ticks_fall_on_the_clock() {
+        let bars: Vec<Bar> = (0..48)
+            .map(|h| Bar {
+                date: format!("2026-12-{:02}T{:02}:00:00Z", 4 + h / 24, h % 24),
+                open: Some(100.0),
+                high: Some(101.0),
+                low: Some(99.0),
+                close: 100.5,
+                volume: None,
+            })
+            .collect();
+        let vp = Viewport::fit_all(bars.len(), 480.0);
+        let opts = LayoutOptions {
+            session: Session::Continuous,
+            ..Default::default()
+        };
+        let size = Size {
+            width: 560.0,
+            height: 300.0,
+        };
+        let frame = layout(&bars, &vp, &[], &[], size, &opts, &fixed_measure);
+        let midnight = 24;
+        assert!(
+            frame
+                .date_ticks
+                .iter()
+                .any(|t| t.index == midnight && t.kind == DateTickKind::Day)
+        );
+        assert!(
+            frame
+                .date_ticks
+                .iter()
+                .any(|t| t.kind == DateTickKind::Time)
+        );
+    }
+
+    #[test]
     fn rsi_kdj_subpanes_and_empty_inputs() {
         let bars = sample_bars();
         let vp = Viewport::fit_all(bars.len(), 500.0);
@@ -1411,6 +1688,7 @@ mod tests {
             &bars,
             &vp,
             &Indicator::default_rsi(),
+            &[],
             Size {
                 width: 560.0,
                 height: 340.0,
@@ -1428,6 +1706,7 @@ mod tests {
             &bars,
             &vp,
             &[Indicator::default_kdj()],
+            &[],
             Size {
                 width: 560.0,
                 height: 340.0,
@@ -1443,6 +1722,7 @@ mod tests {
         let empty = layout(
             &[],
             &vp,
+            &[],
             &[],
             Size {
                 width: 0.0,

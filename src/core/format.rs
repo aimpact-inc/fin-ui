@@ -4,6 +4,7 @@
 //! our own MIT code); fin-ui now owns these rules and their expected outputs in
 //! `tests/fixtures/format.json`. Numbers follow JavaScript `Intl.NumberFormat` and IEEE 754 decimal
 //! rounding semantics across `en`, `zh-Hans`, and `zh-Hant` without external ICU crates.
+//! [`Measure::Price`] and [`Measure::Quantity`] are fin-ui's own rules for crypto prices and holdings.
 
 mod decimal;
 
@@ -135,6 +136,14 @@ pub enum Measure {
     Count,
     /// Duration in days (e.g., DSO, DIO), suffixed with the locale's day label.
     Days,
+    /// Market price rounded to `sig_digits` significant digits (`1..=17`), never dropping an integer digit:
+    /// `67,432.15` at 4 shows `67,432`, not `67,430`. Four or more leading fractional zeros collapse into a
+    /// subscript count, `0.00000183` -> `0.0₅183`; [`spoken_digits`] writes them out for screen readers.
+    Price { sig_digits: u8 },
+    /// Holding of an asset rounded to `decimals` places (`0..=100`) with trailing zeros trimmed. A non-zero
+    /// holding below the last place shows as a floor (`<0.0001`), never as `0`. The caller supplies the asset
+    /// symbol.
+    Quantity { decimals: u8 },
 }
 
 /// A single finance figure: its declared [`Measure`] and optional numeric value.
@@ -229,6 +238,88 @@ fn scaled(magnitude: f64, locale: Locale) -> String {
     text
 }
 
+/// Leading fractional zeros from which a price writes their count as a subscript (`0.0₅183`).
+const SUBSCRIPT_FROM_ZEROS: usize = 4;
+
+const SUBSCRIPT_DIGITS: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+/// Rounds a non-negative price to `sig_digits` significant digits, or to its integer digits when it has more.
+fn price(magnitude: f64, sig_digits: u8, locale: Locale) -> String {
+    assert!(
+        (1..=17).contains(&sig_digits),
+        "Price sig_digits must be in 1..=17, got {sig_digits}"
+    );
+    if !magnitude.is_finite() {
+        return format_number(magnitude, locale);
+    }
+    // binary64 carries at most 17 significant digits, so a longer integer part has nothing left to round.
+    let integer_digits = if magnitude >= 1.0 {
+        format!("{:.0}", magnitude.trunc()).len()
+    } else {
+        0
+    };
+    let precision = usize::from(sig_digits).max(integer_digits).min(17);
+    let text = format_number(to_precision_number(magnitude, precision), locale);
+    // Counted after rounding: 0.00009999 at 3 digits is 0.0001, three zeros and no subscript.
+    let Some(fraction) = text.strip_prefix("0.") else {
+        return text;
+    };
+    let zeros = fraction.len() - fraction.trim_start_matches('0').len();
+    if zeros < SUBSCRIPT_FROM_ZEROS {
+        return text;
+    }
+    let count: String = zeros
+        .to_string()
+        .bytes()
+        .map(|digit| SUBSCRIPT_DIGITS[usize::from(digit - b'0')])
+        .collect();
+    format!("0.0{count}{}", &fraction[zeros..])
+}
+
+/// Rounds a non-negative holding to `decimals` places. The floor sits here, beside the rounding, so a delta
+/// that rounds to nothing also reads `▲ +<0.0001` rather than `▲ +0`.
+fn quantity(magnitude: f64, decimals: u8, locale: Locale) -> String {
+    assert!(
+        decimals <= 100,
+        "Quantity decimals must be in 0..=100, got {decimals}"
+    );
+    let rounded = to_fixed_number(magnitude, usize::from(decimals));
+    if rounded == 0.0 && magnitude > 0.0 {
+        let floor = match decimals {
+            0 => "1".to_owned(),
+            places => format!("0.{}1", "0".repeat(usize::from(places) - 1)),
+        };
+        return format!("<{floor}");
+    }
+    format_number(rounded, locale)
+}
+
+/// The text with each subscript zero count of a [`Measure::Price`] written out (`0.0₅183` -> `0.00000183`),
+/// for what a screen reader says; `None` when the text has none and reads as shown.
+#[must_use]
+pub fn spoken_digits(text: &str) -> Option<String> {
+    let subscript = |ch: char| SUBSCRIPT_DIGITS.iter().position(|&digit| digit == ch);
+    if !text.chars().any(|ch| subscript(ch).is_some()) {
+        return None;
+    }
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        // The shown zero comes right before its count, which includes it.
+        if ch == '0' && chars.peek().copied().and_then(subscript).is_some() {
+            let mut zeros = 0;
+            while let Some(digit) = chars.peek().copied().and_then(subscript) {
+                zeros = zeros * 10 + digit;
+                chars.next();
+            }
+            out.extend(std::iter::repeat_n('0', zeros));
+        } else {
+            out.push(ch);
+        }
+    }
+    Some(out)
+}
+
 fn format_magnitude(measure: Measure, magnitude: f64, locale: Locale) -> String {
     match measure {
         Measure::Amount(unit) => {
@@ -244,6 +335,8 @@ fn format_magnitude(measure: Measure, magnitude: f64, locale: Locale) -> String 
             format_number(magnitude, locale),
             labels(locale).days
         ),
+        Measure::Price { sig_digits } => price(magnitude, sig_digits, locale),
+        Measure::Quantity { decimals } => quantity(magnitude, decimals, locale),
     }
 }
 
@@ -277,9 +370,13 @@ pub fn figure_value(figure: Figure) -> Option<f64> {
     let value = figure.value?;
     Some(match figure.measure {
         Measure::Amount(unit) => to_precision_number(value * unit.size(), 15),
-        Measure::PerShare | Measure::Percent | Measure::Ratio | Measure::Count | Measure::Days => {
-            value
-        }
+        Measure::PerShare
+        | Measure::Percent
+        | Measure::Ratio
+        | Measure::Count
+        | Measure::Days
+        | Measure::Price { .. }
+        | Measure::Quantity { .. } => value,
     })
 }
 
