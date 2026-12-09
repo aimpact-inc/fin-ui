@@ -8,6 +8,7 @@
 mod companies;
 mod crypto;
 mod derivatives;
+mod funding;
 mod limits;
 mod props;
 mod signals;
@@ -20,6 +21,7 @@ mod wire;
 pub use companies::*;
 pub use crypto::*;
 pub use derivatives::*;
+pub use funding::*;
 pub use limits::*;
 pub use props::*;
 pub use signals::*;

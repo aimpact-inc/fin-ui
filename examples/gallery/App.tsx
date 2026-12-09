@@ -12,7 +12,9 @@ import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import type { TokenSupplySnapshot } from "fin-ui";
 import { TokenSupply, TokenUnlock } from "fin-ui";
+import { FundingDistribution, FundingRate } from "fin-ui";
 import { FIXTURES } from "./fixtures";
+import { BTC_FUNDING } from "./funding-fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
 const locale = "zh-Hans" as Locale;
@@ -351,6 +353,12 @@ function App() {
         </Frame>
         <Frame title="ARB 解锁计划" asOf={TOKEN_SUPPLY.asOf}>
           <TokenUnlock snapshot={TOKEN_SUPPLY} locale={locale} />
+        </Frame>
+        <Frame title="资金费率 · BTC-USDT 永续" asOf="2026-12-04">
+          <FundingRate snapshot={BTC_FUNDING} now="2026-12-04T05:12:30Z" locale={locale} />
+        </Frame>
+        <Frame title="资金费率分布 · 30 天" asOf="2026-12-04">
+          <FundingDistribution snapshot={BTC_FUNDING} locale={locale} />
         </Frame>
       </View>
     </Scroll>

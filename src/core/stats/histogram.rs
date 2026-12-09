@@ -13,7 +13,7 @@ pub struct HistogramBin {
     pub frequency: f64,
 }
 
-/// Equal-width histogram of a return series.
+/// Equal-width histogram of a set of values (a return series, a funding-rate window).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Histogram {
     bins: Vec<HistogramBin>,
@@ -33,18 +33,27 @@ impl Histogram {
         self.total_count
     }
 
-    /// Returns the minimum observed return.
+    /// Returns the minimum observed value.
     pub fn min(&self) -> f64 {
         self.min
     }
 
-    /// Returns the maximum observed return.
+    /// Returns the maximum observed value.
     pub fn max(&self) -> f64 {
         self.max
     }
 }
 
-/// Computes an equal-width histogram with `bin_count` bins spanning `[min(r), max(r)]`.
+/// Computes an equal-width histogram of a return series with `bin_count` bins spanning `[min(r), max(r)]`: the
+/// histogram of its returns, as [`histogram_of`] computes it.
+///
+/// # Errors
+/// As [`histogram_of`]; a [`ReturnSeries`] is never empty and holds only finite returns.
+pub fn histogram(series: &ReturnSeries, bin_count: usize) -> Result<Histogram, StatsError> {
+    histogram_of(series.returns(), bin_count)
+}
+
+/// Computes an equal-width histogram of `values` with `bin_count` bins spanning `[min(v), max(v)]`.
 ///
 /// # Definition
 /// Bin edges are `e_k = min + (k / B) * (max - min)` for `k = 0..B` with `e_B = max`.
@@ -55,19 +64,26 @@ impl Histogram {
 ///
 /// # Errors
 /// - [`StatsError::InvalidParameter`] if `bin_count == 0`.
-/// - [`StatsError::ZeroVariance`] if all returns are identical (`min == max`).
-pub fn histogram(series: &ReturnSeries, bin_count: usize) -> Result<Histogram, StatsError> {
+/// - [`StatsError::EmptySeries`] if `values` is empty.
+/// - [`StatsError::NonFiniteValue`] if a value is `NaN` or infinite.
+/// - [`StatsError::ZeroVariance`] if all values are identical (`min == max`).
+pub fn histogram_of(values: &[f64], bin_count: usize) -> Result<Histogram, StatsError> {
     if bin_count == 0 {
         return Err(StatsError::InvalidParameter {
             name: "bin_count",
             reason: "must be at least 1",
         });
     }
+    if values.is_empty() {
+        return Err(StatsError::EmptySeries);
+    }
+    if let Some(index) = values.iter().position(|v| !v.is_finite()) {
+        return Err(StatsError::NonFiniteValue { index });
+    }
 
-    let returns = series.returns();
-    let mut min = returns[0];
-    let mut max = returns[0];
-    for &r in &returns[1..] {
+    let mut min = values[0];
+    let mut max = values[0];
+    for &r in &values[1..] {
         if r < min {
             min = r;
         }
@@ -84,8 +100,8 @@ pub fn histogram(series: &ReturnSeries, bin_count: usize) -> Result<Histogram, S
     }
     if !span.is_finite() {
         return Err(StatsError::InvalidParameter {
-            name: "returns",
-            reason: "return range overflows f64",
+            name: "values",
+            reason: "value range overflows f64",
         });
     }
 
@@ -96,7 +112,7 @@ pub fn histogram(series: &ReturnSeries, bin_count: usize) -> Result<Histogram, S
     edges.push(max);
 
     let mut counts = vec![0_usize; bin_count];
-    for &r in returns {
+    for &r in values {
         let idx = edges
             .partition_point(|&edge| edge <= r)
             .saturating_sub(1)
@@ -104,7 +120,7 @@ pub fn histogram(series: &ReturnSeries, bin_count: usize) -> Result<Histogram, S
         counts[idx] += 1;
     }
 
-    let total_count = returns.len();
+    let total_count = values.len();
     let total_f = total_count as f64;
     let bins = counts
         .into_iter()

@@ -1642,3 +1642,149 @@ mod supply_tests {
         assert_eq!(unlock_shares(Some(0.0), &[100.0]), Ok(vec![None]));
     }
 }
+
+mod funding_tests {
+    use super::assert_approx;
+    use fin_ui::core::funding::{
+        Settlement, Side, annualized_rate, cumulative_funding, settlements_per_year,
+    };
+    use fin_ui::core::stats::{StatsError, histogram_of, percentile_rank, z_score};
+
+    #[test]
+    fn annualization_counts_every_day_of_the_year_per_interval() {
+        assert_eq!(settlements_per_year(8), Ok(1095.0));
+        assert_approx(annualized_rate(0.01, 8).unwrap(), 10.95, 1e-12);
+        assert_approx(annualized_rate(0.01, 4).unwrap(), 21.9, 1e-12);
+        assert_approx(annualized_rate(-0.005, 1).unwrap(), -43.8, 1e-12);
+        assert!(matches!(
+            annualized_rate(0.01, 0),
+            Err(StatsError::InvalidParameter {
+                name: "interval_hours",
+                ..
+            })
+        ));
+        assert!(matches!(
+            annualized_rate(f64::NAN, 8),
+            Err(StatsError::InvalidParameter {
+                name: "rate_percent",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn percentile_and_z_score_place_a_rate_in_its_window() {
+        let window = [0.01, 0.02, 0.03, 0.04, 0.05];
+        // Three below and one equal: (3 + 0.5) / 5.
+        assert_approx(percentile_rank(&window, 0.04).unwrap(), 70.0, 1e-12);
+        assert_eq!(percentile_rank(&window, 0.09), Ok(100.0));
+        assert_eq!(percentile_rank(&window, -0.01), Ok(0.0));
+        // Mean 0.03, sample standard deviation sqrt(0.00025).
+        assert_approx(
+            z_score(&window, 0.04).unwrap(),
+            0.01 / 0.00025_f64.sqrt(),
+            1e-9,
+        );
+        assert_eq!(percentile_rank(&[], 0.01), Err(StatsError::EmptySeries));
+        assert_eq!(
+            percentile_rank(&[0.01, f64::NAN], 0.01),
+            Err(StatsError::NonFiniteValue { index: 1 })
+        );
+    }
+
+    #[test]
+    fn a_degenerate_window_ranks_but_has_no_z_score_or_histogram() {
+        let flat = [0.01, 0.01, 0.01];
+        assert_eq!(percentile_rank(&flat, 0.01), Ok(50.0));
+        // Ninety equal rates, whose mean is not exactly 0.01 in f64, have no spread either.
+        for window in [&flat[..], &[0.01; 90]] {
+            assert_eq!(
+                z_score(window, 0.02),
+                Err(StatsError::ZeroVariance { context: "z_score" })
+            );
+        }
+        assert_eq!(
+            z_score(&[0.01], 0.02),
+            Err(StatsError::InsufficientData {
+                required: 2,
+                actual: 1
+            })
+        );
+        assert_eq!(
+            histogram_of(&flat, 4),
+            Err(StatsError::ZeroVariance {
+                context: "histogram"
+            })
+        );
+        assert_eq!(
+            histogram_of(&[0.01, f64::INFINITY], 4),
+            Err(StatsError::NonFiniteValue { index: 1 })
+        );
+        assert_eq!(histogram_of(&[], 4), Err(StatsError::EmptySeries));
+    }
+
+    #[test]
+    fn histogram_of_counts_values_with_no_dates() {
+        // Three settlements a day would break a dated series' strictly ascending days.
+        let h = histogram_of(&[-0.01, 0.0, 0.01, 0.01, 0.03], 2).unwrap();
+        let counts: Vec<_> = h.bins().iter().map(|b| b.count).collect();
+        assert_eq!(counts, [2, 3]);
+        assert_eq!((h.min(), h.max(), h.total_count()), (-0.01, 0.03, 5));
+    }
+
+    #[test]
+    fn cumulative_funding_sums_the_settlements_inside_the_window() {
+        const H: i64 = 3600;
+        let settlements = [
+            Settlement {
+                time: 0,
+                rate_percent: 0.01,
+            },
+            Settlement {
+                time: 8 * H,
+                rate_percent: -0.02,
+            },
+            Settlement {
+                time: 16 * H,
+                rate_percent: 0.03,
+            },
+        ];
+        // (0, 16h]: the settlements at 8h and 16h, net +0.01% of 10,000; a long pays it.
+        let long = cumulative_funding(&settlements, Side::Long, 10_000.0, 0, 16 * H).unwrap();
+        assert_approx(long, -1.0, 1e-9);
+        let short = cumulative_funding(&settlements, Side::Short, 10_000.0, 0, 16 * H).unwrap();
+        assert_approx(short, 1.0, 1e-9);
+        assert_eq!(
+            cumulative_funding(&settlements, Side::Long, 10_000.0, 16 * H, 24 * H),
+            Ok(0.0)
+        );
+
+        let invalid = |result: Result<f64, StatsError>, field: &str| {
+            assert!(
+                matches!(result, Err(StatsError::InvalidParameter { name, .. }) if name == field),
+                "{result:?}"
+            );
+        };
+        invalid(
+            cumulative_funding(&settlements, Side::Long, -1.0, 0, H),
+            "notional",
+        );
+        invalid(
+            cumulative_funding(&settlements, Side::Long, 1.0, H, 0),
+            "from",
+        );
+        let unsorted = [settlements[1], settlements[0]];
+        invalid(
+            cumulative_funding(&unsorted, Side::Long, 1.0, 0, H),
+            "settlements",
+        );
+        let broken = [Settlement {
+            time: 0,
+            rate_percent: f64::NAN,
+        }];
+        assert_eq!(
+            cumulative_funding(&broken, Side::Long, 1.0, -H, H),
+            Err(StatsError::NonFiniteValue { index: 0 })
+        );
+    }
+}

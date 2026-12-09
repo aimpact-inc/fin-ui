@@ -14,13 +14,14 @@ mod metrics;
 mod ols;
 mod rolling;
 mod series;
+mod standing;
 mod table;
 
 pub use benchmark::{CorrelationMatrix, beta, correlation, correlation_matrix};
 pub use date::Date;
 pub use drawdown::{DrawdownPoint, MaxDrawdown, calmar_ratio, drawdown_series, max_drawdown};
 pub use error::StatsError;
-pub use histogram::{Histogram, HistogramBin, histogram};
+pub use histogram::{Histogram, HistogramBin, histogram, histogram_of};
 pub use metrics::{
     annualized_volatility, cagr, cumulative_return, historical_cvar, historical_var, kurtosis,
     payoff_ratio, profit_factor, sharpe_ratio, skewness, sortino_ratio, win_rate,
@@ -28,6 +29,7 @@ pub use metrics::{
 pub use ols::{OlsResult, ols_factor_exposures};
 pub use rolling::{RollingPoint, rolling_sharpe, rolling_volatility};
 pub use series::{ReturnPoint, ReturnSeries, TRADING_DAYS_PER_YEAR};
+pub use standing::{percentile_rank, z_score};
 pub use table::{ReturnTable, YearlyReturnRow, monthly_yearly_returns};
 
 /// Configuration parameters for computing an aggregate [`PortfolioStats`] report.

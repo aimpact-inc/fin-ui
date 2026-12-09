@@ -65,6 +65,10 @@ pub use crate::charts::performance::{PerformanceChart, PerformanceChartProps};
 // Token supply (#37).
 pub use crate::cards::token_supply::{TokenSupply, TokenSupplyProps};
 pub use crate::cards::token_unlock::{TokenUnlock, TokenUnlockProps};
+// Funding (#33).
+pub use crate::charts::funding::{
+    FundingDistribution, FundingDistributionProps, FundingRate, FundingRateProps,
+};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
@@ -126,4 +130,8 @@ fn native(registry: &mut Registry) {
     // Token supply (#37).
     registry.register::<TokenSupply>();
     registry.register::<TokenUnlock>();
+
+    // Funding (#33).
+    registry.register::<FundingRate>();
+    registry.register::<FundingDistribution>();
 }
