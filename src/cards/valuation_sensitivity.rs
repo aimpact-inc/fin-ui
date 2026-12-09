@@ -103,12 +103,14 @@ pub fn ValuationSensitivityCard(
                                         })
                                         .flatten()
                                         .map(|r| info_cue(disclosures(locale).missing(r)));
+                                    // A row only when a cue sits beside the value: in a row, an empty
+                                    // blank-cell text shrinks to zero width and leaves its label unreachable.
                                     view()
-                                        .app_class(cls(if base {
-                                            "flex-1 flex-row items-center justify-end gap-1 rounded-sm border border-foreground bg-muted px-1 py-0.5"
-                                        } else {
-                                            "flex-1 flex-row items-center justify-end gap-1 rounded-sm border border-transparent px-1 py-0.5"
-                                        }))
+                                        .app_class(classes(format!(
+                                            "flex-1 rounded-sm border px-1 py-0.5 {}{}",
+                                            if base { "border-foreground bg-muted" } else { "border-transparent" },
+                                            if cue.is_some() { " flex-row items-center justify-end gap-1" } else { "" }
+                                        )))
                                         .child(text(shown).label(spoken).app_class(classes(format!(
                                             "text-right text-xs tabular-nums {color}{}",
                                             if base { " font-semibold" } else { "" }
