@@ -20,4 +20,8 @@ test("opens the order book ladder and the chip distribution", async () => {
   const app = await open("./App.tsx");
   expect(app.texts()).toContain("价格 (USDT)");
   expect(app.texts()).toContain("获利比例");
+  // Pressing a level sums filling the book through it.
+  expect(app.texts()).not.toContain("距中间价");
+  await app.press("text:95,118.5");
+  expect(app.texts()).toContain("距中间价");
 });
