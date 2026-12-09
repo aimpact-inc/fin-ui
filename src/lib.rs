@@ -69,6 +69,8 @@ pub use crate::cards::token_unlock::{TokenUnlock, TokenUnlockProps};
 pub use crate::charts::funding::{
     FundingDistribution, FundingDistributionProps, FundingRate, FundingRateProps,
 };
+// Order-book depth.
+pub use crate::charts::depth::{DepthChart, DepthChartProps};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
@@ -134,4 +136,6 @@ fn native(registry: &mut Registry) {
     // Funding (#33).
     registry.register::<FundingRate>();
     registry.register::<FundingDistribution>();
+    // Order-book depth.
+    registry.register::<DepthChart>();
 }

@@ -1179,6 +1179,59 @@ fn registry_exports_all_helper_functions_and_declarations() {
 }
 
 #[test]
+fn order_books_decode_and_write_the_hovered_level_and_liquidation_sizes() {
+    use fin_ui::cards::labels::depth;
+    use fin_ui::core::book::Side;
+
+    let snapshot: OrderBookSnapshot = decode(&json!({
+        "asOf": "2026-12-04T08:00:00Z",
+        "pair": { "base": "ETH", "quote": "USDT", "venue": "Binance", "contract": "perpetual" },
+        "priceDigits": 6, "baseDecimals": 3, "quoteDecimals": 2,
+        "bids": [{ "price": 100.5, "quantity": 2.0 }, { "price": 99.0, "quantity": 4.0 }],
+        "asks": [{ "price": 101.5, "quantity": 1.25 }]
+    }));
+    let book = book_depth(&snapshot).unwrap();
+    assert_eq!((book.mid(), book.spread()), (Some(101.0), Some(1.0)));
+    let row = book_row_text(&snapshot, &book.summary(Side::Bid, 1).unwrap(), Locale::En);
+    assert_eq!(
+        row,
+        BookRowText {
+            side: "Bid",
+            price: "99".into(),
+            distance: "−1.98%".into(),
+            average_price: "99.5".into(),
+            base: "6 ETH".into(),
+            quote: "597 USDT".into(),
+        }
+    );
+    let ask = book_row_text(
+        &snapshot,
+        &book.summary(Side::Ask, 0).unwrap(),
+        Locale::ZhHk,
+    );
+    assert_eq!((ask.side, ask.distance.as_str()), ("賣盤", "+0.50%"));
+    assert_eq!(distance_text(None, Locale::En), NO_VALUE);
+
+    let levels: LiquidationLevels = decode(&json!({
+        "asOf": "2026-12-04T08:00:00Z", "sizeAsset": "USDT",
+        "levels": [{ "low": 95.0, "high": 97.0, "size": 12500000.4 }]
+    }));
+    assert_eq!(liquidation_bands(&levels)[0].size, 12500000.4);
+    assert_eq!(
+        liquidation_size_text(&levels, 12500000.4, Locale::En),
+        "12.5M USDT"
+    );
+    assert_eq!(
+        liquidation_size_text(&levels, 12500000.4, Locale::ZhHans),
+        "1,250万 USDT"
+    );
+    assert_eq!(
+        [Locale::En, Locale::ZhHans, Locale::ZhHant, Locale::ZhHk].map(|l| depth(l).liquidation),
+        ["Est. liquidations", "预估强平", "預估強平", "預估強制平倉"]
+    );
+}
+
+#[test]
 fn token_supply_decodes_optional_tiers_and_writes_its_figures() {
     let snapshot: TokenSupplySnapshot = decode(&json!({
         "asOf": "2026-12-08", "symbol": "ARB", "quote": "USD", "decimals": 0,

@@ -14,6 +14,10 @@ use nsh_core::{
     time::{Instant, now},
 };
 
+use crate::base::Locale;
+use crate::cards::data::{liquidation_bands, liquidation_size_text};
+use crate::cards::spec::LiquidationLevels;
+use crate::core::book::visible_bands;
 use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
     InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint, Readout, Rect,
@@ -138,6 +142,12 @@ pub struct KLineProps {
     pub label_class: Prop<Option<SharedString>>,
     /// The classes of the boxes behind the crosshair's price and date tags (a background and padding).
     pub tag_class: Prop<Option<SharedString>>,
+    /// Estimated liquidation levels, drawn as bands across the price pane behind the candles with their sizes at
+    /// the left; none drawn without. A band outside the visible prices draws nothing and moves no axis.
+    pub liquidations: Prop<Option<LiquidationLevels>>,
+    /// The classes of the liquidation bands and their size labels: a fill and a text color, such as
+    /// `fill-warning text-warning`. Each band's opacity grows with its share of the largest estimate.
+    pub liquidation_class: Prop<Option<SharedString>>,
     /// What screen readers say of the chart.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -315,6 +325,11 @@ pub(crate) fn kline_view(
         })
         .on_layout(move |b: &Bounds<Points>| size.set(b.size))
         .child(layer(props.grid_class, frame, paint_grid))
+        .child(liquidation_layer(
+            props.liquidations,
+            props.liquidation_class,
+            frame,
+        ))
         .child(layer(props.up_class, frame, |p, f| {
             paint_direction(p, f, Some(Direction::Up))
         }))
@@ -329,6 +344,11 @@ pub(crate) fn kline_view(
                 .map(|i| layer(series_class(i), frame, move |p, f| paint_series(p, f, i)))
                 .collect::<Vec<_>>(),
         )
+        .child(liquidation_labels(
+            props.liquidations,
+            props.liquidation_class,
+            frame,
+        ))
         .child(crosshair_layer(props.crosshair_class, frame, ctx, hovered))
         .child(labels(frame, spots, props.label_class, session))
         .child(legend(
@@ -703,6 +723,124 @@ where
             .absolute()
             .inset_0(),
         )
+}
+
+/// A liquidation band across the price pane: its top and bottom in points, its weight and its estimated size.
+struct PaneBand {
+    top: f32,
+    bottom: f32,
+    weight: f64,
+    size: f64,
+}
+
+/// The bands of `levels` inside the price pane's visible prices; none for bands the core rejects.
+fn pane_bands(f: &Frame, levels: &LiquidationLevels) -> Vec<PaneBand> {
+    let scale = f.main.scale;
+    visible_bands(&liquidation_bands(levels), scale.min, scale.max)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|b| PaneBand {
+            top: scale.value_to_y(b.high),
+            bottom: scale.value_to_y(b.low),
+            weight: b.weight,
+            size: b.size,
+        })
+        .collect()
+}
+
+/// The liquidation bands behind the candles, in `class`.
+fn liquidation_layer(
+    levels: Prop<Option<LiquidationLevels>>,
+    class: Prop<Option<SharedString>>,
+    frame: Memo<Frame>,
+) -> impl IntoElement {
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .app_class(class)
+        .child(
+            canvas(move || {
+                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+                levels.with(|levels| {
+                    let Some(levels) = levels else { return p };
+                    frame.with(|f| {
+                        let (left, right) = (f.main.rect.x, f.size.width - f.right_axis_width);
+                        pane_bands(f, levels).into_iter().fold(p, |p, b| {
+                            // 10% to 35% opacity by the band's share of the largest estimate.
+                            p.global_alpha(0.1 + 0.25 * b.weight as f32).fill_rect(
+                                px(left),
+                                px(b.top),
+                                px(right - left),
+                                px((b.bottom - b.top).max(1.0)),
+                            )
+                        })
+                    })
+                })
+            })
+            .absolute()
+            .inset_0(),
+        )
+}
+
+/// The bands' estimated sizes at the price pane's left, over the candles, in `class`.
+fn liquidation_labels(
+    levels: Prop<Option<LiquidationLevels>>,
+    class: Prop<Option<SharedString>>,
+    frame: Memo<Frame>,
+) -> impl IntoElement {
+    let placed = computed(move || {
+        levels.with(|levels| {
+            let Some(levels) = levels else {
+                return Vec::new();
+            };
+            frame.with(|f| {
+                let x = f.main.rect.x + 4.0;
+                // Under the price pane's two-line legend, inside the pane, and clear of the label kept before.
+                let floor = f.main.rect.y + LEGEND_LINE * 2.0 + 4.0;
+                let ceiling = f.main.rect.y + f.main.rect.height - LEGEND_LINE;
+                let mut kept: Option<f32> = None;
+                pane_bands(f, levels)
+                    .into_iter()
+                    .filter_map(|b| {
+                        let y = (b.top + b.bottom) / 2.0 - LEGEND_LINE / 2.0;
+                        let clear = (floor..=ceiling).contains(&y)
+                            && kept.is_none_or(|k| (y - k).abs() >= LEGEND_LINE);
+                        clear.then(|| {
+                            kept = Some(y);
+                            Label {
+                                x,
+                                y,
+                                // KLine takes no locale: the size reads in English digits.
+                                text: liquidation_size_text(levels, b.size, Locale::En).into(),
+                            }
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+    });
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .child(dynamic(move || {
+            placed.with(|labels| {
+                labels
+                    .iter()
+                    .map(|l| {
+                        text(l.text.clone())
+                            .absolute()
+                            .left(px(l.x))
+                            .top(px(l.y))
+                            .text_xs()
+                            .tabular_nums()
+                            .whitespace_nowrap()
+                            .app_class(class)
+                    })
+                    .collect::<Vec<_>>()
+            })
+        }))
 }
 
 fn paint_grid(p: Painter, f: &Frame) -> Painter {

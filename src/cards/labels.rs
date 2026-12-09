@@ -1054,6 +1054,83 @@ pub const fn derivatives(locale: Locale) -> &'static DerivativesLabels {
     }
 }
 
+use crate::core::book::Side as BookSide;
+
+/// Localized depth chart labels: the book's sides, its mid and spread, a level's fill summary and the liquidation
+/// band.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepthLabels {
+    pub bid: &'static str,
+    pub ask: &'static str,
+    pub mid: &'static str,
+    pub spread: &'static str,
+    pub from_mid: &'static str,
+    pub average_price: &'static str,
+    pub total: &'static str,
+    pub liquidation: &'static str,
+}
+
+impl DepthLabels {
+    /// The label of a book side.
+    #[must_use]
+    pub const fn side(&self, side: BookSide) -> &'static str {
+        match side {
+            BookSide::Bid => self.bid,
+            BookSide::Ask => self.ask,
+        }
+    }
+}
+
+static EN_DEPTH: DepthLabels = DepthLabels {
+    bid: "Bid",
+    ask: "Ask",
+    mid: "Mid",
+    spread: "Spread",
+    from_mid: "From mid",
+    average_price: "Avg. price",
+    total: "Total",
+    liquidation: "Est. liquidations",
+};
+
+static ZH_HANS_DEPTH: DepthLabels = DepthLabels {
+    bid: "买盘",
+    ask: "卖盘",
+    mid: "中间价",
+    spread: "价差",
+    from_mid: "距中间价",
+    average_price: "成交均价",
+    total: "累计",
+    liquidation: "预估强平",
+};
+
+const ZH_HANT_DEPTH: DepthLabels = DepthLabels {
+    bid: "買盤",
+    ask: "賣盤",
+    mid: "中間價",
+    spread: "價差",
+    from_mid: "距中間價",
+    average_price: "成交均價",
+    total: "累計",
+    liquidation: "預估強平",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_DEPTH: DepthLabels = DepthLabels {
+    liquidation: "預估強制平倉",
+    ..ZH_HANT_DEPTH
+};
+
+/// Looks up the depth chart labels for a display locale.
+#[must_use]
+pub const fn depth(locale: Locale) -> &'static DepthLabels {
+    match locale {
+        Locale::En => &EN_DEPTH,
+        Locale::ZhHans => &ZH_HANS_DEPTH,
+        Locale::ZhHant => &ZH_HANT_DEPTH,
+        Locale::ZhHk => &ZH_HK_DEPTH,
+    }
+}
+
 /// Localized token supply labels: the supply tiers, the token's values and the unlock schedule's columns. The
 /// schedule's date column reuses the lock-up expiry event label.
 #[derive(Debug)]

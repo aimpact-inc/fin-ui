@@ -13,6 +13,8 @@ import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import type { TokenSupplySnapshot } from "fin-ui";
 import { TokenSupply, TokenUnlock } from "fin-ui";
 import { FundingDistribution, FundingRate } from "fin-ui";
+import type { LiquidationLevels, OrderBookSnapshot } from "fin-ui";
+import { DepthChart } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import { BTC_FUNDING } from "./funding-fixtures";
 
@@ -215,6 +217,45 @@ const TOKEN_SUPPLY: TokenSupplySnapshot = {
   ],
 };
 
+/** A BTC-USDT perpetual book: 40 levels a side 2 USDT apart, with a bid wall 34 USDT under the mid. */
+const BOOK: OrderBookSnapshot = {
+  asOf: "2026-12-04T08:00:00Z",
+  pair: { base: "BTC", quote: "USDT", venue: "Binance", contract: "perpetual" },
+  priceDigits: 6,
+  baseDecimals: 3,
+  quoteDecimals: 0,
+  bids: Array.from({ length: 40 }, (_, i) => ({
+    price: 95_100 - 2 * i,
+    quantity: Math.round((0.4 + 0.35 * Math.abs(Math.sin(i / 3)) + 0.08 * i + (i === 17 ? 4 : 0)) * 1000) / 1000,
+  })),
+  asks: Array.from({ length: 40 }, (_, i) => ({
+    price: 95_100.5 + 2 * i,
+    quantity: Math.round((0.3 + 0.4 * Math.abs(Math.cos(i / 4)) + 0.06 * i) * 1000) / 1000,
+  })),
+};
+
+/** Estimated liquidations near the book's mid, in USDT notional. */
+const BOOK_LIQUIDATIONS: LiquidationLevels = {
+  asOf: "2026-12-04T08:00:00Z",
+  sizeAsset: "USDT",
+  levels: [
+    { low: 95_030, high: 95_042, size: 11_200_000 },
+    { low: 95_066, high: 95_072, size: 4_100_000 },
+    { low: 95_150, high: 95_166, size: 18_700_000 },
+  ],
+};
+
+/** Estimated liquidations across the hourly bars' range, in USDT notional. */
+const PERP_LIQUIDATIONS: LiquidationLevels = {
+  asOf: "2026-12-04T08:00:00Z",
+  sizeAsset: "USDT",
+  levels: [
+    { low: 93_900, high: 94_300, size: 22_400_000 },
+    { low: 96_800, high: 97_200, size: 9_600_000 },
+    { low: 99_200, high: 99_700, size: 31_500_000 },
+  ],
+};
+
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
@@ -359,6 +400,26 @@ function App() {
         </Frame>
         <Frame title="资金费率分布 · 30 天" asOf="2026-12-04">
           <FundingDistribution snapshot={BTC_FUNDING} locale={locale} />
+        </Frame>
+        <Frame title="BTC-USDT 永续 · 深度" asOf={BOOK.asOf}>
+          <DepthChart snapshot={BOOK} liquidations={BOOK_LIQUIDATIONS} locale={locale} />
+        </Frame>
+        <Frame title="BTC-USDT 永续 · 强平区间" asOf={PERP_LIQUIDATIONS.asOf}>
+          <KLine
+            data={PERP_BARS}
+            session="continuous"
+            liquidations={PERP_LIQUIDATIONS}
+            liquidationClass="fill-warning text-warning"
+            class="h-80"
+            upClass="fill-price-down stroke-price-down"
+            downClass="fill-price-up stroke-price-up"
+            flatClass="fill-muted-foreground stroke-muted-foreground"
+            seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+            gridClass="stroke-border"
+            crosshairClass="stroke-muted-foreground"
+            labelClass="text-xs text-muted-foreground"
+            tagClass="bg-muted px-1 rounded-sm"
+          />
         </Frame>
       </View>
     </Scroll>
