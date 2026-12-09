@@ -108,8 +108,8 @@ const EN_MONTHS: [&str; 12] = [
 ];
 
 pub const EN: WarrantLabels = WarrantLabels {
-    call_warrant: "Call warrant",
-    put_warrant: "Put warrant",
+    call_warrant: "Call",
+    put_warrant: "Put",
     bull_cbbc: "Bull",
     bear_cbbc: "Bear",
     bull: "Bull",

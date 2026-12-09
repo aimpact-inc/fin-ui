@@ -8,8 +8,8 @@ use super::spec::WarrantQuoteSnapshot;
 use super::{bet_token, kind_chip};
 use crate::base::{Locale, PriceConvention};
 use crate::cards::common::{classes, cls};
-use crate::cards::data::{percent_text, price_text};
-use crate::cards::options::decimals;
+use crate::cards::data::price_text;
+use crate::cards::options::{decimals, fixed_percent};
 use crate::cards::portfolio::{signed_percent, tone};
 use crate::core::format::{NO_VALUE, format_fixed};
 use crate::core::warrants::{PayoffTerms, warrant_break_even};
@@ -92,7 +92,7 @@ pub fn WarrantQuote(props: WarrantQuoteProps, _cx: Scope<NoEvent>) -> impl IntoE
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = warrant_labels(locale);
         props.snapshot.with(|s| {
-            let pct = |v: f64| percent_text(Some(v), locale);
+            let pct = |v: f64| fixed_percent(Some(v), 1, locale);
             let spot = s.underlying_price;
             let head = view()
                 .app_class(cls("flex-row flex-wrap items-end gap-4"))

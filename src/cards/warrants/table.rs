@@ -49,7 +49,12 @@ fn chosen(rows: &[WarrantRow], filter: usize) -> Vec<&WarrantRow> {
     kept
 }
 
-const GROWS: [f32; 11] = [1.6, 0.9, 0.9, 0.9, 1.0, 1.3, 0.8, 0.9, 0.9, 0.8, 0.9];
+/// A date as the table has room for: `27-01-26`.
+fn short_date(date: &str) -> String {
+    date.get(2..10).unwrap_or(date).to_owned()
+}
+
+const GROWS: [f32; 11] = [1.5, 0.9, 0.8, 0.8, 1.0, 1.4, 0.8, 1.0, 0.8, 0.8, 0.9];
 
 /// Code and issuer, kind, strike, call level, expiry, outstanding share (with a bar), premium, effective gearing,
 /// implied volatility, last price and today's change, under a kind filter with counts.
@@ -125,8 +130,8 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                     .map_or_else(blank, |k| kind_chip(k, w, convention).into_element());
                 let outstanding = match r.outstanding_percent {
                     Some(v) => view()
-                        .app_class(cls("flex-row items-center gap-2"))
-                        .child(share_bar(v, "bg-chart-3", "w-10 shrink-0"))
+                        .app_class(cls("flex-row items-center gap-1.5"))
+                        .child(share_bar(v, "bg-chart-3", "w-8 shrink-0"))
                         .child(
                             text(percent_text(Some(v), locale))
                                 .number_of_lines(1)
@@ -145,7 +150,9 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                         figure(price_text(Some(c), locale), "text-foreground")
                     }),
                     figure(
-                        r.expiry.clone().unwrap_or_else(|| NO_VALUE.into()),
+                        r.expiry
+                            .as_ref()
+                            .map_or_else(|| NO_VALUE.to_owned(), |d| short_date(d)),
                         "text-muted-foreground",
                     ),
                     outstanding,
@@ -186,12 +193,7 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
             view()
                 .app_class(cls("gap-3"))
                 .child(segmented(options, filter))
-                .child(
-                    view()
-                        .app_class(cls("min-w-232"))
-                        .child(header)
-                        .children(lines.collect::<Vec<_>>()),
-                )
+                .child(view().child(header).children(lines.collect::<Vec<_>>()))
                 .child(text(notes.join(" · ")).app_class(cls("text-xs text-muted-foreground")))
                 .into_element()
         })

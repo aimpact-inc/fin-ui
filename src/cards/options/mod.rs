@@ -22,10 +22,15 @@ pub fn decimals(value: Option<f64>, places: u8, locale: Locale) -> String {
     format_fixed(value, places, false, locale.format())
 }
 
-/// An implied volatility to one decimal, so a column lines up: `30.7%`.
-pub fn iv_text(value: Option<f64>, locale: Locale) -> String {
+/// A percent to exactly `places` decimals: `4.9%`.
+pub fn fixed_percent(value: Option<f64>, places: u8, locale: Locale) -> String {
     value.map_or_else(
         || NO_VALUE.to_owned(),
-        |v| format!("{}%", format_fixed(Some(v), 1, false, locale.format())),
+        |v| format!("{}%", format_fixed(Some(v), places, false, locale.format())),
     )
+}
+
+/// An implied volatility to one decimal, so a column lines up: `30.7%`.
+pub fn iv_text(value: Option<f64>, locale: Locale) -> String {
+    fixed_percent(value, 1, locale)
 }
