@@ -98,7 +98,15 @@ function App() {
           <ChangeListCard snapshot={movers.snapshot} locale={locale} />
         </Frame>
         <Frame title="利润流向 · 亿元" asOf="2026-12-05">
-          <Sankey class="h-72" nodes={FLOW_NODES} links={FLOW_LINKS} unit="hundred_million" locale={locale} />
+          <Sankey
+            class="h-72"
+            nodes={FLOW_NODES}
+            links={FLOW_LINKS}
+            unit="hundred_million"
+            locale={locale}
+            currency="CNY"
+            showPercent
+          />
         </Frame>
         <Frame title="K 线" asOf={trend.snapshot.asOf}>
           <KLine
