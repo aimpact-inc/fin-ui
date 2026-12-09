@@ -31,7 +31,8 @@ pub struct Pair {
 
 /// A pair's quote over the rolling 24-hour window a 24/7 market uses in place of a previous close.
 ///
-/// Prices are in the quote asset. The Host bounds `price_digits` to `1..=17` and `base_decimals` to `0..=100`.
+/// Prices are in the quote asset. The Host bounds `price_digits` to `1..=17` and `base_decimals` to `0..=100`, and
+/// allows the derivative fields (`mark` to `open_interest`) only on a perpetual or a future.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
 #[prop(exact)]
 pub struct CryptoQuoteSnapshot {

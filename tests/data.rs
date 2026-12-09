@@ -629,6 +629,7 @@ fn perpetual_quote_writes_every_field() {
             mark: Some("97,410.9".into()),
             index: Some("97,405.1".into()),
             funding: Some("+0.0100%".into()),
+            countdown: None,
             next_funding: Some("08:00 UTC".into()),
             open_interest: Some("8.42B USDT".into()),
         }
@@ -660,10 +661,11 @@ fn spot_quote_renders_no_perpetual_fields() {
             model.mark,
             model.index,
             model.funding,
+            model.countdown,
             model.next_funding,
             model.open_interest
         ],
-        [None, None, None, None, None]
+        [None, None, None, None, None, None]
     );
 }
 
@@ -696,7 +698,15 @@ fn funding_countdown_counts_from_the_time_the_app_passes() {
         Some("2026-12-04T00:00:48Z"),
         Locale::En,
     );
-    assert_eq!(model.next_funding.as_deref(), Some("07:59:12"));
+    assert_eq!(
+        (model.countdown.as_deref(), model.next_funding),
+        (Some("07:59:12"), None)
+    );
+    let labels = quote_labels(Locale::ZhHans);
+    assert_eq!(
+        (labels.countdown, labels.next_funding),
+        ("倒计时", "下次结算")
+    );
 }
 
 #[test]

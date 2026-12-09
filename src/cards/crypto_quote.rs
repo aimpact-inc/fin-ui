@@ -72,6 +72,9 @@ fn stats(model: QuoteModel, labels: &QuoteLabels, locale: Locale) -> View {
             .funding
             .map(|v| stat(term(labels.funding, labels.funding_term), v, locale)),
         model
+            .countdown
+            .map(|v| stat(plain(labels.countdown), v, locale)),
+        model
             .next_funding
             .map(|v| stat(plain(labels.next_funding), v, locale)),
         model

@@ -42,7 +42,9 @@ pub struct QuoteModel {
     pub index: Option<String>,
     /// Funding rate, `+0.0100%`.
     pub funding: Option<String>,
-    /// Time to the next funding (`07:59:12`) when the app passes the time now, else the funding time (`08:00 UTC`).
+    /// Time left to the next funding (`07:59:12`), when the app passes the time now.
+    pub countdown: Option<String>,
+    /// The next funding's UTC time (`08:00 UTC`), when the app passes no time now.
     pub next_funding: Option<String>,
     /// Open interest with the quote asset code.
     pub open_interest: Option<String>,
@@ -92,13 +94,15 @@ pub fn quote_model(
     };
     let pair = &snapshot.pair;
     let contract = quote_labels(locale).contract(pair.contract);
-    let next_funding = snapshot
-        .next_funding_time
-        .as_deref()
-        .and_then(|next| match now {
-            Some(now) => countdown(next, now),
-            None => UtcDateTime::parse(next).map(|t| format!("{:02}:{:02} UTC", t.hour, t.minute)),
-        });
+    let next = snapshot.next_funding_time.as_deref();
+    let (countdown, next_funding) = match now {
+        Some(now) => (next.and_then(|next| countdown(next, now)), None),
+        None => (
+            None,
+            next.and_then(UtcDateTime::parse)
+                .map(|t| format!("{:02}:{:02} UTC", t.hour, t.minute)),
+        ),
+    };
     QuoteModel {
         pair: pair_text(pair),
         venue: pair.venue.to_string(),
@@ -133,6 +137,7 @@ pub fn quote_model(
         funding: snapshot
             .funding_rate_percent
             .map(|rate| format_signed_percent(Some(rate), FUNDING_PLACES, format)),
+        countdown,
         next_funding,
         open_interest: snapshot.open_interest.map(in_quote),
     }
