@@ -1053,3 +1053,76 @@ pub const fn derivatives(locale: Locale) -> &'static DerivativesLabels {
         Locale::ZhHk => &ZH_HK_DERIVATIVES,
     }
 }
+
+/// Localized token supply labels: the supply tiers, the token's values and the unlock schedule's columns. The
+/// schedule's date column reuses the lock-up expiry event label.
+#[derive(Debug)]
+pub struct SupplyLabels {
+    pub circulating: &'static str,
+    /// The tier unlocking within the window, given its length in days.
+    pub unlocking: fn(&str) -> String,
+    pub locked: &'static str,
+    pub market_cap: &'static str,
+    pub fully_diluted_value: &'static str,
+    pub total_supply: &'static str,
+    pub max_supply: &'static str,
+    pub recipient: &'static str,
+    pub amount: &'static str,
+    pub share_of_circulating: &'static str,
+}
+
+static EN_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "Circulating",
+    unlocking: |days| format!("Unlocks in {days}d"),
+    locked: "Locked",
+    market_cap: "Market cap",
+    fully_diluted_value: "FDV",
+    total_supply: "Total supply",
+    max_supply: "Max supply",
+    recipient: "Recipient",
+    amount: "Amount",
+    share_of_circulating: "% of circulating",
+};
+
+static ZH_HANS_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "流通",
+    unlocking: |days| format!("{days}天内解锁"),
+    locked: "锁定",
+    market_cap: "流通市值",
+    fully_diluted_value: "完全稀释估值",
+    total_supply: "总供应量",
+    max_supply: "最大供应量",
+    recipient: "接收方",
+    amount: "数量",
+    share_of_circulating: "占流通量",
+};
+
+const ZH_HANT_SUPPLY: SupplyLabels = SupplyLabels {
+    circulating: "流通",
+    unlocking: |days| format!("{days}天內解鎖"),
+    locked: "鎖定",
+    market_cap: "流通市值",
+    fully_diluted_value: "完全稀釋估值",
+    total_supply: "總供應量",
+    max_supply: "最大供應量",
+    recipient: "接收方",
+    amount: "數量",
+    share_of_circulating: "佔流通量",
+};
+
+// Hong Kong market terms; everything else is zh-Hant.
+const ZH_HK_SUPPLY: SupplyLabels = SupplyLabels {
+    fully_diluted_value: "全面攤薄估值",
+    ..ZH_HANT_SUPPLY
+};
+
+/// Looks up the token supply labels for a display locale.
+#[must_use]
+pub const fn supply(locale: Locale) -> &'static SupplyLabels {
+    match locale {
+        Locale::En => &EN_SUPPLY,
+        Locale::ZhHans => &ZH_HANS_SUPPLY,
+        Locale::ZhHant => &ZH_HANT_SUPPLY,
+        Locale::ZhHk => &ZH_HK_SUPPLY,
+    }
+}
