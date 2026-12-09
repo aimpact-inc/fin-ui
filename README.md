@@ -1,5 +1,7 @@
 # fin-ui
 
+English | [简体中文](README.zh-CN.md)
+
 Finance components for [Native Shell (NSH)](https://github.com/huacnlee) apps, drawn and driven in Rust on desktop and mobile. fin-ui covers three kinds of finance work:
 
 - **Research**: K-line charts, financial statements, valuation bands, figures formatted the way analysts read them.
@@ -7,6 +9,46 @@ Finance components for [Native Shell (NSH)](https://github.com/huacnlee) apps, d
 - **Quant**: return statistics, risk metrics, factor exposures, correlation and distribution views.
 
 `src/core` is plain Rust with no NSH dependency, so every computation is tested with `cargo test`. `base`, `charts` and `cards` are the NSH components built on it.
+
+## Screenshots
+
+Light theme, captured from the gallery components with English fixture data.
+
+### Research
+
+Quote header, intraday chart, net income bridge and P/E band for a single stock.
+
+![Research: quote header, intraday price and volume, net income waterfall and P/E valuation band](docs/screenshots/research.en.png)
+
+### Asset management
+
+Portfolio summary, performance against a benchmark, allocation against target and a risk check.
+
+![Asset management: portfolio summary, performance chart, allocation donut with targets and risk metrics](docs/screenshots/portfolio.en.png)
+
+### Crypto market
+
+Spot and perpetual quotes, funding rate history and cross-venue funding, and order book depth with liquidation bands.
+
+![Crypto market: BTC and PEPE quotes, funding rate bars, funding heat map across venues and depth chart](docs/screenshots/crypto-market.en.png)
+
+### Crypto trading
+
+Open positions, account margin, trading signals, account performance with drawdown, long/short bias and token supply.
+
+![Crypto trading: positions table, margin usage, signal list, account value chart, long/short gauge and ARB supply](docs/screenshots/crypto-trading.en.png)
+
+### Options
+
+T-shaped option chain around spot, Greeks and the volatility smile by expiry.
+
+![Options: option chain with calls and puts around spot, Greeks table and volatility smile](docs/screenshots/options.en.png)
+
+### Warrants and CBBCs
+
+Warrant quote with gearing and break-even, a ranked warrant list, payoff scenarios and where CBBC call levels sit.
+
+![Warrants and CBBCs: warrant quote card, ranked warrant table, payoff chart and CBBC call level ladder](docs/screenshots/warrants.en.png)
 
 ## Status
 

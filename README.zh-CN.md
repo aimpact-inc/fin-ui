@@ -1,0 +1,77 @@
+# fin-ui
+
+[English](README.md) | 简体中文
+
+面向 [Native Shell (NSH)](https://github.com/huacnlee) 应用的金融组件，在桌面和移动端由 Rust 绘制和驱动。fin-ui 覆盖三类金融工作：
+
+- **投研**：K 线图、财务报表、估值带，数字按分析师的阅读习惯格式化。
+- **资产管理**：资产配置、持仓、收益、回撤和归因。
+- **量化**：收益统计、风险指标、因子暴露、相关性和分布视图。
+
+`src/core` 是不依赖 NSH 的纯 Rust，所有计算都用 `cargo test` 测试。`base`、`charts` 和 `cards` 是建在它之上的 NSH 组件。
+
+## 截图
+
+浅色主题，用中文 fixture 数据从 gallery 组件截取。
+
+### 投研
+
+单只股票的行情头、分时图、净利润变动拆解和市盈率估值带。
+
+![投研：行情头、分时价格与成交量、净利润瀑布图和市盈率估值带](docs/screenshots/research.zh-CN.png)
+
+### 资产管理
+
+组合概览、相对基准的收益走势、相对目标的资产配置和风险体检。
+
+![资产管理：组合概览、收益走势图、带目标的资产配置环形图和风险指标](docs/screenshots/portfolio.zh-CN.png)
+
+### 加密行情
+
+现货和永续合约报价、资金费率历史和跨交易所资金费率，以及带强平区间的订单簿深度。
+
+![加密行情：BTC 和 PEPE 报价、资金费率柱状图、跨交易所资金费率热力图和深度图](docs/screenshots/crypto-market.zh-CN.png)
+
+### 加密交易
+
+持仓、账户保证金、交易信号、带回撤的账户表现、多空倾向和代币供应。
+
+![加密交易：持仓表、保证金使用率、信号列表、账户价值曲线、多空仪表和 ARB 供应](docs/screenshots/crypto-trading.zh-CN.png)
+
+### 期权
+
+围绕现价的 T 型期权链、希腊值和按到期日的波动率微笑。
+
+![期权：围绕现价的认购认沽期权链、希腊值表和波动率微笑](docs/screenshots/options.zh-CN.png)
+
+### 窝轮与牛熊证
+
+带杠杆和打和点的窝轮行情、窝轮排序列表、回报情景和牛熊证收回价分布。
+
+![窝轮与牛熊证：窝轮行情卡、窝轮排序表、回报图和牛熊证收回价阶梯](docs/screenshots/warrants.zh-CN.png)
+
+## 状态
+
+0.2.0 已发布到 crates.io。1.0 之前 API 仍可能变化。
+
+## 使用
+
+```sh
+nsh add fin-ui
+```
+
+## Gallery
+
+`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件。用 `nsh run examples/gallery` 运行。
+
+## JS/TS 契约包
+
+`packages/fin-ui-spec`（`@aimpact-inc/fin-ui-spec`）是给不运行 NSH 的 JS 和 TS 使用方的 snapshot 传输契约：每个 snapshot 的 JSON Schema、其枚举和显示 props，TypeScript 类型（`FinanceSnapshotMap`、`FinancePropsMap`、`FinanceComponent` 等），带 fin-ui 边界和跨字段规则的校验器，以及以 `FIN_UI_LIMITS` 导出的金融限制。它没有依赖。契约文件由 `src/cards/spec` 生成，过期时 `cargo test` 会失败；用下面的命令重新生成：
+
+```sh
+FIN_UI_BLESS=1 cargo test --test spec_package
+```
+
+## 许可证
+
+Apache-2.0。见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。
