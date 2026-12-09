@@ -1,5 +1,6 @@
 use nsh_core::prelude::*;
 
+use super::MissingReasons;
 use super::{Metric, Period, PeriodType, Record, ReportKind, Unit};
 
 /// A comparison of two reporting periods.
@@ -26,6 +27,9 @@ pub struct MetricCompareSnapshot {
     pub metrics: Vec<Metric>,
     /// Comparison values keyed by metric ID.
     pub values: Record<MetricCompareValues>,
+    /// Why some null figures are missing, when the tool says.
+    #[prop(skip_none)]
+    pub missing_reasons: Option<MissingReasons>,
 }
 
 /// The pair of figures compared for a metric.

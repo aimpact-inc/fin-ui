@@ -5,9 +5,10 @@ use nsh_core::prelude::*;
 
 use super::common::{caption, classes, cls};
 use super::data::{axis_text, cell_text, is_base_cell, reference_change};
-use super::labels::labels;
-use super::spec::ValuationSensitivitySnapshot;
-use crate::base::{Locale, PriceConvention, direction_class};
+use super::labels::{disclosures, labels};
+use super::spec::{ValuationSensitivitySnapshot, missing_reason};
+use crate::base::{Locale, PriceConvention, direction_class, info_cue};
+use crate::core::format::NO_VALUE;
 
 /// The props of [`ValuationSensitivityCard`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -95,16 +96,24 @@ pub fn ValuationSensitivityCard(
                                     if base {
                                         spoken = format!("{spoken}: {}", words.base_case);
                                     }
+                                    let cue = (shown == NO_VALUE)
+                                        .then(|| {
+                                            let (row, column) = (row.to_string(), column.to_string());
+                                            missing_reason(s.missing_reasons.as_ref(), &["values", &row, &column])
+                                        })
+                                        .flatten()
+                                        .map(|r| info_cue(disclosures(locale).missing(r)));
                                     view()
                                         .app_class(cls(if base {
-                                            "flex-1 rounded-sm border border-foreground bg-muted px-1 py-0.5"
+                                            "flex-1 flex-row items-center justify-end gap-1 rounded-sm border border-foreground bg-muted px-1 py-0.5"
                                         } else {
-                                            "flex-1 rounded-sm border border-transparent px-1 py-0.5"
+                                            "flex-1 flex-row items-center justify-end gap-1 rounded-sm border border-transparent px-1 py-0.5"
                                         }))
                                         .child(text(shown).label(spoken).app_class(classes(format!(
                                             "text-right text-xs tabular-nums {color}{}",
                                             if base { " font-semibold" } else { "" }
                                         ))))
+                                        .children(cue)
                                 })
                                 .collect::<Vec<_>>(),
                         )

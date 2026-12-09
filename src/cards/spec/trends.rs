@@ -3,6 +3,17 @@ use nsh_core::prelude::*;
 /// A dated closing price, encoded as the JS tuple `[date, price]`.
 pub type PricePoint = InContext<SharedString, f64>;
 
+/// How prices are adjusted for corporate actions (splits, dividends).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+pub enum AdjustmentBasis {
+    /// Prices as traded.
+    Unadjusted,
+    /// Earlier prices adjusted to the latest share basis.
+    Forward,
+    /// Later prices adjusted to the earliest share basis.
+    Backward,
+}
+
 /// A series of closing prices. The Host requires strictly ascending dates.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
 #[prop(exact)]
@@ -11,6 +22,9 @@ pub struct PriceChartSnapshot {
     pub as_of: SharedString,
     /// Three-letter currency code.
     pub currency: SharedString,
+    /// How the prices are adjusted for corporate actions, when the tool states it.
+    #[prop(skip_none)]
+    pub adjustment_basis: Option<AdjustmentBasis>,
     /// Dated closing prices.
     pub points: Vec<PricePoint>,
 }
@@ -41,6 +55,9 @@ pub struct PriceTrendSnapshot {
     pub as_of: SharedString,
     /// Three-letter currency code.
     pub currency: SharedString,
+    /// How the prices are adjusted for corporate actions, when the tool states it.
+    #[prop(skip_none)]
+    pub adjustment_basis: Option<AdjustmentBasis>,
     /// Dated bars. Indicators derive from these bars.
     pub bars: Vec<PriceBar>,
 }

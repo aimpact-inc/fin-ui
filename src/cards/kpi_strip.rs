@@ -2,10 +2,10 @@
 
 use nsh_core::prelude::*;
 
-use super::labels::labels;
-use super::spec::Unit;
+use super::labels::{disclosures, labels};
 pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
-use crate::base::{Locale, PriceConvention, delta};
+use super::spec::{MissingReason, Unit, missing_reason};
+use crate::base::{Locale, PriceConvention, delta, info_cue};
 use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
 
 /// The props of [`KpiStrip`].
@@ -31,7 +31,13 @@ pub fn rows(count: usize) -> Vec<(usize, usize)> {
     }
 }
 
-fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> View {
+fn tile(
+    kpi: &Kpi,
+    reason: Option<MissingReason>,
+    unit: Unit,
+    locale: Locale,
+    convention: PriceConvention,
+) -> View {
     let measure = kpi.kind.measure(unit);
     let figure = format_figure(Figure::new(measure, kpi.value), locale.format());
     let blank = figure == NO_VALUE;
@@ -63,7 +69,14 @@ fn tile(kpi: &Kpi, unit: Unit, locale: Locale, convention: PriceConvention) -> V
                 .number_of_lines(1)
                 .app_class(Some("self-stretch text-xs text-muted-foreground".into())),
         )
-        .child(value)
+        .child(match reason.filter(|_| blank) {
+            Some(r) => view()
+                .app_class(Some("flex-row items-center gap-1 self-stretch".into()))
+                .child(value)
+                .child(info_cue(disclosures(locale).missing(r)))
+                .into_element(),
+            None => value.into_element(),
+        })
         .children(change.map(|c| delta(&c, convention, "text-xs font-medium")))
         // "vs …" on a line of its own, so a long reference never pushes the change out of the tile.
         .children(vs.map(|vs| {
@@ -95,7 +108,15 @@ pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                             view().app_class(Some("flex-row gap-2".into())).children(
                                 s.items[start..end]
                                     .iter()
-                                    .map(|kpi| tile(kpi, unit, locale, convention))
+                                    .enumerate()
+                                    .map(|(i, kpi)| {
+                                        let index = (start + i).to_string();
+                                        let reason = missing_reason(
+                                            s.missing_reasons.as_ref(),
+                                            &["items", &index, "value"],
+                                        );
+                                        tile(kpi, reason, unit, locale, convention)
+                                    })
                                     .collect::<Vec<_>>(),
                             )
                         })
