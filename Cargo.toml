@@ -19,5 +19,7 @@ nsh-core = "0.9"
 nsh-base = "0.9"
 
 [dev-dependencies]
+# NSH 0.9 generates TypeScript declarations only with this feature; the export tests read them.
+nsh-core = { version = "0.9", features = ["declarations"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
