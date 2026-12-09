@@ -111,7 +111,7 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
             let own_delta = relative_change(own, last, locale);
             let mut entries = vec![LegendEntry {
                 label: s.portfolio.name.to_string(),
-                color: 0,
+                color: series(0),
                 dashed: false,
                 delta: Some((
                     own_delta.text.clone(),
@@ -126,7 +126,7 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                 let delta = relative_change(theirs, last, locale);
                 entries.push(LegendEntry {
                     label: (words.benchmark)(&b.name),
-                    color: 5,
+                    color: series(5),
                     dashed: true,
                     delta: Some((
                         delta.text.clone(),
@@ -241,7 +241,7 @@ pub fn YieldCurve(props: YieldCurveProps, _cx: Scope<NoEvent>) -> impl IntoEleme
                 .enumerate()
                 .map(|(i, c)| LegendEntry {
                     label: c.label.to_string(),
-                    color: colors[i % 4],
+                    color: series(colors[i % 4]),
                     dashed: i > 0,
                     delta: None,
                 })

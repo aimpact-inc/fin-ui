@@ -14,3 +14,8 @@ test("opens the research cards", async () => {
   const app = await open("./Research.tsx");
   expect(app.texts()).toContain("同行对比");
 });
+
+test("opens the option cards", async () => {
+  const app = await open("./Options.tsx");
+  expect(app.texts()).toContain("策略盈亏");
+});

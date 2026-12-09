@@ -11,6 +11,7 @@ pub mod labels;
 pub mod margin_summary;
 pub mod metric_compare;
 pub mod metric_table;
+pub mod options;
 pub mod portfolio;
 pub mod position_table;
 pub mod research;

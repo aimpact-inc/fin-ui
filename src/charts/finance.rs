@@ -67,7 +67,7 @@ pub fn price_caption(currency: &str, basis: Option<AdjustmentBasis>, locale: Loc
 /// A series by name, so none depends on its color alone; a dashed one is a benchmark.
 pub(super) struct LegendEntry {
     pub(super) label: String,
-    pub(super) color: usize,
+    pub(super) color: &'static str,
     pub(super) dashed: bool,
     pub(super) delta: Option<(String, &'static str, Option<SharedString>)>,
 }
@@ -79,7 +79,7 @@ pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
             entries
                 .into_iter()
                 .map(|e| {
-                    let swatch = series(e.color);
+                    let swatch = e.color;
                     let mark =
                         view()
                             .app_class(cls("flex-row gap-0.5"))
@@ -322,7 +322,7 @@ pub fn RelativeTrendChart(props: RelativeTrendChartProps, _cx: Scope<NoEvent>) -
                         } else {
                             x.name.to_string()
                         },
-                        color: i,
+                        color: series(i),
                         dashed: benchmark,
                         delta: Some((
                             delta.text.clone(),
@@ -409,13 +409,13 @@ pub fn FinancialTrendChart(
                 .child(legend(vec![
                     LegendEntry {
                         label: columns.revenue.into(),
-                        color: 0,
+                        color: series(0),
                         dashed: false,
                         delta: None,
                     },
                     LegendEntry {
                         label: columns.parent_net_income.into(),
-                        color: 1,
+                        color: series(1),
                         dashed: false,
                         delta: None,
                     },
@@ -509,7 +509,7 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                         },
                         locale,
                     ),
-                    color: period_color(i),
+                    color: series(period_color(i)),
                     dashed: false,
                     delta: None,
                 })

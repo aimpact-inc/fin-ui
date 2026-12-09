@@ -23,6 +23,8 @@ pub use crate::cards::event_timeline::{
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
+pub use crate::cards::options::chain::{OptionChain, OptionChainProps};
+pub use crate::cards::options::greeks::{OptionGreeks, OptionGreeksProps};
 pub use crate::cards::portfolio::allocation::{Allocation, AllocationProps};
 pub use crate::cards::portfolio::cashflow::{CashflowList, CashflowListProps};
 pub use crate::cards::portfolio::contribution::{Contribution, ContributionProps};
@@ -50,6 +52,9 @@ pub use crate::charts::kline::{
 pub use crate::charts::more::{
     DividendHistory, DividendHistoryProps, Intraday, IntradayProps, MoneyFlow, MoneyFlowProps,
     PeBand, PeBandProps, Scatter, ScatterProps, Waterfall, WaterfallProps,
+};
+pub use crate::charts::options::{
+    OpenInterest, OpenInterestProps, StrategyPayoff, StrategyPayoffProps, VolSmile, VolSmileProps,
 };
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
@@ -119,4 +124,11 @@ fn native(registry: &mut Registry) {
     registry.register::<PositionTable>();
     registry.register::<MarginSummary>();
     registry.register::<PerformanceChart>();
+
+    // Options.
+    registry.register::<OptionChain>();
+    registry.register::<OptionGreeks>();
+    registry.register::<VolSmile>();
+    registry.register::<OpenInterest>();
+    registry.register::<StrategyPayoff>();
 }
