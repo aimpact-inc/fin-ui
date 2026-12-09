@@ -1,6 +1,6 @@
 //! `<PerformanceChart>`: a derivatives account's value or PNL by day, its maximum drawdown shaded.
 
-use nsh_base::plot::{AreaY0, Curve, Scale, area, grid, line, plot};
+use nsh_base::plot::{AreaY0, Curve, Scale, area, dot, grid, line, plot};
 use nsh_core::{element::Rows, prelude::*};
 
 use super::finance::{date_axis, key, right_axis};
@@ -161,7 +161,12 @@ pub fn PerformanceChart(props: PerformanceChartProps, _cx: Scope<NoEvent>) -> im
                             .x(key("i"))
                             .y(key("v"))
                             .x_scale(Some(Scale::Linear {
-                                domain: Some([0.0, last as f64]),
+                                // One point has no line to draw: center it and mark it with a dot.
+                                domain: Some(if last == 0 {
+                                    [-1.0, 1.0]
+                                } else {
+                                    [0.0, last as f64]
+                                }),
                                 reverse: false,
                             }))
                             .interactive(false)
@@ -173,6 +178,10 @@ pub fn PerformanceChart(props: PerformanceChartProps, _cx: Scope<NoEvent>) -> im
                                 line()
                                     .curve(Curve::Linear)
                                     .app_class(cls("stroke-chart-1 stroke-2")),
+                            )
+                            .children(
+                                (last == 0)
+                                    .then(|| dot().value(key("v")).app_class(cls("fill-chart-1"))),
                             )
                             .child(right_axis(move |v| amount_text(Some(v), decimals, locale)))
                             .child(date_axis(model.dates)),

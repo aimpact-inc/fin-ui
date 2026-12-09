@@ -59,6 +59,8 @@ pub struct Cell {
     pub label: Option<SharedString>,
     /// A quieter second line under the text (the date an older figure is as of).
     pub note: Option<SharedString>,
+    /// The second line's color class, muted when none (a move's color for a return under its amount).
+    pub note_class: Option<SharedString>,
     /// Why a blank figure is blank, shown as an [`info_cue`] beside it.
     pub cue: Option<SharedString>,
 }
@@ -83,6 +85,13 @@ impl Cell {
     #[must_use]
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// The cell's second line in `class` instead of muted.
+    #[must_use]
+    pub fn note_class(mut self, class: impl Into<SharedString>) -> Self {
+        self.note_class = Some(class.into());
         self
     }
 
@@ -124,6 +133,7 @@ fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> 
                         class: extra,
                         label,
                         note,
+                        note_class,
                         cue,
                     },
                 )| {
@@ -141,9 +151,9 @@ fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> 
                         cell = cell.label(label);
                     }
                     let note = note.map(|note| {
-                        text(note).app_class(Some(SharedString::from(format!(
-                            "text-xs text-muted-foreground {align}"
-                        ))))
+                        let ink = note_class.unwrap_or_else(|| "text-muted-foreground".into());
+                        text(note)
+                            .app_class(Some(SharedString::from(format!("text-xs {ink} {align}"))))
                     });
                     let line = match cue {
                         Some(reason) => view()

@@ -55,14 +55,14 @@ pub fn PositionTable(props: PositionTableProps, _cx: Scope<NoEvent>) -> impl Int
         let columns = [
             Column::text(words.market).grow(1.4),
             Column::text(words.side).grow(0.7),
-            Column::figure(words.size).grow(1.2),
+            Column::figure(words.size).grow(1.6),
             Column::figure(words.position_value),
             Column::figure(words.entry_price),
             Column::figure(words.mark_price),
-            Column::figure(words.pnl_roe).grow(1.3),
+            Column::figure(words.pnl_roe).grow(1.6),
             Column::figure(words.liquidation_price),
             Column::figure(words.margin),
-            Column::figure(words.funding),
+            Column::figure(words.funding).grow(1.1),
         ];
         props.snapshot.with(|s| {
             let rows = s
@@ -72,7 +72,9 @@ pub fn PositionTable(props: PositionTableProps, _cx: Scope<NoEvent>) -> impl Int
                     let row = position_row(p, s.settle_decimals, locale);
                     let mut pnl = change(row.pnl, locale, convention);
                     if !row.roe.text.is_empty() {
-                        pnl = pnl.note(row.roe.text);
+                        pnl = pnl
+                            .note(row.roe.text)
+                            .note_class(direction_class(row.roe.direction, convention));
                     }
                     vec![
                         Cell::new(row.market).class("font-medium"),
@@ -95,7 +97,7 @@ pub fn PositionTable(props: PositionTableProps, _cx: Scope<NoEvent>) -> impl Int
                 .child(
                     scroll().horizontal().child(
                         view()
-                            .app_class(cls("min-w-200"))
+                            .app_class(cls("min-w-232"))
                             .child(table(&columns, rows)),
                     ),
                 )

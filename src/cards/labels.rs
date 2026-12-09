@@ -1037,6 +1037,7 @@ const ZH_HK_DERIVATIVES: DerivativesLabels = DerivativesLabels {
     pnl_roe: "未實現盈虧（回報率）",
     long: "好倉",
     short: "淡倉",
+    liquidation_price: "強制平倉價",
     equity: "賬戶權益",
     account_value: "賬戶價值",
     ..ZH_HANT_DERIVATIVES

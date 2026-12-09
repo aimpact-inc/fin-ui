@@ -44,10 +44,17 @@ fn quantity(decimals: u16) -> Measure {
 }
 
 /// A maximum drawdown, a fraction of the peak (`-0.1642`), as a percent to two places (`-16.42%`): the fraction
-/// comes from computed account values, so it carries every binary digit `Measure::Percent` would print.
+/// comes from computed account values, so it carries every binary digit `Measure::Percent` would print. A drawdown
+/// under 0.01% stays unrounded so it reads `<0.01%`, not 0%.
 #[must_use]
 pub fn drawdown_text(fraction: f64, locale: Locale) -> String {
-    super::percent_text(Some((fraction * 10_000.0).round() / 100.0), locale)
+    let percent = fraction * 100.0;
+    let shown = if percent.abs() < 0.01 {
+        percent
+    } else {
+        (percent * 100.0).round() / 100.0
+    };
+    super::percent_text(Some(shown), locale)
 }
 
 /// An amount of an asset to `decimals` places.
