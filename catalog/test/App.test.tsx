@@ -1,0 +1,81 @@
+import { describe, expect, open, test, type App } from "nsh/test";
+import { checkBlockAppearance, checkDataAsOf, checkMissingValue } from "../.gen-ui/testkit/render-checks.ts";
+import catalog from "../catalog.json";
+import { ITEMS, STRINGS } from "./items.ts";
+
+type Scheme = "light" | "dark";
+const SCHEMES: readonly Scheme[] = ["light", "dark"];
+const block = (itemKey: string) => `id:a2ui-${itemKey}-blk`;
+
+async function openApp(colorScheme: Scheme): Promise<App> {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1000,
+    height: 9000,
+    colorScheme,
+    host: { handlers: { tokens: null, diagnostic: null } },
+  });
+  await app.waitUntil(() => app.texts().some((t) => t.includes(STRINGS.blockFailed)));
+  return app;
+}
+
+async function tokens(app: App) {
+  const before = app.host.posts().length;
+  await app.host.send("tokens");
+  await app.waitUntil(() => app.host.posts().slice(before).some((p) => p.name === "tokens"));
+  return app.host.posts().slice(before).findLast((p) => p.name === "tokens")!.data as Record<string, string>;
+}
+
+describe("finance catalog through gen-ui's renderer", () => {
+  test("every component draws its bound snapshot, with the subject from the snapshot", async () => {
+    const app = await openApp("light");
+    expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
+    for (const [itemKey, item] of Object.entries(ITEMS)) {
+      if (item.status === "failed") continue;
+      expect([itemKey, app.shows(block(itemKey))]).toEqual([itemKey, true]);
+      const subject =
+        typeof item.snapshot.subject === "string"
+          ? (item.snapshot.companies as { code: string; name: string }[]).find((c) => c.code === item.snapshot.subject)
+          : (item.snapshot.subject as { code: string; name: string } | undefined);
+      if (subject) expect([itemKey, app.shows(`${block(itemKey)} >> text:${subject.name} · ${subject.code}`)]).toEqual([itemKey, true]);
+    }
+  });
+
+  for (const scheme of SCHEMES) {
+    test(`a model-written title draws as model text (${scheme})`, async () => {
+      const app = await openApp(scheme);
+      const theme = await tokens(app);
+      expect(theme.aiNarrativeForeground).not.toBe(theme.foreground);
+      expect(app.spanStyle(`${block("KpiStrip")} >> text:KpiStrip title 42%`).color).toBe(theme.aiNarrativeForeground);
+    });
+
+    test(`test kit: missing value, data as of, failed and degraded blocks (${scheme})`, async () => {
+      const app = await openApp(scheme);
+      const theme = await tokens(app);
+      expect(checkMissingValue(app, `${block("kpi_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
+      for (const [itemKey, item] of Object.entries(ITEMS)) {
+        if (item.status === "failed") continue;
+        const input = { catalog, component: item.component, snapshot: item.snapshot, block: block(itemKey), dataAsOf: STRINGS.dataAsOf };
+        expect([itemKey, checkDataAsOf(app, input)]).toEqual([itemKey, []]);
+      }
+      expect(
+        checkBlockAppearance(app, {
+          status: "failed",
+          content: block("kpi_failed"),
+          state: `text:⚠ ${STRINGS.blockFailed}`,
+          mutedForeground: theme.mutedForeground!,
+          container: "id:block-failed-blk",
+          muted: theme.muted!,
+        }),
+      ).toEqual([]);
+      expect(
+        checkBlockAppearance(app, {
+          status: "degraded",
+          content: block("kpi_degraded"),
+          state: `text:◑ ${STRINGS.blockDegraded}`,
+          mutedForeground: theme.mutedForeground!,
+        }),
+      ).toEqual([]);
+    });
+  }
+});

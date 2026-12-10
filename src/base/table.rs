@@ -4,6 +4,8 @@ use nsh_core::prelude::*;
 
 use super::card::cls;
 use super::cue::info_cue;
+use super::missing::missing_value;
+use crate::core::format::NO_VALUE;
 
 /// How a column's cells line up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -143,11 +145,16 @@ fn line(columns: &[Column], cells: impl Iterator<Item = Cell>, header: bool) -> 
                     };
                     let classes = format!("{ink} {align} {}", extra.as_deref().unwrap_or(""));
                     // Headers stay on one line; a long body cell wraps.
+                    let blank = content == NO_VALUE;
                     let mut cell = text(content).app_class(Some(SharedString::from(classes)));
                     if header {
                         cell = cell.number_of_lines(1);
                     }
                     if let Some(label) = label {
+                        // A blank cell's spoken label is its locale's "no value" (`Locale::spoken`).
+                        if blank {
+                            cell = missing_value(cell, &label);
+                        }
                         cell = cell.label(label);
                     }
                     let note = note.map(|note| {

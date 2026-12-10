@@ -6,7 +6,7 @@ use super::common::{caption, cls, delta_text, value_text};
 use super::data::{metric_figure, period_text};
 use super::labels::{disclosures, labels};
 use super::spec::{MetricCompareProps, MetricCompareSnapshot, missing_reason};
-use crate::base::{Locale, PriceConvention, info_cue};
+use crate::base::{Locale, PriceConvention, info_cue, missing_value};
 use crate::core::format::{Comparison, NO_VALUE, format_difference, format_figure};
 
 /// The props of [`MetricCompareCard`].
@@ -82,8 +82,8 @@ pub fn MetricCompareCard(props: MetricCompareCardProps, _cx: Scope<NoEvent>) -> 
                     let earlier_line = (words.labelled)(&period, &earlier);
                     let mut earlier_text = caption(earlier_line);
                     if earlier == NO_VALUE {
-                        earlier_text =
-                            earlier_text.label((words.labelled)(&period, locale.no_value()));
+                        earlier_text = missing_value(earlier_text, locale.no_value())
+                            .label((words.labelled)(&period, locale.no_value()));
                     }
                     let reasons = s.missing_reasons.as_ref();
                     let cue = |figure: &str, member: &str| {

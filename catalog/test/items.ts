@@ -1,0 +1,42 @@
+import type { StandardStrings } from "../.gen-ui/catalogs/standard/nsh/index.ts";
+import { FIXTURES } from "../../examples/gallery/fixtures.ts";
+
+export const STRINGS: StandardStrings = {
+  noValue: "No value",
+  aiInterpretation: "AI interpretation",
+  dataAsOf: (asOf) => `Data as of ${asOf}`,
+  status: { ready: "Ready", partial: "Partial", empty: "No data", degraded: "Degraded", failed: "Failed" },
+  blockFailed: "This block could not be loaded",
+  blockDegraded: "Part of this data is missing",
+  retry: "Retry",
+  cancel: "Cancel",
+  upgradeRequired: "Update the app to view this content",
+};
+
+export interface Item {
+  readonly component: string;
+  readonly props: Record<string, unknown>;
+  readonly snapshot: Record<string, any>;
+  readonly status: "ready" | "degraded" | "failed";
+}
+
+const pascal = (wire: string) => wire.split("_").map((w) => w[0]!.toUpperCase() + w.slice(1)).join("");
+
+/** One ready block per finance component, from the gallery's first fixture of it. */
+const ready: Record<string, Item> = {};
+for (const { component, props, snapshot } of Object.values(FIXTURES)) {
+  const name = pascal(component);
+  if (ready[name]) continue;
+  ready[name] = { component: name, props: { ...props, title: `${name} title 42%` }, snapshot, status: "ready" };
+}
+
+const kpi = ready.KpiStrip!;
+const blank = JSON.parse(JSON.stringify(kpi.snapshot));
+blank.items[0].value = null;
+
+export const ITEMS: Readonly<Record<string, Item>> = {
+  ...ready,
+  kpi_missing: { ...kpi, snapshot: blank },
+  kpi_degraded: { ...kpi, status: "degraded" },
+  kpi_failed: { ...kpi, status: "failed" },
+};

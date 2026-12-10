@@ -7,7 +7,7 @@ use super::common::{caption, classes, cls};
 use super::data::{axis_text, cell_text, is_base_cell, reference_change};
 use super::labels::{disclosures, labels};
 use super::spec::{ValuationSensitivitySnapshot, missing_reason};
-use crate::base::{Locale, PriceConvention, direction_class, info_cue};
+use crate::base::{Locale, PriceConvention, direction_class, info_cue, missing_value};
 use crate::core::format::NO_VALUE;
 
 /// The props of [`ValuationSensitivityCard`].
@@ -111,10 +111,14 @@ pub fn ValuationSensitivityCard(
                                             if base { "border-foreground bg-muted" } else { "border-transparent" },
                                             if cue.is_some() { " flex-row items-center justify-end gap-1" } else { "" }
                                         )))
-                                        .child(text(shown).label(spoken).app_class(classes(format!(
-                                            "text-right text-xs tabular-nums {color}{}",
-                                            if base { " font-semibold" } else { "" }
-                                        ))))
+                                        .child({
+                                            let blank = shown == NO_VALUE;
+                                            let value = text(shown).label(spoken).app_class(classes(format!(
+                                                "text-right text-xs tabular-nums {color}{}",
+                                                if base { " font-semibold" } else { "" }
+                                            )));
+                                            if blank { missing_value(value, locale.no_value()) } else { value }
+                                        })
                                         .children(cue)
                                 })
                                 .collect::<Vec<_>>(),
