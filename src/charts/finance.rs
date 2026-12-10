@@ -15,6 +15,7 @@ use nsh_core::{
 };
 
 use crate::base::{Locale, PriceConvention, direction_class};
+use crate::cards::common::delta_text;
 use crate::cards::data::{
     RebasedChange, currency_text, metric_figure, percent_text, period_text, price_text, rebased,
     relative_change,
@@ -69,7 +70,8 @@ pub(super) struct LegendEntry {
     pub(super) label: String,
     pub(super) color: &'static str,
     pub(super) dashed: bool,
-    pub(super) delta: Option<(String, &'static str, Option<SharedString>)>,
+    /// The series' change, drawn by [`delta_text`] so a blank one reads as no value.
+    pub(super) delta: Option<Text>,
 }
 
 pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
@@ -101,14 +103,7 @@ pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
                         .app_class(cls("flex-row items-center gap-1"))
                         .child(mark)
                         .child(text(e.label).app_class(cls("text-xs text-muted-foreground")))
-                        .children(e.delta.map(|(t, color, spoken)| {
-                            let t =
-                                text(t).app_class(owned(format!("text-xs tabular-nums {color}")));
-                            match spoken {
-                                Some(s) => t.label(s),
-                                None => t,
-                            }
-                        }))
+                        .children(e.delta)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -324,11 +319,7 @@ pub fn RelativeTrendChart(props: RelativeTrendChartProps, _cx: Scope<NoEvent>) -
                         },
                         color: series(i),
                         dashed: benchmark,
-                        delta: Some((
-                            delta.text.clone(),
-                            direction_class(delta.direction, convention),
-                            locale.spoken(&delta.text),
-                        )),
+                        delta: Some(delta_text(&delta, locale, convention, "text-xs")),
                     }
                 })
                 .collect();

@@ -35,6 +35,10 @@ const blank = JSON.parse(JSON.stringify(kpi.snapshot));
 blank.items[0].value = null;
 blank.items[0].change = { value: null, unit: "percent" };
 
+const trend = ready.RelativeTrend!;
+const trailing = JSON.parse(JSON.stringify(trend.snapshot));
+trailing.series[0].values[trailing.series[0].values.length - 1] = null;
+
 const compare = ready.MetricCompare!;
 const declared = (compare.snapshot.metrics as { id: string }[]).map((m) => m.id);
 
@@ -43,6 +47,8 @@ export const ITEMS: Readonly<Record<string, Item>> = {
   kpi_missing: { ...kpi, snapshot: blank },
   kpi_degraded: { ...kpi, status: "degraded" },
   kpi_failed: { ...kpi, status: "failed" },
+  /** The adapter derives degraded from a trailing null; the legend's change since the first date is then blank. */
+  trend_missing: { ...trend, snapshot: trailing, status: "degraded" },
   /** The Bot names a metric the snapshot does not declare: the card draws only declared metrics. */
   compare_unknown: { ...compare, props: { ...compare.props, metrics: [declared[0], "made_up_metric"] } },
 };

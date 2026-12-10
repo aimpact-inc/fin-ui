@@ -72,6 +72,7 @@ describe("finance catalog through gen-ui's renderer", () => {
       const app = await openApp(scheme);
       const theme = await tokens(app);
       expect(checkMissingValue(app, `${block("kpi_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
+      expect(checkMissingValue(app, `${block("trend_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
       for (const [itemKey, item] of Object.entries(ITEMS)) {
         if (item.status === "failed") continue;
         const input = { catalog, component: item.component, snapshot: item.snapshot, block: block(itemKey), dataAsOf: STRINGS.dataAsOf };
@@ -91,7 +92,8 @@ describe("finance catalog through gen-ui's renderer", () => {
         checkBlockAppearance(app, {
           status: "degraded",
           content: block("kpi_degraded"),
-          state: `text:◑ ${STRINGS.blockDegraded}`,
+          // trend_missing is degraded too; the first status line is kpi_degraded's.
+          state: `text:◑ ${STRINGS.blockDegraded} >> nth=0`,
           mutedForeground: theme.mutedForeground!,
         }),
       ).toEqual([]);
