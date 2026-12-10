@@ -31,7 +31,7 @@ test('rejects a series longer than the finance limit', () => {
     new Date(Date.UTC(2020, 0, 1 + day)).toISOString().slice(0, 10),
     1,
   ]);
-  const result = validate('PriceChartSnapshot', { asOf: '2026-01-02', currency: 'HKD', points });
+  const result = validate('PriceChartSnapshot', { asOf: '2026-01-02', subject: { code: 'HBLH', name: 'Harbour Lighthouse Holdings' }, currency: 'HKD', points });
   assert.deepEqual(result.issues, [{ path: ['points'], keyword: 'maxItems', message: 'Expected at most 250 items' }]);
   assert.equal('ARGS_BYTES' in FIN_UI_LIMITS, false);
 });

@@ -6,9 +6,12 @@ import {
   type FinanceSnapshotMap,
   type MetricCompareSnapshot,
 } from '../index.js';
+import { financeAdapters, type FinanceBlockStatus } from '../adapters.js';
+import { FINANCE_CATALOG } from '../catalog.js';
 
 const snapshot: MetricCompareSnapshot = {
   asOf: '2026-03-27',
+  subject: { code: 'HBLH', name: 'Harbour Lighthouse Holdings' },
   currency: 'HKD',
   unit: 'million',
   reportKind: 'income_statement',
@@ -37,3 +40,11 @@ void props;
 // @ts-expect-error a required nullable member must be present
 const missing: MetricCompareSnapshot = { ...snapshot, previous: undefined };
 void missing;
+
+const adapters = financeAdapters({ textEvidence: () => [] });
+const status: FinanceBlockStatus = adapters.MetricCompare.deriveStatus(snapshot);
+const codes: readonly string[] = adapters.MetricCompare.subjectCodes(snapshot);
+const catalogId: 'aimpact-inc/fin-ui/finance/v1' = FINANCE_CATALOG.catalogId;
+void status;
+void codes;
+void catalogId;

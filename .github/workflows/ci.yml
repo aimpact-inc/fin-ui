@@ -53,3 +53,25 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --locked
+
+  catalog:
+    name: Finance catalog (gen-ui registration and test kit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      # catalog/gen-ui.json pins gen-ui by full commit: `standard` (main, test kit) and `host` (the head of
+      # aimpact-inc/gen-ui#11 until Host admission merges; then its main commit, in that one line).
+      - name: Fetch gen-ui at the pinned commits
+        run: sh catalog/fetch-gen-ui.sh
+      - name: Catalog checks, Host registration and admission
+        run: node --test catalog/test/*.test.ts
+      - name: Domain adapters and the wire contract package
+        working-directory: packages/fin-ui-spec
+        run: npm test

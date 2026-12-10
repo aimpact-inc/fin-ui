@@ -1,5 +1,7 @@
 use nsh_core::prelude::*;
 
+use super::Subject;
+
 use super::MissingReasons;
 use super::{ChangeKind, MetricKind, Unit};
 
@@ -42,6 +44,8 @@ pub struct Kpi {
 pub struct KpiSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code when supplied.
     #[prop(skip_none)]
     pub currency: Option<SharedString>,
@@ -136,6 +140,8 @@ pub struct SensitivityReference {
 pub struct ValuationSensitivitySnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code when supplied.
     #[prop(skip_none)]
     pub currency: Option<SharedString>,

@@ -402,10 +402,15 @@ export const schema = {
           },
           "maxItems": 50,
           "type": "array"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
         }
       },
       "required": [
         "asOf",
+        "subject",
         "events"
       ],
       "type": "object",
@@ -496,11 +501,6 @@ export const schema = {
       "additionalProperties": false,
       "description": "Display options shared by finance cards.",
       "properties": {
-        "code": {
-          "description": "Display code.",
-          "maxLength": 120,
-          "type": "string"
-        },
         "layout": {
           "$ref": "#/$defs/WidgetLayout",
           "description": "Requested layout."
@@ -511,7 +511,7 @@ export const schema = {
         },
         "title": {
           "description": "Card title.",
-          "maxLength": 120,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -585,10 +585,15 @@ export const schema = {
           "maxItems": 250,
           "minItems": 1,
           "type": "array"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
         }
       },
       "required": [
         "asOf",
+        "subject",
         "currency",
         "periods"
       ],
@@ -888,6 +893,10 @@ export const schema = {
           "$ref": "#/$defs/MissingReasons",
           "description": "Why some null figures are missing, when the tool says."
         },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
         "unit": {
           "$ref": "#/$defs/Unit",
           "description": "Unit of amount figures, when supplied."
@@ -895,6 +904,7 @@ export const schema = {
       },
       "required": [
         "asOf",
+        "subject",
         "items"
       ],
       "type": "object",
@@ -1068,11 +1078,6 @@ export const schema = {
       "additionalProperties": false,
       "description": "Display options for a metric comparison. The Host requires unique metric IDs.",
       "properties": {
-        "code": {
-          "description": "Display code.",
-          "maxLength": 120,
-          "type": "string"
-        },
         "layout": {
           "$ref": "#/$defs/WidgetLayout",
           "description": "Requested layout."
@@ -1094,7 +1099,7 @@ export const schema = {
         },
         "title": {
           "description": "Card title.",
-          "maxLength": 120,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -1155,6 +1160,10 @@ export const schema = {
           "$ref": "#/$defs/ReportKind",
           "description": "Report supplying the metrics."
         },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
         "unit": {
           "$ref": "#/$defs/Unit",
           "description": "Unit of amount metrics."
@@ -1173,6 +1182,7 @@ export const schema = {
       },
       "required": [
         "asOf",
+        "subject",
         "currency",
         "unit",
         "reportKind",
@@ -1978,10 +1988,15 @@ export const schema = {
           "maxItems": 250,
           "minItems": 2,
           "type": "array"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
         }
       },
       "required": [
         "asOf",
+        "subject",
         "currency",
         "points"
       ],
@@ -2034,11 +2049,6 @@ export const schema = {
       "additionalProperties": false,
       "description": "Display options for a price trend.",
       "properties": {
-        "code": {
-          "description": "Display code.",
-          "maxLength": 120,
-          "type": "string"
-        },
         "indicator": {
           "$ref": "#/$defs/PriceIndicator",
           "description": "Lower indicator. The renderer defaults to no lower indicator."
@@ -2057,7 +2067,7 @@ export const schema = {
         },
         "title": {
           "description": "Card title.",
-          "maxLength": 120,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -2091,10 +2101,15 @@ export const schema = {
           "description": "Three-letter currency code.",
           "pattern": "^[A-Z]{3}$",
           "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
         }
       },
       "required": [
         "asOf",
+        "subject",
         "currency",
         "bars"
       ],
@@ -2459,6 +2474,10 @@ export const schema = {
           "description": "Percentage held by everyone outside `holders` (\"Other / Public\"), when the data tool reports it.",
           "type": "number"
         },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
         "totalHolders": {
           "description": "Total number of holders.",
           "maximum": 9007199254740991,
@@ -2468,6 +2487,7 @@ export const schema = {
       },
       "required": [
         "asOf",
+        "subject",
         "holders",
         "totalHolders"
       ],
@@ -2627,6 +2647,10 @@ export const schema = {
           "$ref": "#/$defs/StatementReportKind",
           "description": "Financial statement supplying the figures."
         },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
         "unit": {
           "$ref": "#/$defs/Unit",
           "description": "Unit of the figures."
@@ -2634,6 +2658,7 @@ export const schema = {
       },
       "required": [
         "asOf",
+        "subject",
         "currency",
         "unit",
         "reportKind",
@@ -2712,6 +2737,29 @@ export const schema = {
         "cash_flow"
       ],
       "type": "string"
+    },
+    "Subject": {
+      "additionalProperties": false,
+      "description": "The security a single-subject snapshot is about. Cards show it, and the Host exempts its code from the number\ncheck, only from the bound snapshot: never from model-written props.",
+      "properties": {
+        "code": {
+          "description": "Security code, such as `0700.HK`.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name"
+      ],
+      "type": "object"
     },
     "TokenSupplySnapshot": {
       "additionalProperties": false,
@@ -2859,6 +2907,10 @@ export const schema = {
           "$ref": "#/$defs/SensitivityAxis",
           "description": "Row assumption axis."
         },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
         "unit": {
           "$ref": "#/$defs/Unit",
           "description": "Unit of an amount result, when supplied."
@@ -2885,6 +2937,7 @@ export const schema = {
       },
       "required": [
         "asOf",
+        "subject",
         "metric",
         "rows",
         "columns",

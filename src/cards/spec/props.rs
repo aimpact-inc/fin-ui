@@ -29,9 +29,6 @@ pub struct FinanceProps {
     /// Card title.
     #[prop(skip_none)]
     pub title: Option<SharedString>,
-    /// Display code.
-    #[prop(skip_none)]
-    pub code: Option<SharedString>,
     /// Requested size.
     #[prop(skip_none)]
     pub size: Option<WidgetSize>,
@@ -47,9 +44,6 @@ pub struct MetricCompareProps {
     /// Card title.
     #[prop(skip_none)]
     pub title: Option<SharedString>,
-    /// Display code.
-    #[prop(skip_none)]
-    pub code: Option<SharedString>,
     /// Requested size.
     #[prop(skip_none)]
     pub size: Option<WidgetSize>,
@@ -95,9 +89,6 @@ pub struct PriceTrendProps {
     /// Card title.
     #[prop(skip_none)]
     pub title: Option<SharedString>,
-    /// Display code.
-    #[prop(skip_none)]
-    pub code: Option<SharedString>,
     /// Requested size.
     #[prop(skip_none)]
     pub size: Option<WidgetSize>,

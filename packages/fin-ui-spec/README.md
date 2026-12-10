@@ -14,6 +14,13 @@ or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dep
   `missingReasons` pointers). Each returns `{ ok: true, value }` or `{ ok: false, issues }`, where an issue is
   `{ path, keyword, message }`.
 - `FIN_UI_LIMITS`: fin-ui's finance data and rendering bounds. Host quotas are not part of it.
+- `@aimpact-inc/fin-ui-spec/catalog`: `FINANCE_CATALOG`, fin-ui's A2UI v1.0 finance catalog
+  (`aimpact-inc/fin-ui/finance/v1`, generated from `catalog/catalog.json`), with each Host-bound component's
+  `com_aimpact_genui` declaration.
+- `@aimpact-inc/fin-ui-spec/adapters`: the gen-ui Host's domain adapters for that catalog. `financeAdapters({ textEvidence })`
+  gives each catalog component its closed snapshot validator, state (`ready`, `partial`, `empty`, `degraded`), evidence
+  numbers at the declared pointers and subject codes, all from the bound snapshot. `FINANCE_NUMBER_UNITS` and
+  `subjectCodeExemption` are the finance inputs of the Host's number comparator.
 
 ```js
 import { validateSnapshot } from '@aimpact-inc/fin-ui-spec';

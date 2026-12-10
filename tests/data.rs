@@ -446,12 +446,12 @@ fn price_caption_names_the_adjustment_basis_when_given() {
 #[test]
 fn snapshots_decode_adjustment_basis_and_missing_reasons() {
     let chart: PriceChartSnapshot = decode(&json!({
-        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "forward",
+        "asOf": "2025-12-31", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "adjustmentBasis": "forward",
         "points": [["2025-12-30", 1.0], ["2025-12-31", 2.0]]
     }));
     assert_eq!(chart.adjustment_basis, Some(AdjustmentBasis::Forward));
     let trend: PriceTrendSnapshot = decode(&json!({
-        "asOf": "2025-12-31", "currency": "HKD", "adjustmentBasis": "backward",
+        "asOf": "2025-12-31", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "adjustmentBasis": "backward",
         "bars": [{ "date": "2025-12-31", "open": null, "high": null, "low": null, "close": 1.0, "volume": null }]
     }));
     assert_eq!(trend.adjustment_basis, Some(AdjustmentBasis::Backward));
@@ -472,7 +472,7 @@ fn snapshots_decode_adjustment_basis_and_missing_reasons() {
         Some(MissingReason::UnderReview)
     );
     let kpis: KpiSnapshot = decode(&json!({
-        "asOf": "2025-12-31",
+        "asOf": "2025-12-31", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" },
         "items": [{ "id": "eps", "label": "EPS", "kind": "ratio", "value": null }],
         "missingReasons": { "/items/0/value": "pending" }
     }));
@@ -485,7 +485,7 @@ fn snapshots_decode_adjustment_basis_and_missing_reasons() {
 #[test]
 fn shareholding_reads_issued_shares_filing_dates_and_the_remainder() {
     let snapshot: ShareholdingSnapshot = decode(&json!({
-        "asOf": "2026-09-30",
+        "asOf": "2026-09-30", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" },
         "holders": [{ "name": "Harbour Family Trust", "heldPercent": 32.15, "heldShares": 1286000000u64, "asOf": "2026-07-02" }],
         "totalHolders": 18642,
         "issuedShares": 4000000000u64,
@@ -1073,7 +1073,7 @@ fn data_and_label_module_exports_match_core_helpers() {
         "component": "financial_trend",
         "props": { "title": "Trend" },
         "snapshot": {
-            "asOf": "2026-03-27",
+            "asOf": "2026-03-27", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" },
             "currency": "HKD",
             "periods": [{ "periodEnd": "2025-12-31", "revenue": 1.5e12, "parentNetIncome": null }]
         }
@@ -1549,7 +1549,7 @@ fn tick_labels(lo: f64, hi: f64, text: impl Fn(f64) -> String) -> Vec<String> {
 fn print_price_chart_writes_its_axis_with_the_price_formatter() {
     let svg = chart_svg(
         json!({ "component": "price_chart", "props": {}, "snapshot": {
-            "asOf": "2026-01-06", "currency": "HKD", "adjustmentBasis": "forward",
+            "asOf": "2026-01-06", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "adjustmentBasis": "forward",
             "points": [["2026-01-02", 1234.5], ["2026-01-05", 1250.25], ["2026-01-06", 1241.0]]
         }}),
         "en",
@@ -1571,7 +1571,7 @@ fn print_price_chart_draws_closes_whose_span_overflows_f64() {
     // The contract admits any finite close; these two are more than f64::MAX apart.
     let props: PriceChartProps = decode(&json!({}));
     let snapshot: PriceChartSnapshot = decode(&json!({
-        "asOf": "2026-11-22", "currency": "USD",
+        "asOf": "2026-11-22", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "USD",
         "points": [["2026-11-21", -1.7e308], ["2026-11-22", 1.7e308]]
     }));
     let svg = render_chart_svg(
@@ -1604,7 +1604,7 @@ fn print_price_trend_lays_out_candles_volume_and_the_props_overlay() {
         })
         .collect();
     let item = json!({ "component": "price_trend", "props": { "overlay": "ema", "indicator": "macd" },
-        "snapshot": { "asOf": "2026-02-10", "currency": "HKD", "bars": bars } });
+        "snapshot": { "asOf": "2026-02-10", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "bars": bars } });
     let svg = chart_svg(item, "zh-HK").unwrap();
     assert_well_formed(&svg);
     assert!(svg.contains(&format!(">{}</text>", labels(Locale::ZhHk).columns.volume)));
@@ -1642,7 +1642,7 @@ fn print_relative_trend_escapes_series_names_and_writes_percent_ticks() {
 #[test]
 fn print_financial_trend_writes_amounts_with_the_currency_formatter() {
     let item = json!({ "component": "financial_trend", "props": {}, "snapshot": {
-        "asOf": "2026-03-27", "currency": "HKD", "periods": [
+        "asOf": "2026-03-27", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "periods": [
             { "periodEnd": "2024-12-31", "revenue": 3.2e10, "parentNetIncome": -1.0e9 },
             { "periodEnd": "2025-12-31", "revenue": 4.8e10, "parentNetIncome": null }
         ]
@@ -1663,7 +1663,7 @@ fn print_financial_trend_writes_amounts_with_the_currency_formatter() {
 #[test]
 fn print_statement_chart_labels_each_bar_with_its_formatted_figure() {
     let item = json!({ "component": "statement_chart", "props": {}, "snapshot": {
-        "asOf": "2026-03-27", "currency": "HKD", "unit": "million", "reportKind": "income_statement",
+        "asOf": "2026-03-27", "subject": { "code": "HBLH", "name": "Harbour Lighthouse Holdings" }, "currency": "HKD", "unit": "million", "reportKind": "income_statement",
         "metrics": [{ "id": "rev", "label": "Revenue & <other>", "kind": "amount" }],
         "periods": [
             { "periodEnd": "2025-12-31", "periodType": "FY", "metrics": { "rev": 48210.0 } },

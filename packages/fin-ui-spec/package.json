@@ -16,6 +16,14 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./adapters": {
+      "types": "./adapters.d.ts",
+      "default": "./adapters.js"
+    },
+    "./catalog": {
+      "types": "./catalog.d.ts",
+      "default": "./catalog.js"
+    },
     "./schema.json": "./schema.json"
   },
   "types": "./index.d.ts",
@@ -25,13 +33,17 @@
     "validate.js",
     "contract.js",
     "contract.d.ts",
+    "adapters.js",
+    "adapters.d.ts",
+    "catalog.js",
+    "catalog.d.ts",
     "schema.json",
     "README.md",
     "LICENSE",
     "NOTICE"
   ],
   "scripts": {
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/validate.test.js",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/validate.test.js test/adapters.test.js",
     "check": "deno check test/types.ts"
   }
 }
