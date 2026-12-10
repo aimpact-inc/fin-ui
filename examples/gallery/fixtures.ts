@@ -4,7 +4,6 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
     "component": "metric_compare",
     "props": {
       "title": "FY2025 vs FY2024",
-      "code": "HBLH",
       "metrics": [
         "revenue",
         "parent_net_income",
@@ -13,6 +12,10 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
     },
     "snapshot": {
       "asOf": "2026-03-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "unit": "million",
       "reportKind": "income_statement",
@@ -69,11 +72,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w02": {
     "component": "statement_chart",
     "props": {
-      "title": "Statement lines, FY2025 vs FY2024",
-      "code": "HBLH"
+      "title": "Statement lines, FY2025 vs FY2024"
     },
     "snapshot": {
       "asOf": "2026-03-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "unit": "million",
       "reportKind": "income_statement",
@@ -133,11 +139,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w03": {
     "component": "financial_trend",
     "props": {
-      "title": "Revenue and net income, five years",
-      "code": "HBLH"
+      "title": "Revenue and net income, five years"
     },
     "snapshot": {
       "asOf": "2026-03-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "periods": [
         {
@@ -171,11 +180,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w04": {
     "component": "price_trend",
     "props": {
-      "title": "Close, moving averages and volume",
-      "code": "HBLH"
+      "title": "Close, moving averages and volume"
     },
     "snapshot": {
       "asOf": "2026-11-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "bars": [
         {
@@ -1144,11 +1156,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w05": {
     "component": "price_chart",
     "props": {
-      "title": "Daily close, nine months",
-      "code": "HBLH"
+      "title": "Daily close, nine months"
     },
     "snapshot": {
       "asOf": "2026-11-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "points": [
         [
@@ -1877,8 +1892,7 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w06": {
     "component": "relative_trend",
     "props": {
-      "title": "Change since day 0, 120 sessions",
-      "code": "HBLH"
+      "title": "Change since day 0, 120 sessions"
     },
     "snapshot": {
       "asOf": "2026-11-27",
@@ -2389,11 +2403,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w07": {
     "component": "shareholding",
     "props": {
-      "title": "Top five holders",
-      "code": "HBLH"
+      "title": "Top five holders"
     },
     "snapshot": {
       "asOf": "2026-09-30",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "holders": [
         {
           "name": "Harbour Family Trust",
@@ -2432,8 +2449,7 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w08": {
     "component": "peer_comparison",
     "props": {
-      "title": "Peers: returns, valuation and yield",
-      "code": "HBLH"
+      "title": "Peers: returns, valuation and yield"
     },
     "snapshot": {
       "asOf": "2026-11-27",
@@ -2510,8 +2526,7 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w09": {
     "component": "metric_table",
     "props": {
-      "title": "Peer metric table",
-      "code": "HBLH"
+      "title": "Peer metric table"
     },
     "snapshot": {
       "asOf": "2026-11-27",
@@ -2679,11 +2694,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "w11": {
     "component": "event_timeline",
     "props": {
-      "title": "Corporate actions, 2026",
-      "code": "HBLH"
+      "title": "Corporate actions, 2026"
     },
     "snapshot": {
       "asOf": "2026-11-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "events": [
         {
           "date": "2026-12-12",
@@ -2914,11 +2932,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "key figures": {
     "component": "kpi_strip",
     "props": {
-      "title": "HBLH at a glance",
-      "code": "HBLH"
+      "title": "HBLH at a glance"
     },
     "snapshot": {
       "asOf": "2026-11-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "unit": "hundred_million",
       "items": [
@@ -2973,11 +2994,14 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
   "valuation sensitivity": {
     "component": "valuation_sensitivity",
     "props": {
-      "title": "DCF sensitivity",
-      "code": "HBLH"
+      "title": "DCF sensitivity"
     },
     "snapshot": {
       "asOf": "2026-11-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
       "currency": "HKD",
       "metric": {
         "label": "DCF value per share",

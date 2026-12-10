@@ -13,6 +13,8 @@ use super::{Metric, Period, PeriodType, Record, ReportKind, Unit};
 pub struct MetricCompareSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code.
     pub currency: SharedString,
     /// Unit of amount metrics.
@@ -108,6 +110,8 @@ pub struct StatementPeriod {
 pub struct StatementChartSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code.
     pub currency: SharedString,
     /// Unit of the figures.
@@ -141,6 +145,8 @@ pub struct Shareholder {
 pub struct ShareholdingSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Holders included in the snapshot.
     pub holders: Vec<Shareholder>,
     /// Total number of holders.
@@ -223,6 +229,8 @@ pub struct FinanceEvent {
 pub struct EventTimelineSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Events from newest to oldest.
     pub events: Vec<FinanceEvent>,
 }
@@ -251,4 +259,15 @@ pub struct ChangeListSnapshot {
     pub as_of: SharedString,
     /// Watchlist entries, in tool order.
     pub items: Vec<ChangeListEntry>,
+}
+
+/// The security a single-subject snapshot is about. Cards show it, and the Host exempts its code from the number
+/// check, only from the bound snapshot: never from model-written props.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct Subject {
+    /// Security code, such as `0700.HK`.
+    pub code: SharedString,
+    /// Display name.
+    pub name: SharedString,
 }

@@ -1,5 +1,7 @@
 use nsh_core::prelude::*;
 
+use super::Subject;
+
 /// A dated closing price, encoded as the JS tuple `[date, price]`.
 pub type PricePoint = InContext<SharedString, f64>;
 
@@ -20,6 +22,8 @@ pub enum AdjustmentBasis {
 pub struct PriceChartSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code.
     pub currency: SharedString,
     /// How the prices are adjusted for corporate actions, when the tool states it.
@@ -53,6 +57,8 @@ pub struct PriceBar {
 pub struct PriceTrendSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code.
     pub currency: SharedString,
     /// How the prices are adjusted for corporate actions, when the tool states it.
@@ -117,6 +123,8 @@ pub struct FinancialPeriod {
 pub struct FinancialTrendSnapshot {
     /// ISO date of the snapshot.
     pub as_of: SharedString,
+    /// The security the snapshot is about, as the data tool returned it.
+    pub subject: Subject,
     /// Three-letter currency code.
     pub currency: SharedString,
     /// Financial reporting periods.

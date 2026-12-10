@@ -905,7 +905,7 @@ fn number(n: f64) -> Value {
 fn apply(schema: &mut Value, ty: &Ty, check: &Check) {
     let numeric = matches!(ty, Ty::Num | Ty::Int(_));
     let fits = match check {
-        Check::Chars { .. } | Check::Format(_) => matches!(ty, Ty::Str),
+        Check::Chars { .. } | Check::Format(_) | Check::NonEmpty => matches!(ty, Ty::Str),
         Check::Items { .. } => matches!(ty, Ty::Array(_)),
         Check::KeyChars { .. } => matches!(ty, Ty::Record(_)),
         Check::Between(..) | Check::AtLeast(_) | Check::Positive => numeric,
@@ -925,6 +925,9 @@ fn apply(schema: &mut Value, ty: &Ty, check: &Check) {
                 object.insert("minLength".into(), json!(min));
             }
             object.insert("maxLength".into(), json!(max));
+        }
+        Check::NonEmpty => {
+            object.insert("minLength".into(), json!(1));
         }
         Check::Format(format) => {
             let (name, pattern) = match format {

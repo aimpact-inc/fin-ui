@@ -2,8 +2,8 @@
 
 use nsh_core::prelude::*;
 
-use crate::base::{Cell, Locale, PriceConvention, direction_class};
-use crate::core::format::Delta;
+use crate::base::{Cell, Locale, PriceConvention, direction_class, missing_value};
+use crate::core::format::{Delta, NO_VALUE};
 
 /// Static classes, as the `Option` that `app_class` takes.
 pub(crate) fn cls(classes: &'static str) -> Option<SharedString> {
@@ -18,7 +18,11 @@ pub(crate) fn classes(classes: String) -> Option<SharedString> {
 /// A text of `class`, its blank value spoken as one.
 pub(crate) fn value_text(content: String, class: &'static str, locale: Locale) -> Text {
     let spoken = locale.spoken(&content);
-    let t = text(content).app_class(cls(class));
+    let blank = content == NO_VALUE;
+    let mut t = text(content).app_class(cls(class));
+    if blank {
+        t = missing_value(t, locale.no_value());
+    }
     match spoken {
         Some(label) => t.label(label),
         None => t,
@@ -33,10 +37,13 @@ pub(crate) fn delta_text(
     class: &str,
 ) -> Text {
     let spoken = locale.spoken(&change.text);
-    let t = text(change.text.clone()).app_class(classes(format!(
+    let mut t = text(change.text.clone()).app_class(classes(format!(
         "tabular-nums {} {class}",
         direction_class(change.direction, convention)
     )));
+    if change.text == NO_VALUE {
+        t = missing_value(t, locale.no_value());
+    }
     match spoken {
         Some(label) => t.label(label),
         None => t,

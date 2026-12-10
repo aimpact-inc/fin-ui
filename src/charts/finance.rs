@@ -15,6 +15,7 @@ use nsh_core::{
 };
 
 use crate::base::{Locale, PriceConvention, direction_class};
+use crate::cards::common::delta_text;
 use crate::cards::data::{
     RebasedChange, currency_text, metric_figure, percent_text, period_text, price_text, rebased,
     relative_change,
@@ -25,7 +26,7 @@ use crate::cards::spec::{
     FinancialTrendSnapshot, MetricKind, PeerComparisonSnapshot, PriceChartSnapshot,
     RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot,
 };
-use crate::core::format::format_figure;
+use crate::core::format::{Delta, NO_VALUE, format_figure};
 
 /// One color per series, in order: the five chart tokens, then the foreground (a chart has at most six series).
 pub const SERIES: [&str; 6] = [
@@ -69,7 +70,20 @@ pub(super) struct LegendEntry {
     pub(super) label: String,
     pub(super) color: &'static str,
     pub(super) dashed: bool,
-    pub(super) delta: Option<(String, &'static str, Option<SharedString>)>,
+    /// The series' change, drawn by [`legend_delta`].
+    pub(super) delta: Option<Text>,
+}
+
+/// A legend entry's change, a blank one read as no value. A blank one takes gen-ui's 16-point extent for a missing
+/// value (`min-h-4 min-w-4`): an empty text in the legend row is otherwise zero wide, and a view of no size is not on
+/// screen for assistive technologies or UI tests.
+pub(super) fn legend_delta(change: &Delta, locale: Locale, convention: PriceConvention) -> Text {
+    let t = delta_text(change, locale, convention, "text-xs");
+    if change.text == NO_VALUE {
+        t.min_w(px(16.)).min_h(px(16.))
+    } else {
+        t
+    }
 }
 
 pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
@@ -101,14 +115,7 @@ pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
                         .app_class(cls("flex-row items-center gap-1"))
                         .child(mark)
                         .child(text(e.label).app_class(cls("text-xs text-muted-foreground")))
-                        .children(e.delta.map(|(t, color, spoken)| {
-                            let t =
-                                text(t).app_class(owned(format!("text-xs tabular-nums {color}")));
-                            match spoken {
-                                Some(s) => t.label(s),
-                                None => t,
-                            }
-                        }))
+                        .children(e.delta)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -324,11 +331,7 @@ pub fn RelativeTrendChart(props: RelativeTrendChartProps, _cx: Scope<NoEvent>) -
                         },
                         color: series(i),
                         dashed: benchmark,
-                        delta: Some((
-                            delta.text.clone(),
-                            direction_class(delta.direction, convention),
-                            locale.spoken(&delta.text),
-                        )),
+                        delta: Some(legend_delta(&delta, locale, convention)),
                     }
                 })
                 .collect();

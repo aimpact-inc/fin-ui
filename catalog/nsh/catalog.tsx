@@ -1,0 +1,118 @@
+// The NSH implementation of fin-ui's finance catalog (catalog/catalog.json) for gen-ui's renderer. Each component draws
+// its bound snapshot with fin-ui's own card: the title is model text, the subject and "Data as of" come from the
+// snapshot. gen-ui is imported from the checkout catalog/fetch-gen-ui.sh makes, until gen-ui ships as an nshm with
+// its dependencies (aimpact-inc/gen-ui#19).
+import { Text, View, type JSX } from "nsh";
+import {
+  ChangeListCard, EventTimelineCard, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
+  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
+  type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
+} from "fin-ui";
+import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "../.gen-ui/src/index.ts";
+import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "../.gen-ui/catalogs/standard/nsh/index.ts";
+import definition from "../catalog.json";
+
+export interface FinanceCatalogOptions {
+  /** gen-ui's strings from the app's i18n: "Data as of" and the block states. */
+  readonly strings: StandardStrings;
+  /** The language fin-ui writes figures and its own labels in. */
+  readonly locale: Locale;
+  /** Which color a rise takes; the locale's by default. */
+  readonly convention?: PriceConvention;
+  /** Origins whose event links may open. */
+  readonly allowedOrigins?: readonly string[];
+}
+
+type Snapshot = Record<string, any>;
+type Subject = { readonly code: string; readonly name: string };
+
+const declaration = (name: string) =>
+  (definition.components as Record<string, { metadata: { extensions: { com_aimpact_genui: { asOf: string } } } }>)[name]!
+    .metadata.extensions.com_aimpact_genui;
+
+const snapshotOf = (ctx: ComponentContext): Snapshot | undefined => {
+  const value = ctx.props().snapshot;
+  return typeof value === "object" && value !== null ? (value as Snapshot) : undefined;
+};
+
+const text = (ctx: ComponentContext, prop: string): string | undefined => {
+  const value = ctx.props()[prop];
+  return typeof value === "string" ? value : undefined;
+};
+
+/** The display props the Bot chose, as fin-ui's props types take them. */
+const displayProps = (ctx: ComponentContext) => {
+  const props = ctx.props();
+  return {
+    ...(typeof props.title === "string" ? { title: props.title } : {}),
+    ...(typeof props.size === "string" ? { size: props.size as "sm" | "md" | "lg" } : {}),
+    ...(typeof props.layout === "string" ? { layout: props.layout as "compact" | "full" } : {}),
+  };
+};
+
+/** The subject of a single-subject snapshot, or a peer comparison's subject among its companies. */
+function subjectOf(name: string, snapshot: Snapshot): Subject | undefined {
+  if (name === "PeerComparison") {
+    const peers = snapshot as PeerComparisonSnapshot;
+    return peers.companies.find((company) => company.code === peers.subject);
+  }
+  return snapshot.subject as Subject | undefined;
+}
+
+function Block(props: { name: string; ctx: ComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
+  const { ctx, name, options } = props;
+  const subject = () => {
+    const snapshot = snapshotOf(ctx);
+    return snapshot ? subjectOf(name, snapshot) : undefined;
+  };
+  return (
+    <View testID={ctx.testID} ref={ctx.ref} class="gap-2 rounded-xl border border-border bg-card p-4">
+      <If when={text(ctx, "title") !== undefined}>
+        <Text testID={`${ctx.testID}-title`} class={`text-sm font-semibold ${MODEL_TEXT}`}>{text(ctx, "title") ?? ""}</Text>
+      </If>
+      <If when={subject() !== undefined}>
+        <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject()?.name ?? ""} · ${subject()?.code ?? ""}`}</Text>
+      </If>
+      <If when={snapshotOf(ctx) !== undefined}>{props.body(snapshotOf(ctx) ?? {})}</If>
+      <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={() => snapshotOf(ctx)} asOf={declaration(name).asOf} strings={options.strings} />
+    </View>
+  );
+}
+
+type Body = (ctx: ComponentContext, snapshot: Snapshot, options: FinanceCatalogOptions) => JSX.Element;
+
+const BODIES: Readonly<Record<string, Body>> = {
+  MetricCompare: (ctx, s, o) => (
+    <MetricCompareCard snapshot={s as any} props={{ ...displayProps(ctx), metrics: (ctx.props().metrics ?? []) as string[] }} locale={o.locale} convention={o.convention ?? null} />
+  ),
+  StatementChart: (_ctx, s, o) => <StatementChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  PriceChart: (_ctx, s, o) => <PriceChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  PriceTrend: (ctx, s, o) => (
+    <PriceTrendChart
+      snapshot={s as any}
+      overlay={(text(ctx, "overlay") as PriceOverlay | undefined) ?? null}
+      indicator={(text(ctx, "indicator") as PriceIndicator | undefined) ?? null}
+      locale={o.locale}
+      convention={o.convention ?? null}
+    />
+  ),
+  RelativeTrend: (_ctx, s, o) => <RelativeTrendChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  FinancialTrend: (_ctx, s, o) => <FinancialTrendChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  Shareholding: (_ctx, s, o) => <ShareholdingCard snapshot={s as any} locale={o.locale} />,
+  PeerComparison: (_ctx, s, o) => <PeerComparisonChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  MetricTable: (ctx, s, o) => <MetricTableCard snapshot={s as any} props={displayProps(ctx)} locale={o.locale} />,
+  EventTimeline: (_ctx, s, o) => <EventTimelineCard snapshot={s as any} locale={o.locale} allowedOrigins={[...(o.allowedOrigins ?? [])]} />,
+  ChangeList: (_ctx, s, o) => <ChangeListCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  KpiStrip: (_ctx, s, o) => <KpiStrip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  ValuationSensitivity: (_ctx, s, o) => <ValuationSensitivityCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+};
+
+/** fin-ui's finance catalog for gen-ui's `CatalogRegistry`. */
+export function financeCatalog(options: FinanceCatalogOptions): CatalogImplementation {
+  const components: Record<string, ComponentImplementation> = {};
+  for (const name of Object.keys(definition.components)) {
+    const body = BODIES[name]!;
+    components[name] = { render: (ctx) => <Block name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} /> };
+  }
+  return { definition: definition as unknown as CatalogDefinition, components };
+}

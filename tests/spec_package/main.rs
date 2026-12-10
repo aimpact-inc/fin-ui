@@ -33,6 +33,7 @@ fn package_matches_the_rust_spec() {
             .unwrap_or_else(|e| panic!("cannot read {name}: {e}"));
         files.push((name, text));
     }
+    files.push(("catalog.js", catalog_module()));
     let bless = std::env::var_os("FIN_UI_BLESS").is_some();
     let mut stale = Vec::new();
     for (name, text) in files {
@@ -52,6 +53,121 @@ fn package_matches_the_rust_spec() {
         "packages/fin-ui-spec/{{{}}} differ from src/cards/spec: run `{REGEN}`",
         stale.join(",")
     );
+}
+
+/// `catalog/catalog.json` as the package's ES module, for Host code that cannot import JSON.
+fn catalog_module() -> String {
+    let text = std::fs::read_to_string(root().join("catalog/catalog.json"))
+        .unwrap_or_else(|e| panic!("cannot read catalog/catalog.json: {e}"));
+    format!(
+        "/* @ts-self-types=\"./catalog.d.ts\" */\n// Generated from catalog/catalog.json: run `{REGEN}`.\nexport const FINANCE_CATALOG = {};\n",
+        text.trim_end()
+    )
+}
+
+fn catalog() -> Value {
+    serde_json::from_str(
+        &std::fs::read_to_string(root().join("catalog/catalog.json")).expect("catalog.json"),
+    )
+    .expect("catalog.json parses")
+}
+
+/// `metric_compare` is `MetricCompare`.
+fn pascal(wire: &str) -> String {
+    wire.split('_')
+        .map(|word| word[..1].to_uppercase() + &word[1..])
+        .collect()
+}
+
+/// A schema with its `$ref`s to `defs` inlined and its descriptions dropped.
+fn plain(schema: &Value, defs: &Map<String, Value>) -> Value {
+    match schema {
+        Value::Object(object) => {
+            if let Some(name) = object.get("$ref").and_then(Value::as_str) {
+                return plain(&defs[name.trim_start_matches("#/$defs/")], defs);
+            }
+            object
+                .iter()
+                .filter(|(key, _)| key.as_str() != "description")
+                .map(|(key, value)| (key.clone(), plain(value, defs)))
+                .collect::<Map<_, _>>()
+                .into()
+        }
+        other => other.clone(),
+    }
+}
+
+/// The catalog's components are the finance widget components, and each one's model-written props are its props type:
+/// the same names, schemas and required members. `component`, `snapshot` and `visibleWhen` are the catalog's own.
+/// A props type's rule that the item itself is unique is `uniqueItems` in the catalog, which the Host admits by.
+#[test]
+fn catalog_props_match_the_props_types() {
+    let schema: Value =
+        serde_json::from_str(&Spec::read(root()).files()[0].1).expect("schema.json parses");
+    let defs = schema["$defs"].as_object().expect("$defs");
+    let catalog = catalog();
+    let components = catalog["components"].as_object().expect("components");
+    let wires = schema["x-fin-ui-components"]
+        .as_object()
+        .expect("components map");
+    let mut names: Vec<String> = wires.keys().map(|wire| pascal(wire)).collect();
+    names.sort();
+    let mut declared: Vec<String> = components.keys().cloned().collect();
+    declared.sort();
+    assert_eq!(
+        declared, names,
+        "one catalog component per finance widget component"
+    );
+    let own = ["component", "snapshot", "visibleWhen"];
+    for (wire, types) in wires {
+        let name = pascal(wire);
+        let definition = &components[&name];
+        let mut props = plain(&defs[types["props"].as_str().expect("props type")], defs);
+        for rule in props["x-fin-ui-rules"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+        {
+            let items = rule["items"].as_str().unwrap_or_default();
+            assert!(
+                rule["rule"] == "unique"
+                    && rule["key"] == json!([])
+                    && props["properties"].get(items).is_some(),
+                "{name}: the catalog has no form of the props rule {rule}"
+            );
+            props["properties"][items]["uniqueItems"] = json!(true);
+        }
+        let catalog_props: Map<String, Value> = definition["properties"]
+            .as_object()
+            .expect("properties")
+            .iter()
+            .filter(|(prop, _)| !own.contains(&prop.as_str()))
+            .map(|(prop, value)| (prop.clone(), plain(value, defs)))
+            .collect();
+        assert_eq!(
+            Value::Object(catalog_props),
+            props["properties"],
+            "{name} props"
+        );
+        let mut required: Vec<&Value> = definition["required"]
+            .as_array()
+            .expect("required")
+            .iter()
+            .filter(|prop| !own.contains(&prop.as_str().unwrap_or_default()))
+            .collect();
+        required.sort_by_key(|prop| prop.as_str());
+        let mut expected: Vec<&Value> = props["required"]
+            .as_array()
+            .expect("required")
+            .iter()
+            .collect();
+        expected.sort_by_key(|prop| prop.as_str());
+        assert_eq!(required, expected, "{name} required props");
+        assert_eq!(
+            definition["properties"]["component"],
+            json!({ "const": name })
+        );
+    }
 }
 
 type Decode = fn(&Value) -> Result<(), String>;
@@ -159,6 +275,7 @@ fn decoders() -> BTreeMap<&'static str, Decode> {
         StatementChartSnapshot,
         StatementPeriod,
         StatementReportKind,
+        Subject,
         TokenSupplySnapshot,
         TokenUnlockEntry,
         Unit,

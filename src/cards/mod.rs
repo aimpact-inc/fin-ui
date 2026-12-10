@@ -2,7 +2,7 @@
 //! tool fills: byok-sdk generates its JSON schema from these types.
 
 pub mod change_list;
-mod common;
+pub(crate) mod common;
 pub mod crypto_quote;
 pub mod data;
 pub mod event_timeline;

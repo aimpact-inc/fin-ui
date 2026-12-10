@@ -1,0 +1,26 @@
+{
+  "name": "fin-ui catalog tests",
+  "id": "com.aimpact.finui.catalogtests",
+  "capabilities": { "host": true },
+  "theme": {
+    "cssVars": {
+      "light": {
+        "background": "#faf9f5", "foreground": "#21201c", "card": "#ffffff", "card-foreground": "#21201c",
+        "muted": "#efede6", "muted-foreground": "#5f5d57", "border": "#e3e0d7", "destructive": "#ce2c31",
+        "primary": "#b5532f", "primary-foreground": "#ffffff", "chart-1": "#b5532f", "chart-2": "#208368",
+        "chart-3": "#3e63dd", "chart-4": "#ab6400", "chart-5": "#8e4ec6", "success": "#22712f", "warning": "#975700",
+        "price-up": "#008932", "price-down": "#d70015",
+        "ai-narrative": "#f3effa", "ai-narrative-foreground": "#3b2f63", "ai-narrative-rule": "#8c7ac2"
+      },
+      "dark": {
+        "background": "#191918", "foreground": "#eeeeec", "card": "#222221", "card-foreground": "#eeeeec",
+        "muted": "#2a2a28", "muted-foreground": "#b5b3ad", "border": "#3b3a37", "destructive": "#ec5d5e",
+        "primary": "#d97757", "primary-foreground": "#1a1310", "chart-1": "#d97757", "chart-2": "#3dd68c",
+        "chart-3": "#849dff", "chart-4": "#ffca16", "chart-5": "#d19dff", "success": "#71d083", "warning": "#ffca16",
+        "price-up": "#30db5b", "price-down": "#ff6961",
+        "ai-narrative": "#26213a", "ai-narrative-foreground": "#d9d0f5", "ai-narrative-rule": "#7a68b8"
+      }
+    }
+  },
+  "dependencies": { "fin-ui": { "path": "../.." } }
+}

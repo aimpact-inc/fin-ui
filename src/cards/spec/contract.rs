@@ -66,6 +66,9 @@ pub enum Check {
     AtLeast(f64),
     /// A number above zero.
     Positive,
+    /// A string of at least one character, with no upper bound of its own: a model-written title, which the
+    /// standard catalog's `title` schema bounds the same way.
+    NonEmpty,
 }
 
 /// The order a sequence of dates must keep. ISO dates and timestamps compare as strings.
@@ -206,6 +209,7 @@ const NAMED: Check = Check::Chars {
     min: 1,
     max: LABEL_CHARS,
 };
+const TITLE: Check = Check::NonEmpty;
 const DETAIL: Check = Check::Chars {
     min: 0,
     max: FINANCE_DETAIL_CHARS,
@@ -581,15 +585,19 @@ pub const CONTRACTS: &[TypeContract] = &[
         ],
     },
     TypeContract {
+        name: "Subject",
+        checks: &[("code", ID), ("name", NAMED)],
+        rules: &[],
+    },
+    TypeContract {
         name: "FinanceProps",
-        checks: &[("title", LABEL), ("code", LABEL)],
+        checks: &[("title", TITLE)],
         rules: &[],
     },
     TypeContract {
         name: "MetricCompareProps",
         checks: &[
-            ("title", LABEL),
-            ("code", LABEL),
+            ("title", TITLE),
             ("metrics", items(COMPARE_METRICS_MIN, COMPARE_METRICS_MAX)),
             ("metrics/*", ID),
         ],
@@ -600,7 +608,7 @@ pub const CONTRACTS: &[TypeContract] = &[
     },
     TypeContract {
         name: "PriceTrendProps",
-        checks: &[("title", LABEL), ("code", LABEL)],
+        checks: &[("title", TITLE)],
         rules: &[],
     },
     TypeContract {

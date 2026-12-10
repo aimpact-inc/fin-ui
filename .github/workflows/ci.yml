@@ -53,3 +53,58 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --locked
+
+  catalog:
+    name: Finance catalog (gen-ui registration, test kit and gallery)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      # catalog/gen-ui.json pins gen-ui by full commit: `standard` (main, test kit) and `host` (the head of
+      # aimpact-inc/gen-ui#11 until Host admission merges; then its main commit, in that one line).
+      - name: Fetch gen-ui at the pinned commits
+        run: sh catalog/fetch-gen-ui.sh
+      - name: Catalog checks, Host registration and admission
+        run: node --test catalog/node/*.test.ts
+      - name: Domain adapters and the wire contract package
+        working-directory: packages/fin-ui-spec
+        run: npm test
+      - name: Install toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Linux libclang for the NSH QuickJS test runner
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libclang-dev pkg-config
+      - name: Install pinned NSH CLI v0.9.0 (24aaed6)
+        run: |
+          NSH_DIR="$RUNNER_TEMP/nsh-0.9.0"
+          mkdir -p "$NSH_DIR"
+          curl -fsSLo "$NSH_DIR/nsh.tar.gz" "https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-linux-x86_64.tar.gz"
+          echo "d6fd87bed647299bafbe81da9b1f5d65a035e4c8af420a237c285cbd632cd200  $NSH_DIR/nsh.tar.gz" | sha256sum -c -
+          tar -xzf "$NSH_DIR/nsh.tar.gz" -C "$NSH_DIR"
+          NSH_BIN="$(find "$NSH_DIR" -maxdepth 3 -type f -name nsh | head -n 1)"
+          test -x "$NSH_BIN"
+          echo "$(dirname "$NSH_BIN")" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            catalog/test/target
+            examples/gallery/target
+          key: nsh-linux-v0.9.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
+          restore-keys: nsh-linux-v0.9.0-
+      - name: Type check the catalog implementation and its test app (nsh check)
+        working-directory: catalog/test
+        run: nsh check
+      - name: Catalog render checks through gen-ui's renderer, light and dark (nsh test)
+        working-directory: catalog/test
+        run: nsh test
+      - name: Gallery (nsh test)
+        working-directory: examples/gallery
+        run: nsh test

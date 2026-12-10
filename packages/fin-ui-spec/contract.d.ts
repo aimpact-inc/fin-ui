@@ -521,8 +521,6 @@ export type WidgetLayout = "compact" | "full";
 export interface FinanceProps {
   /** Card title. */
   title?: string;
-  /** Display code. */
-  code?: string;
   /** Requested size. */
   size?: WidgetSize;
   /** Requested layout. */
@@ -533,8 +531,6 @@ export interface FinanceProps {
 export interface MetricCompareProps {
   /** Card title. */
   title?: string;
-  /** Display code. */
-  code?: string;
   /** Requested size. */
   size?: WidgetSize;
   /** Requested layout. */
@@ -567,8 +563,6 @@ export type PriceIndicator = "none" | "macd" | "rsi" | "kdj";
 export interface PriceTrendProps {
   /** Card title. */
   title?: string;
-  /** Display code. */
-  code?: string;
   /** Requested size. */
   size?: WidgetSize;
   /** Requested layout. */
@@ -692,6 +686,8 @@ export interface RegimeSnapshot {
 export interface MetricCompareSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code. */
   currency: string;
   /** Unit of amount metrics. */
@@ -763,6 +759,8 @@ export interface StatementPeriod {
 export interface StatementChartSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code. */
   currency: string;
   /** Unit of the figures. */
@@ -791,6 +789,8 @@ export interface Shareholder {
 export interface ShareholdingSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Holders included in the snapshot. */
   holders: Shareholder[];
   /** Total number of holders. */
@@ -848,6 +848,8 @@ export interface FinanceEvent {
 export interface EventTimelineSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Events from newest to oldest. */
   events: FinanceEvent[];
 }
@@ -872,6 +874,17 @@ export interface ChangeListSnapshot {
   asOf: string;
   /** Watchlist entries, in tool order. */
   items: ChangeListEntry[];
+}
+
+/**
+ * The security a single-subject snapshot is about. Cards show it, and the Host exempts its code from the number
+ * check, only from the bound snapshot: never from model-written props.
+ */
+export interface Subject {
+  /** Security code, such as `0700.HK`. */
+  code: string;
+  /** Display name. */
+  name: string;
 }
 
 /**
@@ -931,6 +944,8 @@ export type AdjustmentBasis = "unadjusted" | "forward" | "backward";
 export interface PriceChartSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code. */
   currency: string;
   /** How the prices are adjusted for corporate actions, when the tool states it. */
@@ -959,6 +974,8 @@ export interface PriceBar {
 export interface PriceTrendSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code. */
   currency: string;
   /** How the prices are adjusted for corporate actions, when the tool states it. */
@@ -1014,6 +1031,8 @@ export interface FinancialPeriod {
 export interface FinancialTrendSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code. */
   currency: string;
   /** Financial reporting periods. */
@@ -1053,6 +1072,8 @@ export interface Kpi {
 export interface KpiSnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code when supplied. */
   currency?: string;
   /** Unit of amount figures, when supplied. */
@@ -1118,6 +1139,8 @@ export interface SensitivityReference {
 export interface ValuationSensitivitySnapshot {
   /** ISO date of the snapshot. */
   asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
   /** Three-letter currency code when supplied. */
   currency?: string;
   /** Unit of an amount result, when supplied. */
@@ -1277,6 +1300,7 @@ export interface FinanceTypeMap {
   StatementChartSnapshot: StatementChartSnapshot;
   StatementPeriod: StatementPeriod;
   StatementReportKind: StatementReportKind;
+  Subject: Subject;
   TokenSupplySnapshot: TokenSupplySnapshot;
   TokenUnlockEntry: TokenUnlockEntry;
   Unit: Unit;
