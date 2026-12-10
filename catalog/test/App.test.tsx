@@ -57,6 +57,11 @@ describe("finance catalog through gen-ui's renderer", () => {
       if (root) walk(itemKey, root);
     }
     expect(blanks).toContain("kpi_missing");
+    const unknown = ITEMS.compare_unknown!;
+    const label = (id: unknown) => (unknown.snapshot.metrics as { id: string; label: string }[]).find((m) => m.id === id)!.label;
+    const unselected = (unknown.snapshot.metrics as { id: string }[]).find((m) => !(unknown.props.metrics as string[]).includes(m.id))!;
+    expect(app.shows(`${block("compare_unknown")} >> text:${label((unknown.props.metrics as string[])[0])}`)).toBe(true);
+    expect(app.shows(`${block("compare_unknown")} >> text:${label(unselected.id)}`)).toBe(false);
     expect(app.shows(`${block("compare_unknown")} >> text:made_up_metric`)).toBe(false);
   });
 
