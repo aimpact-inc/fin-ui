@@ -72,7 +72,8 @@
         "component",
         "snapshot",
         "metrics"
-      ]
+      ],
+      "additionalProperties": false
     },
     "StatementChart": {
       "type": "object",
@@ -126,7 +127,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PriceChart": {
       "type": "object",
@@ -180,7 +182,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PriceTrend": {
       "type": "object",
@@ -258,7 +261,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "RelativeTrend": {
       "type": "object",
@@ -312,7 +316,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "FinancialTrend": {
       "type": "object",
@@ -367,7 +372,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "Shareholding": {
       "type": "object",
@@ -426,7 +432,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PeerComparison": {
       "type": "object",
@@ -480,7 +487,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "MetricTable": {
       "type": "object",
@@ -534,7 +542,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "EventTimeline": {
       "type": "object",
@@ -589,7 +598,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "ChangeList": {
       "type": "object",
@@ -644,7 +654,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "KpiStrip": {
       "type": "object",
@@ -699,7 +710,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "ValuationSensitivity": {
       "type": "object",
@@ -756,7 +768,8 @@
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},

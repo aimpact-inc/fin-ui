@@ -74,7 +74,8 @@ export const FINANCE_CATALOG = {
         "component",
         "snapshot",
         "metrics"
-      ]
+      ],
+      "additionalProperties": false
     },
     "StatementChart": {
       "type": "object",
@@ -128,7 +129,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PriceChart": {
       "type": "object",
@@ -182,7 +184,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PriceTrend": {
       "type": "object",
@@ -260,7 +263,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "RelativeTrend": {
       "type": "object",
@@ -314,7 +318,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "FinancialTrend": {
       "type": "object",
@@ -369,7 +374,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "Shareholding": {
       "type": "object",
@@ -428,7 +434,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "PeerComparison": {
       "type": "object",
@@ -482,7 +489,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "MetricTable": {
       "type": "object",
@@ -536,7 +544,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "EventTimeline": {
       "type": "object",
@@ -591,7 +600,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "ChangeList": {
       "type": "object",
@@ -646,7 +656,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "KpiStrip": {
       "type": "object",
@@ -701,7 +712,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     },
     "ValuationSensitivity": {
       "type": "object",
@@ -758,7 +770,8 @@ export const FINANCE_CATALOG = {
       "required": [
         "component",
         "snapshot"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
