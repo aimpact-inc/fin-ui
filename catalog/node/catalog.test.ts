@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { checkVisibleWhenCopy } from "../.gen-ui/testkit/catalog-checks.ts";
 import { admitModelSubmission, registerCatalog, snapshotValidatorKey } from "../.gen-ui-host/src/host/index.ts";
+import { FIXTURES } from "../../examples/gallery/fixtures.ts";
 import { FINANCE_CATALOG_ID, financeAdapters } from "../../packages/fin-ui-spec/adapters.js";
 
 const json = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -65,18 +66,20 @@ test("registration rejects a numeric literal prop or a second data prop on a Hos
   }
 });
 
-function admit(kpi: Record<string, unknown>) {
+function admit(component: Record<string, unknown> & { component: string }, snapshot: unknown = KPI) {
   const registered = registerCatalog(catalog);
   assert.ok(registered.ok);
   const adapters = financeAdapters({ textEvidence: () => [] });
   return admitModelSubmission(
-    { components: [{ id: "root", ...kpi }], bindings: { kpi: { ref: "kpi" } } },
+    { components: [{ id: "root", ...component }], bindings: { data: { ref: "data" } } },
     {
       defaultCatalogId: FINANCE_CATALOG_ID,
       catalogs: new Map([[FINANCE_CATALOG_ID, registered.catalog]]),
-      snapshotValidators: new Map([[snapshotValidatorKey(FINANCE_CATALOG_ID, "KpiStrip"), adapters.KpiStrip.validateSnapshot]]),
+      snapshotValidators: new Map([
+        [snapshotValidatorKey(FINANCE_CATALOG_ID, component.component), adapters[component.component].validateSnapshot],
+      ]),
       presentation: "card",
-      resolver: () => ({ ok: true, snapshotRoot: KPI, sourceId: "tool" }),
+      resolver: () => ({ ok: true, snapshotRoot: snapshot, sourceId: "tool" }),
       trustedSources: new Set(["tool"]),
       checkText: () => ({ ok: true }),
     },
@@ -84,13 +87,23 @@ function admit(kpi: Record<string, unknown>) {
 }
 
 test("admits a KpiStrip whose subject comes from the bound snapshot", () => {
-  const result = admit({ component: "KpiStrip", snapshot: { "@path": "/bindings/kpi" }, title: "Revenue" });
+  const result = admit({ component: "KpiStrip", snapshot: { "@path": "/bindings/data" }, title: "Revenue" });
   assert.equal(result.ok, true, JSON.stringify(!result.ok && result.errors));
 });
 
 test("rejects a model-written code prop", () => {
-  const result = admit({ component: "KpiStrip", snapshot: { "@path": "/bindings/kpi" }, code: "HK.9999" });
+  const result = admit({ component: "KpiStrip", snapshot: { "@path": "/bindings/data" }, code: "HK.9999" });
   assert.deepEqual(!result.ok && result.errors.map(({ code, pointer }) => ({ code, pointer })), [
     { code: "schema_invalid", pointer: "/components/0/code" },
+  ]);
+});
+
+test("rejects a MetricCompare that selects one metric twice", () => {
+  const result = admit(
+    { component: "MetricCompare", snapshot: { "@path": "/bindings/data" }, metrics: ["revenue", "revenue"] },
+    FIXTURES.w01!.snapshot,
+  );
+  assert.deepEqual(!result.ok && result.errors.map(({ code, pointer }) => ({ code, pointer })), [
+    { code: "schema_invalid", pointer: "/components/0/metrics/1" },
   ]);
 });

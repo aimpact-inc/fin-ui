@@ -63,6 +63,7 @@ export const FINANCE_CATALOG = {
           },
           "minItems": 2,
           "maxItems": 3,
+          "uniqueItems": true,
           "description": "Selected metric IDs, in display order. Each names a metric of the bound snapshot."
         },
         "visibleWhen": {

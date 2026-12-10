@@ -99,6 +99,7 @@ fn plain(schema: &Value, defs: &Map<String, Value>) -> Value {
 
 /// The catalog's components are the finance widget components, and each one's model-written props are its props type:
 /// the same names, schemas and required members. `component`, `snapshot` and `visibleWhen` are the catalog's own.
+/// A props type's rule that the item itself is unique is `uniqueItems` in the catalog, which the Host admits by.
 #[test]
 fn catalog_props_match_the_props_types() {
     let schema: Value =
@@ -121,7 +122,21 @@ fn catalog_props_match_the_props_types() {
     for (wire, types) in wires {
         let name = pascal(wire);
         let definition = &components[&name];
-        let props = plain(&defs[types["props"].as_str().expect("props type")], defs);
+        let mut props = plain(&defs[types["props"].as_str().expect("props type")], defs);
+        for rule in props["x-fin-ui-rules"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+        {
+            let items = rule["items"].as_str().unwrap_or_default();
+            assert!(
+                rule["rule"] == "unique"
+                    && rule["key"] == json!([])
+                    && props["properties"].get(items).is_some(),
+                "{name}: the catalog has no form of the props rule {rule}"
+            );
+            props["properties"][items]["uniqueItems"] = json!(true);
+        }
         let catalog_props: Map<String, Value> = definition["properties"]
             .as_object()
             .expect("properties")
