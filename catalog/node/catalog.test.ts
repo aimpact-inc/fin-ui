@@ -93,7 +93,10 @@ test("admits a KpiStrip whose subject comes from the bound snapshot", () => {
 
 test("rejects a model-written code prop", () => {
   const result = admit({ component: "KpiStrip", snapshot: { "@path": "/bindings/data" }, code: "HK.9999" });
+  // gen-ui reports an extra prop twice: once for the closed component schema and once for its own
+  // `unevaluatedProperties: false` wrapper around it (closedSchema in src/host/admission/v1-validator.ts).
   assert.deepEqual(!result.ok && result.errors.map(({ code, pointer }) => ({ code, pointer })), [
+    { code: "schema_invalid", pointer: "/components/0/code" },
     { code: "schema_invalid", pointer: "/components/0/code" },
   ]);
 });
