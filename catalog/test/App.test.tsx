@@ -65,6 +65,15 @@ describe("finance catalog through gen-ui's renderer", () => {
     expect(app.shows(`${block("compare_unknown")} >> text:made_up_metric`)).toBe(false);
   });
 
+  test("a blank KPI value beside its info cue adds no width to its row", async () => {
+    const app = await openApp("light");
+    const name = (ITEMS.kpi_pending!.snapshot.items as { label: string }[])[0]!.label;
+    const label = app.layout(`${block("kpi_pending")} >> text:${name}`)!;
+    const cue = app.layout(`${block("kpi_pending")} >> text:ⓘ`)!;
+    // The value row starts under the label; only its gap-1 lies between the blank value and the cue.
+    expect(cue.x - label.x).toBe(4);
+  });
+
   for (const scheme of SCHEMES) {
     test(`a model-written title draws as model text (${scheme})`, async () => {
       const app = await openApp(scheme);

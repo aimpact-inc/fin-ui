@@ -8,10 +8,10 @@ use nsh_core::{
 };
 
 use super::finance::{
-    LegendEntry, TICK, caption, cls, date_axis, gapped_line, key, legend, owned, right_axis, series,
+    LegendEntry, TICK, caption, cls, date_axis, gapped_line, key, legend, legend_delta, owned,
+    right_axis, series,
 };
 use crate::base::{Locale, PriceConvention, segmented};
-use crate::cards::common::delta_text;
 use crate::cards::data::{RebasedChange, percent_text, rebased, relative_change};
 use crate::cards::portfolio::labels::portfolio_labels;
 use crate::cards::portfolio::points_text;
@@ -114,7 +114,7 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                 label: s.portfolio.name.to_string(),
                 color: series(0),
                 dashed: false,
-                delta: Some(delta_text(&own_delta, locale, convention, "text-xs")),
+                delta: Some(legend_delta(&own_delta, locale, convention)),
             }];
             let mut lines = gapped_line(&change_since_start(own), 0, false);
             let mut gap_line = None;
@@ -125,7 +125,7 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                     label: (words.benchmark)(&b.name),
                     color: series(5),
                     dashed: true,
-                    delta: Some(delta_text(&delta, locale, convention, "text-xs")),
+                    delta: Some(legend_delta(&delta, locale, convention)),
                 });
                 lines.extend(gapped_line(&change_since_start(theirs), 5, true));
                 let ends = |v: &[Option<f64>]| match rebased(v, last) {

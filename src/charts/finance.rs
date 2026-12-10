@@ -26,7 +26,7 @@ use crate::cards::spec::{
     FinancialTrendSnapshot, MetricKind, PeerComparisonSnapshot, PriceChartSnapshot,
     RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot,
 };
-use crate::core::format::format_figure;
+use crate::core::format::{Delta, NO_VALUE, format_figure};
 
 /// One color per series, in order: the five chart tokens, then the foreground (a chart has at most six series).
 pub const SERIES: [&str; 6] = [
@@ -70,8 +70,20 @@ pub(super) struct LegendEntry {
     pub(super) label: String,
     pub(super) color: &'static str,
     pub(super) dashed: bool,
-    /// The series' change, drawn by [`delta_text`] so a blank one reads as no value.
+    /// The series' change, drawn by [`legend_delta`].
     pub(super) delta: Option<Text>,
+}
+
+/// A legend entry's change, a blank one read as no value. A blank one takes gen-ui's 16-point extent for a missing
+/// value (`min-h-4 min-w-4`): an empty text in the legend row is otherwise zero wide, and a view of no size is not on
+/// screen for assistive technologies or UI tests.
+pub(super) fn legend_delta(change: &Delta, locale: Locale, convention: PriceConvention) -> Text {
+    let t = delta_text(change, locale, convention, "text-xs");
+    if change.text == NO_VALUE {
+        t.min_w(px(16.)).min_h(px(16.))
+    } else {
+        t
+    }
 }
 
 pub(super) fn legend(entries: Vec<LegendEntry>) -> View {
@@ -319,7 +331,7 @@ pub fn RelativeTrendChart(props: RelativeTrendChartProps, _cx: Scope<NoEvent>) -
                         },
                         color: series(i),
                         dashed: benchmark,
-                        delta: Some(delta_text(&delta, locale, convention, "text-xs")),
+                        delta: Some(legend_delta(&delta, locale, convention)),
                     }
                 })
                 .collect();

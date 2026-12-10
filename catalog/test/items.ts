@@ -45,6 +45,8 @@ const declared = (compare.snapshot.metrics as { id: string }[]).map((m) => m.id)
 export const ITEMS: Readonly<Record<string, Item>> = {
   ...ready,
   kpi_missing: { ...kpi, snapshot: blank },
+  /** A blank value with a reason sits in a row beside its info cue. */
+  kpi_pending: { ...kpi, snapshot: { ...blank, missingReasons: { "/items/0/value": "pending" } } },
   kpi_degraded: { ...kpi, status: "degraded" },
   kpi_failed: { ...kpi, status: "failed" },
   /** The adapter derives degraded from a trailing null; the legend's change since the first date is then blank. */
