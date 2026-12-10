@@ -41,6 +41,25 @@ describe("finance catalog through gen-ui's renderer", () => {
     }
   });
 
+  test("every blank value in every block reads as no value, in its value as well as its label", async () => {
+    const app = await openApp("light");
+    type Node = { label?: string; value?: string; children: Node[] };
+    const blanks: string[] = [];
+    const walk = (itemKey: string, node: Node) => {
+      if (node.label === STRINGS.noValue || node.label?.endsWith(`: ${STRINGS.noValue}`)) {
+        blanks.push(itemKey);
+        expect([itemKey, node.label, node.value]).toEqual([itemKey, node.label, STRINGS.noValue]);
+      }
+      node.children.forEach((child) => walk(itemKey, child));
+    };
+    for (const itemKey of Object.keys(ITEMS)) {
+      const root = app.accessibility(block(itemKey)) as Node | null;
+      if (root) walk(itemKey, root);
+    }
+    expect(blanks).toContain("kpi_missing");
+    expect(app.shows(`${block("compare_unknown")} >> text:made_up_metric`)).toBe(false);
+  });
+
   for (const scheme of SCHEMES) {
     test(`a model-written title draws as model text (${scheme})`, async () => {
       const app = await openApp(scheme);

@@ -2,10 +2,11 @@
 
 use nsh_core::prelude::*;
 
+use super::common::delta_text;
 use super::labels::{disclosures, labels};
 pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
 use super::spec::{MissingReason, Unit, missing_reason};
-use crate::base::{Locale, PriceConvention, delta, info_cue, missing_value};
+use crate::base::{Locale, PriceConvention, info_cue, missing_value};
 use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
 
 /// The props of [`KpiStrip`].
@@ -73,7 +74,7 @@ fn tile(
                 .into_element(),
             None => value.into_element(),
         })
-        .children(change.map(|c| delta(&c, convention, "text-xs font-medium")))
+        .children(change.map(|c| delta_text(&c, locale, convention, "text-xs font-medium")))
         // "vs …" on a line of its own, so a long reference never pushes the change out of the tile.
         .children(vs.map(|vs| {
             text(vs)

@@ -33,10 +33,16 @@ for (const { component, props, snapshot } of Object.values(FIXTURES)) {
 const kpi = ready.KpiStrip!;
 const blank = JSON.parse(JSON.stringify(kpi.snapshot));
 blank.items[0].value = null;
+blank.items[0].change = { value: null, unit: "percent" };
+
+const compare = ready.MetricCompare!;
+const declared = (compare.snapshot.metrics as { id: string }[]).map((m) => m.id);
 
 export const ITEMS: Readonly<Record<string, Item>> = {
   ...ready,
   kpi_missing: { ...kpi, snapshot: blank },
   kpi_degraded: { ...kpi, status: "degraded" },
   kpi_failed: { ...kpi, status: "failed" },
+  /** The Bot names a metric the snapshot does not declare: the card draws only declared metrics. */
+  compare_unknown: { ...compare, props: { ...compare.props, metrics: [declared[0], "made_up_metric"] } },
 };
