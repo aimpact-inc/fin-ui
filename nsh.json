@@ -1,0 +1,6 @@
+{
+  "exports": { "fin-ui/catalog": "catalog/nsh/catalog.tsx" },
+  "dependencies": {
+    "gen-ui": { "github": "aimpact-inc/gen-ui", "tag": "v0.1.0", "version": "^0.1.0" }
+  }
+}

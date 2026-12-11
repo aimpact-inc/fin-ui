@@ -1,17 +1,30 @@
-// The finance catalog against gen-ui at the commits catalog/gen-ui.json pins: the test kit's catalog checks, Host
-// registration (ADR-068 D3.1) and admission of model submissions. Run catalog/fetch-gen-ui.sh first.
+// The finance catalog against gen-ui at the tag catalog/gen-ui.json pins, read from the copy NSH installs for
+// catalog/test (run `nsh check` there first): the test kit's catalog checks, Host registration (ADR-068 D3.1) and
+// admission of model submissions.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
-import { checkVisibleWhenCopy } from "../.gen-ui/testkit/catalog-checks.ts";
-import { admitModelSubmission, registerCatalog, snapshotValidatorKey } from "../.gen-ui-host/src/host/index.ts";
 import { FIXTURES } from "../../examples/gallery/fixtures.ts";
 import { FINANCE_CATALOG_ID, financeAdapters } from "../../packages/fin-ui-spec/adapters.js";
 
-const json = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+const json = (path: string | URL) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+const pin = json("../gen-ui.json");
+const locked = json("../test/nsh.lock").packages.find((p: { name: string }) => p.name === "gen-ui");
+// NSH installs a tagged nshm once per machine, under $NSH_HOME/nshms at the lock's `dir`.
+const genUi = pathToFileURL(join(process.env.NSH_HOME ?? join(homedir(), ".nsh"), "nshms", locked.dir, "/"));
+const { checkVisibleWhenCopy } = await import(new URL("testkit/catalog-checks.ts", genUi).href);
+const { admitModelSubmission, registerCatalog, snapshotValidatorKey } = await import(new URL("src/host/index.ts", genUi).href);
 const catalog = json("../catalog.json");
-const standard = json("../.gen-ui/catalogs/standard/catalog.json");
+const standard = json(new URL("catalogs/standard/catalog.json", genUi));
+
+test("NSH resolves gen-ui to the pinned tag and commit", () => {
+  assert.equal(json("../../nsh.json").dependencies["gen-ui"].tag, pin.tag);
+  assert.deepEqual([locked.source, locked.commit], [`git+${pin.repository}?tag=${pin.tag}`, pin.commit]);
+});
 
 const KPI = {
   asOf: "2026-12-01",
@@ -25,7 +38,7 @@ const KPI = {
 };
 
 test("copies gen-ui's visibleWhen schema byte for byte", () => {
-  assert.deepEqual(checkVisibleWhenCopy(catalog, json("../.gen-ui/schemas/visible-when.json")), []);
+  assert.deepEqual(checkVisibleWhenCopy(catalog, json(new URL("schemas/visible-when.json", genUi))), []);
 });
 
 test("a prop name shared with the standard catalog keeps its schema", () => {

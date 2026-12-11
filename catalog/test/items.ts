@@ -1,4 +1,4 @@
-import type { StandardStrings } from "../.gen-ui/catalogs/standard/nsh/index.ts";
+import type { StandardStrings } from "gen-ui/standard";
 import { FIXTURES } from "../../examples/gallery/fixtures.ts";
 
 export const STRINGS: StandardStrings = {

@@ -55,7 +55,7 @@ jobs:
         run: cargo test --locked
 
   catalog:
-    name: Finance catalog (gen-ui registration, test kit and gallery)
+    name: Finance catalog (gen-ui tag, registration, test kit, gallery and tag consumer)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -63,15 +63,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
-      # catalog/gen-ui.json pins gen-ui by full commit: `standard` (main, test kit) and `host` (the head of
-      # aimpact-inc/gen-ui#11 until Host admission merges; then its main commit, in that one line).
-      - name: Fetch gen-ui at the pinned commits
-        run: sh catalog/fetch-gen-ui.sh
-      - name: Catalog checks, Host registration and admission
-        run: node --test catalog/node/*.test.ts
       - name: Domain adapters and the wire contract package
         working-directory: packages/fin-ui-spec
         run: npm test
@@ -97,14 +88,22 @@ jobs:
             ~/.cargo/git/db
             catalog/test/target
             examples/gallery/target
-          key: nsh-linux-v0.9.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
+          key: nsh-linux-v0.9.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'nsh.json', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
           restore-keys: nsh-linux-v0.9.0-
-      - name: Type check the catalog implementation and its test app (nsh check)
+      # The root nsh.json requires gen-ui by tag; catalog/test/nsh.lock pins the commit catalog/gen-ui.json names.
+      - name: Type check the catalog implementation and its test app, installing gen-ui at the tag (nsh check)
         working-directory: catalog/test
         run: nsh check
+      - name: Catalog checks, Host registration and admission, against the installed gen-ui tag
+        run: node --test catalog/node/*.test.ts
       - name: Catalog render checks through gen-ui's renderer, light and dark (nsh test)
         working-directory: catalog/test
         run: nsh test
       - name: Gallery (nsh test)
         working-directory: examples/gallery
         run: nsh test
+      - name: Install fin-ui/catalog by tag into a clean consumer
+        run: sh catalog/consumer/install-by-tag.sh "$RUNNER_TEMP/consumer"
+      - name: Consumer renders a finance component through CatalogRegistry (nsh check, nsh test)
+        working-directory: ${{ runner.temp }}/consumer/app
+        run: nsh check && nsh test

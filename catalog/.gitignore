@@ -1,3 +1,0 @@
-# gen-ui checkouts at the commits catalog/gen-ui.json pins (scripts/fetch, in CI).
-/.gen-ui/
-/.gen-ui-host/

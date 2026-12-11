@@ -1,7 +1,7 @@
 import { host, mount, token, View } from "nsh";
-import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "../.gen-ui/src/index.ts";
-import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "../.gen-ui/catalogs/standard/nsh/index.ts";
-import { financeCatalog } from "../nsh/catalog.tsx";
+import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "gen-ui";
+import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "gen-ui/standard";
+import { financeCatalog } from "fin-ui/catalog";
 import { ITEMS, STRINGS } from "./items.ts";
 
 const STANDARD = "aimpact-inc/gen-ui/standard/v1";
