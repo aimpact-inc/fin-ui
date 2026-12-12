@@ -52,13 +52,33 @@
 
 ## 状态
 
-0.2.1 已发布到 crates.io。1.0 之前 API 仍可能变化。
+0.3.0 已发布到 crates.io。1.0 之前 API 仍可能变化。
 
 ## 使用
 
 ```sh
 nsh add fin-ui
 ```
+
+### gen-ui 金融 catalog
+
+`fin-ui/catalog` 导出 `financeCatalog`，即 fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）给
+gen-ui `CatalogRegistry` 用的 NSH 实现。它只通过 GitHub tag 安装，依赖 gen-ui `v0.1.0`；crates.io 上的 crate 只含 Rust
+组件：
+
+```sh
+nsh add github:aimpact-inc/fin-ui --tag v0.3.0
+```
+
+```tsx
+import { CatalogRegistry } from "gen-ui";
+import { financeCatalog } from "fin-ui/catalog";
+
+const registry = new CatalogRegistry();
+registry.register(financeCatalog({ strings, locale: "zh-Hans" }));
+```
+
+Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
 ## Gallery
 

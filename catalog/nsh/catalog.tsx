@@ -1,15 +1,14 @@
-// The NSH implementation of fin-ui's finance catalog (catalog/catalog.json) for gen-ui's renderer. Each component draws
-// its bound snapshot with fin-ui's own card: the title is model text, the subject and "Data as of" come from the
-// snapshot. gen-ui is imported from the checkout catalog/fetch-gen-ui.sh makes, until gen-ui ships as an nshm with
-// its dependencies (aimpact-inc/gen-ui#19).
+// The NSH implementation of fin-ui's finance catalog (catalog/catalog.json) for gen-ui's renderer, exported as
+// `fin-ui/catalog` by the root nsh.json. Each component draws its bound snapshot with fin-ui's own card: the title is
+// model text, the subject and "Data as of" come from the snapshot.
 import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
   PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
   type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
 } from "fin-ui";
-import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "../.gen-ui/src/index.ts";
-import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "../.gen-ui/catalogs/standard/nsh/index.ts";
+import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "gen-ui";
+import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "gen-ui/standard";
 import definition from "../catalog.json";
 
 export interface FinanceCatalogOptions {

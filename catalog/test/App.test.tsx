@@ -1,5 +1,5 @@
 import { describe, expect, open, test, type App } from "nsh/test";
-import { checkBlockAppearance, checkDataAsOf, checkMissingValue } from "../.gen-ui/testkit/render-checks.ts";
+import { checkBlockAppearance, checkDataAsOf, checkMissingValue } from "gen-ui/testkit/render";
 import catalog from "../catalog.json";
 import { ITEMS, STRINGS } from "./items.ts";
 

@@ -1,0 +1,10 @@
+{
+  "name": "fin-ui catalog consumer",
+  "id": "com.aimpact.finui.catalogconsumer",
+  "capabilities": { "host": true },
+  "theme": {
+    "cssVars": {
+      "light": { "ai-narrative": "#f3effa", "ai-narrative-foreground": "#3b2f63", "ai-narrative-rule": "#8c7ac2" }
+    }
+  }
+}
