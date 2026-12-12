@@ -25,12 +25,24 @@ use crate::core::kline::{
     readout, series_from_columns,
 };
 
+mod tools;
+
 /// The bars shown when the data first arrives (fewer when the chart is narrow).
 const INITIAL_BARS: usize = 90;
 /// The font the axis labels are measured with: `text_xs`'s size; the text views draw in the app's own font at it.
 const LABEL_FONT: &str = "12px sans-serif";
 /// The height of one legend line (`text_xs`), in points.
 const LEGEND_LINE: f32 = 16.0;
+/// Below this width a daily OHLC readout can run into the price axis.
+const WIDE_CHART: f32 = 480.0;
+
+fn session_height(width: f32, height: f32) -> f32 {
+    if width < WIDE_CHART && height >= 300.0 {
+        LEGEND_LINE * 2.0
+    } else {
+        LEGEND_LINE
+    }
+}
 /// A tag's horizontal padding (`px-1` in the usual `tagClass`), in points, for placing it and clearing labels under it.
 const TAG_PAD: f32 = 4.0;
 /// A frame of the fling's animation.
@@ -123,6 +135,11 @@ pub struct KLineProps {
     /// Whether the volume pane shows (default true).
     #[prop(default = true)]
     pub volume: Prop<bool>,
+    /// Show crosshair, zoom and reset buttons when there is room. Defaults to on for iOS and Android.
+    pub tools: Prop<Option<bool>>,
+    /// The language of the chart tools.
+    #[prop(default)]
+    pub locale: Prop<Locale>,
     /// The classes of a rising session (candle, volume bar, positive MACD bar, positive pane bar), such as the app's
     /// up color.
     pub up_class: Prop<Option<SharedString>>,
@@ -160,22 +177,83 @@ pub struct KLineProps {
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
+/// A tap fixes a point, while the toolbar follows the closing price at the cursor.
+#[derive(Clone, Copy, PartialEq)]
+struct Pin {
+    x: f32,
+    y: Option<f32>,
+}
+
+impl From<CorePoint> for Pin {
+    fn from(at: CorePoint) -> Self {
+        Self {
+            x: at.x,
+            y: Some(at.y),
+        }
+    }
+}
+
 /// The reactive state the handlers change.
 #[derive(Clone, Copy)]
 struct Ctx {
     viewport: Signal<Viewport>,
     /// Where the pointer or the finger shows the crosshair, in points.
     crosshair: Signal<Option<CorePoint>>,
-    /// Where a tap pinned the crosshair, on touch screens where nothing hovers. It stays when the finger lifts.
-    pinned: Signal<Option<CorePoint>>,
-    plot_width: Signal<f32>,
+    pinned: Signal<Option<Pin>>,
+    plot_width: Memo<f32>,
     len: Memo<usize>,
 }
 
 impl Ctx {
-    /// Where the crosshair shows: under the pointer or finger, else where a tap pinned it.
-    fn at(self) -> Option<CorePoint> {
-        self.crosshair.get().or_else(|| self.pinned.get())
+    fn cursor(self) -> Option<Pin> {
+        self.crosshair
+            .get()
+            .map(Pin::from)
+            .or_else(|| self.pinned.get())
+    }
+
+    fn reset(self, n: usize, width: f32) {
+        self.crosshair.set(None);
+        self.pinned.set(None);
+        self.viewport
+            .set(Viewport::fit_last(n, INITIAL_BARS, width));
+    }
+
+    fn resize(self, size: Signal<Size<Points>>, next: Size<Points>) {
+        let prev = size.get_untracked();
+        if prev == next || next.width.0 <= 0.0 || next.height.0 <= 0.0 {
+            return;
+        }
+        let n = self.len.get_untracked();
+        let old = self.viewport.get_untracked();
+        let plot = self.plot_width.get_untracked();
+        size.set(next);
+        if prev.width.0 <= 0.0 {
+            self.reset(n, next.width.0);
+            return;
+        }
+
+        // Keep the rightmost session and the user's zoom relative to the chart's width.
+        let viewport = Viewport::new(old.spacing * (next.width.0 / prev.width.0), old.right);
+        self.viewport.set(viewport);
+        // Rotation can deliver another layout before effects run. Read each frame's own plot width.
+        let width = self.plot_width.get_untracked();
+        let x = |x| {
+            old.bar_at(x, plot, n)
+                .map(|i| viewport.index_to_x(i, width))
+        };
+        let y = |y: f32| y * next.height.0 / prev.height.0;
+        self.crosshair.update(|cursor| {
+            *cursor = cursor.and_then(|p| Some(CorePoint::new(x(p.x)?, y(p.y))));
+        });
+        self.pinned.update(|pin| {
+            *pin = pin.and_then(|p| {
+                Some(Pin {
+                    x: x(p.x)?,
+                    y: p.y.map(y),
+                })
+            });
+        });
     }
 }
 
@@ -229,28 +307,12 @@ pub(crate) fn kline_view(
             props.volume.get(),
         )
     });
-    let ctx = Ctx {
-        viewport: signal(Viewport::default()),
-        crosshair: signal(None),
-        pinned: signal(None),
-        plot_width: signal(0.0),
-        len: computed(move || bars.with(Vec::len)),
-    };
-
-    // New data, or a first size: show the last sessions.
-    effect(move || {
-        let (n, width) = (ctx.len.get(), size.get().width.0);
-        if width > 0.0 {
-            ctx.viewport.set(Viewport::fit_last(n, INITIAL_BARS, width));
-        }
-    });
-
+    let viewport = signal(Viewport::default());
     let frame = computed(move || {
         let s = size.get();
         let options = LayoutOptions {
             show_volume: props.volume.get(),
-            // The price pane's legend has two lines (the session, its overlay); each lower pane has one.
-            main_legend_height: LEGEND_LINE * 2.0 + 4.0,
+            main_legend_height: session_height(s.width.0, s.height.0) + LEGEND_LINE + 4.0,
             sub_legend_height: LEGEND_LINE + 2.0,
             // The lower panes carry a legend line too, so they get more than KLineChart's 15% each.
             pane_ratios: PaneRatios {
@@ -266,7 +328,7 @@ pub(crate) fn kline_view(
             ..LayoutOptions::default()
         };
         let measure = |text: &str| measure_text(LABEL_FONT, text).0;
-        let viewport = ctx.viewport.get();
+        let viewport = viewport.get();
         bars.with(|bars| {
             indicators.with(|indicators| {
                 series.with(|series| {
@@ -286,18 +348,36 @@ pub(crate) fn kline_view(
             })
         })
     });
-    effect(move || {
-        ctx.plot_width
-            .set(frame.with(|f| (f.size.width - f.right_axis_width).max(0.0)))
-    });
+    let ctx = Ctx {
+        viewport,
+        crosshair: signal(None),
+        pinned: signal(None),
+        plot_width: computed(move || frame.with(|f| f.main.rect.width)),
+        len: computed(move || bars.with(Vec::len)),
+    };
+    effect(move || ctx.reset(ctx.len.get(), size.get_untracked().width.0));
 
     let hovered = computed(move || {
-        let point = ctx.at()?;
+        let point = ctx.cursor()?;
         ctx.viewport
             .get()
             .bar_at(point.x, ctx.plot_width.get(), ctx.len.get())
     });
     let current = computed(move || hovered.get().and_then(|i| frame.with(|f| readout(f, i))));
+    let position = computed(move || {
+        let x = ctx
+            .viewport
+            .get()
+            .index_to_x(hovered.get()?, ctx.plot_width.get());
+        let y = match ctx.cursor()?.y {
+            Some(y) => y,
+            None => {
+                let close = current.with(|r| r.as_ref().map(|r| r.close))?;
+                frame.with(|f| f.main.scale.value_to_y(close))
+            }
+        };
+        Some(CorePoint::new(x, y))
+    });
     // The legend shows the last session's values until the crosshair picks another.
     let legend_row = computed(move || {
         let index = hovered.get().or_else(|| ctx.len.get().checked_sub(1))?;
@@ -332,10 +412,11 @@ pub(crate) fn kline_view(
         })
     });
     let placed = place_markers(frame, on_bars, ctx);
-    let spots = tag_spots(frame, ctx, hovered, session);
+    let spots = tag_spots(frame, position, hovered, session);
     let series_class = move |i: usize| move || classes.with(|c| c.get(i).cloned());
 
-    view()
+    let plot = view()
+        .flex_1()
         .relative()
         .overflow_hidden()
         .accessible(true)
@@ -348,7 +429,7 @@ pub(crate) fn kline_view(
                 })
             })
         })
-        .on_layout(move |b: &Bounds<Points>| size.set(b.size))
+        .on_layout(move |b: &Bounds<Points>| ctx.resize(size, b.size))
         .child(layer(props.grid_class, frame, paint_grid))
         .child(liquidation_layer(
             props.liquidations,
@@ -383,7 +464,7 @@ pub(crate) fn kline_view(
             props.label_class,
             props.tag_class,
         ))
-        .child(crosshair_layer(props.crosshair_class, frame, ctx, hovered))
+        .child(crosshair_layer(props.crosshair_class, frame, position))
         .child(labels(frame, spots, props.label_class, session))
         .child(legend(
             frame,
@@ -393,7 +474,8 @@ pub(crate) fn kline_view(
             props.label_class,
         ))
         .child(tags(spots, props.tag_class, props.label_class))
-        .child(surface(input, ctx))
+        .child(surface(input.clone(), ctx));
+    tools::with_tools(plot, input, ctx, frame, props.tools, props.locale)
 }
 
 /// The transparent view on top that hears every event, so every position is in the chart's own points.
@@ -657,7 +739,7 @@ fn apply(input: &Shared, ctx: Ctx, actions: &[Action]) {
             // A tap pins the crosshair where it landed; a second tap lets it go.
             Action::Tap(at) => ctx
                 .pinned
-                .update(|p| *p = if p.is_some() { None } else { Some(at) }),
+                .update(|p| *p = if p.is_some() { None } else { Some(at.into()) }),
         }
     }
 }
@@ -756,7 +838,17 @@ where
                     .fill_style_from_view(SvgPaint::CurrentColor)
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.0));
-                frame.with(|f| draw(p, f))
+                frame.with(|f| {
+                    // A partially visible bar can have its center beyond the plot after a pan or zoom.
+                    let plot = Bounds::new(
+                        Point::default(),
+                        Size {
+                            width: px(f.main.rect.width),
+                            height: px(f.date_axis_rect.y),
+                        },
+                    );
+                    draw(p.begin_path().rect(plot).clip(), f)
+                })
             })
             .absolute()
             .inset_0(),
@@ -1007,8 +1099,7 @@ fn stroke_segments<'a>(p: Painter, segments: impl Iterator<Item = &'a [CorePoint
 fn crosshair_layer(
     class: Prop<Option<SharedString>>,
     frame: Memo<Frame>,
-    ctx: Ctx,
-    hovered: Memo<Option<usize>>,
+    position: Memo<Option<CorePoint>>,
 ) -> impl IntoElement {
     view()
         .absolute()
@@ -1021,15 +1112,10 @@ fn crosshair_layer(
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.0))
                     .line_dash(&[px(4.0), px(3.0)]);
-                let (Some(at), Some(index)) = (ctx.at(), hovered.get()) else {
+                let Some(at) = position.get() else {
                     return p;
                 };
-                let x = ctx
-                    .viewport
-                    .get()
-                    .index_to_x(index, ctx.plot_width.get())
-                    .round()
-                    + 0.5;
+                let x = at.x.round() + 0.5;
                 frame.with(|f| {
                     let bottom = f.date_axis_rect.y;
                     let right = f.size.width - f.right_axis_width;
@@ -1219,6 +1305,10 @@ fn legend(
             .h(px(LEGEND_LINE))
             .overflow_hidden()
             .flex_row()
+            // Wrap whole fields out of the clipped line instead of showing a partial price.
+            .flex_wrap()
+            .content_start()
+            .gap_y(px(LEGEND_LINE))
             .gap_x(px(8.0))
             .children(
                 items
@@ -1262,10 +1352,14 @@ fn legend(
                             .collect::<Vec<_>>()
                     };
                     let top = f.main.rect.y + 2.0;
-                    let mut lines = vec![
-                        line(x, top, width, session_items(r, session.get())),
-                        line(x, top + LEGEND_LINE, width, values(PaneOf::Main)),
-                    ];
+                    let height = session_height(f.size.width, f.size.height);
+                    let mut items = session_items(r, session.get());
+                    let ohl = (height > LEGEND_LINE).then(|| items.split_off(2));
+                    let mut lines = vec![line(x, top, width, items)];
+                    if let Some(ohl) = ohl {
+                        lines.push(line(x, top + LEGEND_LINE, width, ohl));
+                    }
+                    lines.push(line(x, top + height, width, values(PaneOf::Main)));
                     if let Some(v) = &f.volume {
                         let mut items = r
                             .volume
@@ -1316,7 +1410,7 @@ fn pane_of(kind: kline::SeriesKind) -> PaneOf {
 
 /// A session's date and prices, for the price pane's legend (its volume is on the volume pane's).
 fn session_items(r: &Readout, session: KLineSession) -> Vec<String> {
-    // The close and its change first: on a narrow chart the line is clipped from the right.
+    // The date and close stay together when the OHLC readout takes a second line.
     let change = r
         .change_pct
         .map(|c| format!(" {c:+.2}%"))
@@ -1382,16 +1476,14 @@ fn figure(v: f64) -> String {
 /// centred on the session and kept inside the plot.
 fn tag_spots(
     frame: Memo<Frame>,
-    ctx: Ctx,
+    position: Memo<Option<CorePoint>>,
     hovered: Memo<Option<usize>>,
     session: Prop<KLineSession>,
 ) -> Memo<Vec<Label>> {
     computed(move || {
-        let (Some(at), Some(index)) = (ctx.at(), hovered.get()) else {
+        let (Some(at), Some(index)) = (position.get(), hovered.get()) else {
             return Vec::new();
         };
-        let plot = ctx.plot_width.get();
-        let x = ctx.viewport.get().index_to_x(index, plot);
         let session = session.get();
         frame.with(|f| {
             let mut out = Vec::new();
@@ -1410,7 +1502,7 @@ fn tag_spots(
                 let date = bar_date(date, session);
                 let width = text_width(&date) + TAG_PAD * 2.0;
                 out.push(Label {
-                    x: (x - width / 2.0).clamp(0.0, (plot - width).max(0.0)),
+                    x: (at.x - width / 2.0).clamp(0.0, (f.main.rect.width - width).max(0.0)),
                     y: f.date_axis_rect.y + 1.0,
                     text: SharedString::from(date),
                 });
