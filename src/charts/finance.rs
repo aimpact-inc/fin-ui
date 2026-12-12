@@ -853,6 +853,8 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     overlay: Prop::bind(move || overlay_of(OVERLAYS[overlay.get()])),
                     indicator: Prop::bind(move || pane_of(PANES[pane.get()])),
                     volume: Prop::new(true),
+                    tools: Prop::new(None),
+                    locale: props.locale,
                     up_class: Prop::bind(move || mark(true)),
                     down_class: Prop::bind(move || mark(false)),
                     flat_class: Prop::new(cls("fill-muted-foreground stroke-muted-foreground")),

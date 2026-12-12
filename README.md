@@ -85,6 +85,15 @@ The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-s
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
 names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
 
+Run `nsh run examples/gallery/KLine.tsx` for a full-window chart. On iOS and Android, `KLine` shows
+crosshair, zoom and reset controls below the plot or beside it in a wide landscape layout. The controls
+hide when the container is too small for 48-point targets. Set `tools={false}` to hide them or pass
+`tools` to show them on desktop. `locale` sets their accessible names and tooltips.
+
+Press the crosshair to inspect a close, then drag the chart to read another session. Zoom centers on the
+pin when present. Rotating keeps the zoom relative to the chart width, within the bar-spacing limits.
+Reset clears the pin and returns to the latest sessions. The embedding view owns safe-area padding.
+
 ## JS/TS contract package
 
 `packages/fin-ui-spec` (`@aimpact-inc/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
