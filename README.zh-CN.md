@@ -84,6 +84,10 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 
 `examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件。用 `nsh run examples/gallery` 运行。
 
+运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
+
+点十字线查看收盘价，拖动图表查看其他交易日。锁定十字线后，缩放以它为中心。旋转屏幕会在柱间距允许的范围内保留相对缩放比例。重置会清除十字线，回到最新一段行情。安全区留白由外层视图处理。
+
 ## JS/TS 契约包
 
 `packages/fin-ui-spec`（`@aimpact-inc/fin-ui-spec`）是给不运行 NSH 的 JS 和 TS 使用方的 snapshot 传输契约：每个 snapshot 的 JSON Schema、其枚举和显示 props，TypeScript 类型（`FinanceSnapshotMap`、`FinancePropsMap`、`FinanceComponent` 等），带 fin-ui 边界和跨字段规则的校验器，以及以 `FIN_UI_LIMITS` 导出的金融限制。它没有依赖。契约文件由 `src/cards/spec` 生成，过期时 `cargo test` 会失败；用下面的命令重新生成：
