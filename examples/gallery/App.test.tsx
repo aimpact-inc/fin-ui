@@ -34,6 +34,7 @@ test("KLine docks touch controls outside the plot and keeps the inspected sessio
   await app.setViewport(844, 390);
   const landscape = app.layout(chart)!;
   expect(app.layout(crosshair)!.x).toBeGreaterThanOrEqual(landscape.x + landscape.width);
+  expect(app.accessibility(chart)?.value).toBe(selected);
   const dates = () => app.texts().filter((s) => /^\d\d-\d\d$/.test(s));
   const before = dates();
   await app.press("role:button[Zoom in]");
@@ -41,6 +42,8 @@ test("KLine docks touch controls outside the plot and keeps the inspected sessio
   expect(app.accessibility(chart)?.value).toBe(selected);
   await app.press("role:button[Zoom out]");
   expect(dates()).toEqual(before);
+  await app.setViewport(390, 844);
+  expect(app.accessibility(chart)?.value).toBe(selected);
   await app.press("role:button[Reset chart]");
   expect(app.accessibility(crosshair)?.selected).toBe(false);
   expect(app.accessibility(chart)?.value).toBeUndefined();

@@ -200,7 +200,7 @@ struct Ctx {
     /// Where the pointer or the finger shows the crosshair, in points.
     crosshair: Signal<Option<CorePoint>>,
     pinned: Signal<Option<Pin>>,
-    plot_width: Signal<f32>,
+    plot_width: Memo<f32>,
     len: Memo<usize>,
 }
 
@@ -219,7 +219,7 @@ impl Ctx {
             .set(Viewport::fit_last(n, INITIAL_BARS, width));
     }
 
-    fn resize(self, size: Signal<Size<Points>>, next: Size<Points>, frame: Memo<Frame>) {
+    fn resize(self, size: Signal<Size<Points>>, next: Size<Points>) {
         let prev = size.get_untracked();
         if prev == next || next.width.0 <= 0.0 || next.height.0 <= 0.0 {
             return;
@@ -236,8 +236,8 @@ impl Ctx {
         // Keep the rightmost session and the user's zoom relative to the chart's width.
         let viewport = Viewport::new(old.spacing * (next.width.0 / prev.width.0), old.right);
         self.viewport.set(viewport);
-        // The price axis is measured independently at the new size. A pin belongs to its bar.
-        let width = frame.with_untracked(|f| f.main.rect.width);
+        // Rotation can deliver another layout before effects run. Read each frame's own plot width.
+        let width = self.plot_width.get_untracked();
         let x = |x| {
             old.bar_at(x, plot, n)
                 .map(|i| viewport.index_to_x(i, width))
@@ -307,16 +307,7 @@ pub(crate) fn kline_view(
             props.volume.get(),
         )
     });
-    let ctx = Ctx {
-        viewport: signal(Viewport::default()),
-        crosshair: signal(None),
-        pinned: signal(None),
-        plot_width: signal(0.0),
-        len: computed(move || bars.with(Vec::len)),
-    };
-
-    effect(move || ctx.reset(ctx.len.get(), size.get_untracked().width.0));
-
+    let viewport = signal(Viewport::default());
     let frame = computed(move || {
         let s = size.get();
         let options = LayoutOptions {
@@ -337,7 +328,7 @@ pub(crate) fn kline_view(
             ..LayoutOptions::default()
         };
         let measure = |text: &str| measure_text(LABEL_FONT, text).0;
-        let viewport = ctx.viewport.get();
+        let viewport = viewport.get();
         bars.with(|bars| {
             indicators.with(|indicators| {
                 series.with(|series| {
@@ -357,10 +348,14 @@ pub(crate) fn kline_view(
             })
         })
     });
-    effect(move || {
-        ctx.plot_width
-            .set(frame.with(|f| (f.size.width - f.right_axis_width).max(0.0)))
-    });
+    let ctx = Ctx {
+        viewport,
+        crosshair: signal(None),
+        pinned: signal(None),
+        plot_width: computed(move || frame.with(|f| f.main.rect.width)),
+        len: computed(move || bars.with(Vec::len)),
+    };
+    effect(move || ctx.reset(ctx.len.get(), size.get_untracked().width.0));
 
     let hovered = computed(move || {
         let point = ctx.cursor()?;
@@ -434,7 +429,7 @@ pub(crate) fn kline_view(
                 })
             })
         })
-        .on_layout(move |b: &Bounds<Points>| ctx.resize(size, b.size, frame))
+        .on_layout(move |b: &Bounds<Points>| ctx.resize(size, b.size))
         .child(layer(props.grid_class, frame, paint_grid))
         .child(liquidation_layer(
             props.liquidations,
