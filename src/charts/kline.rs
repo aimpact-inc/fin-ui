@@ -838,7 +838,17 @@ where
                     .fill_style_from_view(SvgPaint::CurrentColor)
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.0));
-                frame.with(|f| draw(p, f))
+                frame.with(|f| {
+                    // A partially visible bar can have its center beyond the plot after a pan or zoom.
+                    let plot = Bounds::new(
+                        Point::default(),
+                        Size {
+                            width: px(f.main.rect.width),
+                            height: px(f.date_axis_rect.y),
+                        },
+                    );
+                    draw(p.begin_path().rect(plot).clip(), f)
+                })
             })
             .absolute()
             .inset_0(),
