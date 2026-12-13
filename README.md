@@ -95,6 +95,11 @@ Omit `cardClass` for the built-in appearance. The host owns this class string. K
 model output and catalog JSON. The renderer keeps the same content, references and test IDs.
 The package has no runtime dependency on NSH Design.
 
+The [test host](catalog/test/App.tsx) switches between its own manifest and an official
+preset at runtime. Keep the price direction and narrative colors in a separate token map and
+pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
+manifest use `setTheme(null)`. The catalog stays registered across these changes.
+
 ## Gallery
 
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
