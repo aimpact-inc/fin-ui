@@ -26,6 +26,20 @@
         "gen-ui/testkit": "./testkit/catalog-checks.ts",
         "gen-ui/testkit/render": "./testkit/render-checks.ts"
       }
+    },
+    {
+      "name": "nsh-design",
+      "version": "0.2.1",
+      "source": "git+https://github.com/aimpact-inc/nsh-design?rev=bf3a6aa2544a6e1651a83be46ad61e98af79875b",
+      "commit": "bf3a6aa2544a6e1651a83be46ad61e98af79875b",
+      "dir": "github.com/aimpact-inc/nsh-design/0.2.1",
+      "exports": {
+        "nsh-design": "./src/index.ts",
+        "nsh-design/icons": "./src/icon.tsx",
+        "nsh-design/motion": "./src/motion.ts",
+        "nsh-design/themes": "./src/themes.ts",
+        "nsh-design/typography": "./src/typography.tsx"
+      }
     }
   ]
 }

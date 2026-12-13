@@ -1,4 +1,7 @@
-import { host, mount, token, View } from "nsh";
+import { cardVariants } from "nsh-design";
+import { designTheme } from "nsh-design/themes";
+import { host, mount, setTheme, token, View } from "nsh";
+import manifest from "./nsh.json";
 import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "gen-ui";
 import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "gen-ui/standard";
 import { financeCatalog } from "fin-ui/catalog";
@@ -35,16 +38,32 @@ const source: RendererSource = {
 
 const registry = new CatalogRegistry();
 registry.register(standardCatalog({ strings: STRINGS, allowLink: () => false }));
-registry.register(financeCatalog({ strings: STRINGS, locale: "en" }));
+const { useDesign } = host.params as { useDesign?: boolean };
+registry.register(financeCatalog({
+  strings: STRINGS,
+  locale: "en",
+  ...(useDesign ? { cardClass: cardVariants({ variant: "muted", size: "sm" }) } : {}),
+}));
 const renderer = new GenUiRenderer({ registry, source, profile: true, diagnostics: (d) => host.post("diagnostic", d) });
 const appearance: ItemAppearance = { ...standardBlockAppearance(STRINGS), upgradeRequired: standardUpgradeAppearance(STRINGS) };
 
+// The host owns appearance. Keep domain colors from the same manifest when
+// replacing an entire NSH theme, without re-registering or rebuilding cards.
+const domainColors = (palette: Record<string, string>) =>
+  Object.fromEntries(Object.entries(palette).filter(([key]) => key.startsWith("ai-narrative") || key.startsWith("price-")));
+const { light, dark } = manifest.theme.cssVars;
+host.on("preset", () => setTheme(designTheme("soft", { light: domainColors(light), dark: domainColors(dark) })));
+host.on("restore", () => setTheme(null));
+
 host.on("tokens", () =>
   host.post("tokens", {
+    card: token("card"),
     foreground: token("foreground"),
     muted: token("muted"),
     mutedForeground: token("muted-foreground"),
     aiNarrativeForeground: token("ai-narrative-foreground"),
+    priceUp: token("price-up"),
+    priceDown: token("price-down"),
   }),
 );
 
