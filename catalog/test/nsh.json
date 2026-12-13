@@ -22,5 +22,8 @@
       }
     }
   },
-  "dependencies": { "fin-ui": { "path": "../.." } }
+  "dependencies": {
+    "fin-ui": { "path": "../.." },
+    "nsh-design": { "github": "aimpact-inc/nsh-design", "rev": "a12b82894f1d4ea5311a35c3717b5ce2b3847780" }
+  }
 }

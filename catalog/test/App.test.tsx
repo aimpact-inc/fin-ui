@@ -7,13 +7,13 @@ type Scheme = "light" | "dark";
 const SCHEMES: readonly Scheme[] = ["light", "dark"];
 const block = (itemKey: string) => `id:a2ui-${itemKey}-blk`;
 
-async function openApp(colorScheme: Scheme): Promise<App> {
+async function openApp(colorScheme: Scheme, useDesign = false): Promise<App> {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1000,
     height: 9000,
     colorScheme,
-    host: { handlers: { tokens: null, diagnostic: null } },
+    host: { params: { useDesign }, handlers: { tokens: null, diagnostic: null } },
   });
   await app.waitUntil(() => app.texts().some((t) => t.includes(STRINGS.blockFailed)));
   return app;
@@ -27,6 +27,21 @@ async function tokens(app: App) {
 }
 
 describe("finance catalog through gen-ui's renderer", () => {
+  for (const scheme of SCHEMES) {
+    for (const useDesign of [false, true]) {
+      test("block surfaces in " + scheme + (useDesign ? " with NSH Design" : " by default"), async () => {
+        const app = await openApp(scheme, useDesign);
+        const theme = await tokens(app);
+        for (const [itemKey, item] of Object.entries(ITEMS)) {
+          if (item.status !== "ready") continue;
+          expect(app.viewStyle(block(itemKey))?.backgroundColor).toBe(useDesign ? theme.muted : theme.card);
+          expect(app.shows(block(itemKey) + "-title")).toBe(true);
+        }
+        expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
+      });
+    }
+  }
+
   test("every component draws its bound snapshot, with the subject from the snapshot", async () => {
     const app = await openApp("light");
     expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);

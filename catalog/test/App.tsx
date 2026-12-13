@@ -1,3 +1,4 @@
+import { cardVariants } from "nsh-design";
 import { host, mount, token, View } from "nsh";
 import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "gen-ui";
 import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "gen-ui/standard";
@@ -35,12 +36,18 @@ const source: RendererSource = {
 
 const registry = new CatalogRegistry();
 registry.register(standardCatalog({ strings: STRINGS, allowLink: () => false }));
-registry.register(financeCatalog({ strings: STRINGS, locale: "en" }));
+const { useDesign } = host.params as { useDesign?: boolean };
+registry.register(financeCatalog({
+  strings: STRINGS,
+  locale: "en",
+  ...(useDesign ? { cardClass: cardVariants({ variant: "muted", size: "sm" }) } : {}),
+}));
 const renderer = new GenUiRenderer({ registry, source, profile: true, diagnostics: (d) => host.post("diagnostic", d) });
 const appearance: ItemAppearance = { ...standardBlockAppearance(STRINGS), upgradeRequired: standardUpgradeAppearance(STRINGS) };
 
 host.on("tokens", () =>
   host.post("tokens", {
+    card: token("card"),
     foreground: token("foreground"),
     muted: token("muted"),
     mutedForeground: token("muted-foreground"),

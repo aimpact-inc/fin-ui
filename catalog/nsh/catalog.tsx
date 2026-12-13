@@ -16,6 +16,8 @@ export interface FinanceCatalogOptions {
   readonly strings: StandardStrings;
   /** The language fin-ui writes figures and its own labels in. */
   readonly locale: Locale;
+  /** Host-owned NSH classes for the card surface. Never read from the model or the wire catalog. */
+  readonly cardClass?: string;
   /** Which color a rise takes; the locale's by default. */
   readonly convention?: PriceConvention;
   /** Origins whose event links may open. */
@@ -65,7 +67,7 @@ function Block(props: { name: string; ctx: ComponentContext; options: FinanceCat
     return snapshot ? subjectOf(name, snapshot) : undefined;
   };
   return (
-    <View testID={ctx.testID} ref={ctx.ref} class="gap-2 rounded-xl border border-border bg-card p-4">
+    <View testID={ctx.testID} ref={ctx.ref} class={options.cardClass ?? "gap-2 rounded-xl border border-border bg-card p-4"}>
       <If when={text(ctx, "title") !== undefined}>
         <Text testID={`${ctx.testID}-title`} class={`text-sm font-semibold ${MODEL_TEXT}`}>{text(ctx, "title") ?? ""}</Text>
       </If>

@@ -80,6 +80,21 @@ registry.register(financeCatalog({ strings, locale: "en" }));
 
 The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-spec` on npm, below.
 
+### Optional NSH Design cards
+
+An app that already uses [NSH Design](https://github.com/aimpact-inc/nsh-design) can choose the finance block surface when registering its catalog.
+
+```tsx
+import { cardVariants } from "nsh-design";
+
+const cardClass = cardVariants({ size: "sm", variant: "muted" });
+registry.register(financeCatalog({ strings, locale: "en", cardClass }));
+```
+
+Omit `cardClass` for the built-in appearance. The host owns this class string. Keep it out of
+model output and catalog JSON. The renderer keeps the same content, references and test IDs.
+The package has no runtime dependency on NSH Design.
+
 ## Gallery
 
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
