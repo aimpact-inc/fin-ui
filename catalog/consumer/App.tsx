@@ -42,7 +42,7 @@ const surface: ReadResult = {
 
 const source: RendererSource = { read: async () => surface, act: async () => {}, retryBlock: async () => {} };
 const registry = new CatalogRegistry();
-registry.register(standardCatalog({ strings: STRINGS, allowLink: () => false }));
+registry.register(standardCatalog({ strings: STRINGS, openLink: () => {} }));
 registry.register(financeCatalog({ strings: STRINGS, locale: "en" }));
 const renderer = new GenUiRenderer({ registry, source, profile: true, diagnostics: (d) => host.post("diagnostic", d) });
 

@@ -37,7 +37,7 @@ const source: RendererSource = {
 };
 
 const registry = new CatalogRegistry();
-registry.register(standardCatalog({ strings: STRINGS, allowLink: () => false }));
+registry.register(standardCatalog({ strings: STRINGS, openLink: () => {} }));
 const { useDesign } = host.params as { useDesign?: boolean };
 registry.register(financeCatalog({
   strings: STRINGS,

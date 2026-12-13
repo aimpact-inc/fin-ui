@@ -52,7 +52,7 @@ Warrant quote with gearing and break-even, a ranked warrant list, payoff scenari
 
 ## Status
 
-0.3.0 is on crates.io. The API may still change before 1.0.
+The crate is on crates.io. The API may still change before 1.0.
 
 ## Use
 
@@ -64,10 +64,10 @@ nsh add fin-ui
 
 `fin-ui/catalog` exports `financeCatalog`, the NSH implementation of fin-ui's A2UI v1.0 finance catalog
 (`aimpact-inc/fin-ui/finance/v1`) for gen-ui's `CatalogRegistry`. It ships only through the GitHub tag, with gen-ui
-`v0.1.0` as its dependency; the crates.io crate carries the Rust components alone:
+`v0.1.3` as its dependency; the crates.io crate carries the Rust components alone:
 
 ```sh
-nsh add github:aimpact-inc/fin-ui --tag v0.3.0
+nsh add github:aimpact-inc/fin-ui --tag v0.4.0
 ```
 
 ```tsx
