@@ -58,6 +58,9 @@ jobs:
     name: Finance catalog (gen-ui tag, registration, test kit, gallery and tag consumer)
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      # The test app, the gallery and the consumer compile the same crates. One directory lets them reuse the builds.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/nsh
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,8 +89,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            catalog/test/target
-            examples/gallery/target
+            target/nsh
           key: nsh-linux-v0.9.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'nsh.json', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
           restore-keys: nsh-linux-v0.9.0-
       # The root nsh.json requires gen-ui by tag; catalog/test/nsh.lock pins the commit catalog/gen-ui.json names.
