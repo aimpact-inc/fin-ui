@@ -7,8 +7,8 @@ import {
   PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
   type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
 } from "fin-ui";
-import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "gen-ui";
-import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "gen-ui/standard";
+import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "nsh-gen-ui";
+import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "nsh-gen-ui/standard";
 import definition from "../catalog.json";
 
 export interface FinanceCatalogOptions {

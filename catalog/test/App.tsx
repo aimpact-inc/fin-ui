@@ -2,8 +2,8 @@ import { cardVariants } from "nsh-design";
 import { designTheme } from "nsh-design/themes";
 import { host, mount, setTheme, token, View } from "nsh";
 import manifest from "./nsh.json";
-import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "gen-ui";
-import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "gen-ui/standard";
+import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "nsh-gen-ui";
+import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "nsh-gen-ui/standard";
 import { financeCatalog } from "fin-ui/catalog";
 import { ITEMS, STRINGS } from "./items.ts";
 

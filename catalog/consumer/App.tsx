@@ -1,6 +1,6 @@
 import { host, mount, View } from "nsh";
-import { CatalogRegistry, GenUiItem, GenUiRenderer, type ReadResult, type RendererSource } from "gen-ui";
-import { standardBlockAppearance, standardCatalog, type StandardStrings } from "gen-ui/standard";
+import { CatalogRegistry, GenUiItem, GenUiRenderer, type ReadResult, type RendererSource } from "nsh-gen-ui";
+import { standardBlockAppearance, standardCatalog, type StandardStrings } from "nsh-gen-ui/standard";
 import { financeCatalog } from "fin-ui/catalog";
 
 const STRINGS: StandardStrings = {
