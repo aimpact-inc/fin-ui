@@ -63,15 +63,15 @@ nsh add fin-ui
 ### Finance catalog for gen-ui
 
 `fin-ui/catalog` exports `financeCatalog`, the NSH implementation of fin-ui's A2UI v1.0 finance catalog
-(`aimpact-inc/fin-ui/finance/v1`) for gen-ui's `CatalogRegistry`. It ships only through the GitHub tag, with gen-ui
-`v0.1.3` as its dependency; the crates.io crate carries the Rust components alone:
+(`aimpact-inc/fin-ui/finance/v1`) for gen-ui's `CatalogRegistry`. It ships only through the GitHub tag, with
+`nsh-gen-ui` `v0.2.0` as its dependency; the crates.io crate carries the Rust components alone:
 
 ```sh
-nsh add github:aimpact-inc/fin-ui --tag v0.4.0
+nsh add github:aimpact-inc/fin-ui --tag v0.5.0
 ```
 
 ```tsx
-import { CatalogRegistry } from "gen-ui";
+import { CatalogRegistry } from "nsh-gen-ui";
 import { financeCatalog } from "fin-ui/catalog";
 
 const registry = new CatalogRegistry();
