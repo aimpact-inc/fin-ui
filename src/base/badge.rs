@@ -2,6 +2,8 @@
 
 use nsh_core::prelude::*;
 
+use super::look;
+
 /// A badge's look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tone {
@@ -18,19 +20,7 @@ pub enum Tone {
 
 /// A badge reading `label`.
 pub fn badge(label: impl Into<SharedString>, tone: Tone) -> View {
-    let (frame, ink) = match tone {
-        Tone::Neutral => ("bg-secondary border-secondary", "text-secondary-foreground"),
-        Tone::Outline => ("border-border", "text-foreground"),
-        Tone::Primary => ("bg-primary border-primary", "text-primary-foreground"),
-        Tone::Warning => ("border-warning", "text-warning"),
-    };
     view()
-        .app_class(Some(SharedString::from(format!(
-            "flex-row items-center self-start rounded-md border px-1.5 py-0.5 {frame}"
-        ))))
-        .child(
-            text(label.into()).app_class(Some(SharedString::from(format!(
-                "text-xs font-medium {ink}"
-            )))),
-        )
+        .app_class(move || Some(look::badge(tone)))
+        .child(text(label.into()).app_class(move || Some(look::badge_text(tone))))
 }

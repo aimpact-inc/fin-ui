@@ -156,22 +156,25 @@ fn split(g: &AllocationGrouping, tolerance: f64, locale: Locale) -> View {
 #[component]
 pub fn Allocation(props: AllocationProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let selected = signal(0usize);
-    dynamic(move || {
+    let switch = dynamic(move || {
+        props.snapshot.with(|s| {
+            (s.groupings.len() > 1).then(|| {
+                segmented(
+                    s.groupings.iter().map(|g| g.name.clone()).enumerate(),
+                    selected,
+                )
+            })
+        })
+    });
+    let shown = dynamic(move || {
         let locale = props.locale.get();
         props.snapshot.with(|s| {
             let tolerance = s.tolerance.unwrap_or(2.0);
             let at = selected.get().min(s.groupings.len().saturating_sub(1));
-            view()
-                .app_class(cls("gap-3"))
-                .children((s.groupings.len() > 1).then(|| {
-                    segmented(
-                        s.groupings.iter().map(|g| g.name.clone()).enumerate(),
-                        selected,
-                    )
-                }))
-                .children(s.groupings.get(at).map(|g| split(g, tolerance, locale)))
+            s.groupings.get(at).map(|g| split(g, tolerance, locale))
         })
-    })
+    });
+    view().app_class(cls("gap-3")).child(switch).child(shown)
 }
 
 #[cfg(test)]

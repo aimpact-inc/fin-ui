@@ -25,7 +25,16 @@ pub struct NewsFeedProps {
 #[component]
 pub fn NewsFeed(props: NewsFeedProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let filter = signal(0usize);
-    dynamic(move || {
+    let switch = dynamic(move || {
+        let w = research_labels(props.locale.get());
+        segmented(
+            [w.all.into(), w.positive.into(), w.negative.into()]
+                .into_iter()
+                .enumerate(),
+            filter,
+        )
+    });
+    let list = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = research_labels(locale);
@@ -70,15 +79,8 @@ pub fn NewsFeed(props: NewsFeedProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                         )
                 })
                 .collect::<Vec<_>>();
-            view()
-                .app_class(cls("gap-2"))
-                .child(segmented(
-                    [w.all.into(), w.positive.into(), w.negative.into()]
-                        .into_iter()
-                        .enumerate(),
-                    filter,
-                ))
-                .child(view().children(items))
+            view().children(items)
         })
-    })
+    });
+    view().app_class(cls("gap-2")).child(switch).child(list)
 }

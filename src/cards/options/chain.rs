@@ -218,7 +218,32 @@ fn line(
 pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let expiry = signal(0usize);
     let sides = signal(BOTH);
-    dynamic(move || {
+    let switches = dynamic(move || {
+        let locale = props.locale.get();
+        let w = option_labels(locale);
+        props.snapshot.with(|s| {
+            (!s.expiries.is_empty()).then(|| {
+                view()
+                    .app_class(cls("flex-row flex-wrap items-center gap-3"))
+                    .child(segmented(
+                        s.expiries
+                            .iter()
+                            .enumerate()
+                            .map(|(i, e)| (i, expiry_label(&e.date, e.days, locale))),
+                        expiry,
+                    ))
+                    .child(view().app_class(cls("flex-1")))
+                    .child(segmented(
+                        [w.both_sides, w.calls_only, w.puts_only]
+                            .into_iter()
+                            .map(SharedString::from)
+                            .enumerate(),
+                        sides,
+                    ))
+            })
+        })
+    });
+    let chain = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = option_labels(locale);
@@ -289,25 +314,6 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 .app_class(cls("gap-3"))
                 .child(
                     view()
-                        .app_class(cls("flex-row flex-wrap items-center gap-3"))
-                        .child(segmented(
-                            s.expiries
-                                .iter()
-                                .enumerate()
-                                .map(|(i, e)| (i, expiry_label(&e.date, e.days, locale))),
-                            expiry,
-                        ))
-                        .child(view().app_class(cls("flex-1")))
-                        .child(segmented(
-                            [w.both_sides, w.calls_only, w.puts_only]
-                                .into_iter()
-                                .map(SharedString::from)
-                                .enumerate(),
-                            sides,
-                        )),
-                )
-                .child(
-                    view()
                         .app_class(cls("flex-row items-center gap-2"))
                         .child(view().app_class(cls("size-3 rounded-sm bg-primary/10")))
                         .child(
@@ -326,7 +332,8 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 )
                 .into_element()
         })
-    })
+    });
+    view().app_class(cls("gap-3")).child(switches).child(chain)
 }
 
 #[cfg(test)]

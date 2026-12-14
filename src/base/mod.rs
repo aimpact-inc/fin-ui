@@ -3,6 +3,9 @@
 //! They style with the app's own theme, by name: shadcn's tokens (`bg-card`, `text-muted-foreground`, `border-border`)
 //! and the finance pair `price-up` / `price-down` (rise green, fall red; [`PriceConvention::RedUp`] swaps them). The
 //! classes resolve against the app's `nsh.json` at run time, so fin-ui ships no colors of its own.
+//!
+//! The generic looks (card, badge, segmented) come from one place, `look`: fin-ui's own classes, or nsh-design's
+//! recipes with the `nsh-design` feature. Everything that carries a financial meaning stays here either way.
 
 mod as_of;
 mod atoms;
@@ -11,6 +14,7 @@ mod card;
 mod cue;
 mod delta;
 mod locale;
+mod look;
 mod missing;
 mod segmented;
 mod table;

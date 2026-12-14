@@ -360,6 +360,7 @@ version = "0.5.0"
 dependencies = [
  "nsh-base",
  "nsh-core",
+ "nsh-design",
  "serde",
  "serde_json",
  "syn 2.0.119",
@@ -922,6 +923,16 @@ dependencies = [
  "url",
  "windows-sys 0.61.2",
  "wuff",
+]
+
+[[package]]
+name = "nsh-design"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ec5fc3f311d01a0740ca695cb4f690e0a7fc2912f9acba220df2a585852043a4"
+dependencies = [
+ "nsh-base",
+ "nsh-core",
 ]
 
 [[package]]

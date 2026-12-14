@@ -46,6 +46,21 @@ jobs:
             echo "src/core must not import NSH crates" >&2
             exit 1
           fi
+      # A standalone install takes neither nsh-design nor gen-ui; neither build turns on more of nsh-base than `plot`.
+      - name: Dependencies stay optional
+        if: runner.os == 'Linux'
+        run: |
+          if cargo tree --locked --edges normal --prefix none | grep -E '^(nsh-design|gen-ui)'; then
+            echo "the default build must not depend on nsh-design or gen-ui" >&2
+            exit 1
+          fi
+          for features in "" nsh-design; do
+            enabled="$(cargo tree --locked --edges normal --prefix none --format '{p}={f}' --features "$features" | sed -n 's/^nsh-base v[^=]*=\([^ ]*\).*/\1/p' | sort -u)"
+            if [ "$enabled" != plot ]; then
+              echo "nsh-base must enable only plot (fin-ui features: '$features'), got: $enabled" >&2
+              exit 1
+            fi
+          done
       - name: cargo fmt --check
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
@@ -53,6 +68,11 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --locked
+      - name: cargo clippy and cargo test with the nsh-design feature
+        if: runner.os == 'Linux'
+        run: |
+          cargo clippy --locked --all-targets --features nsh-design -- -D warnings
+          cargo test --locked --features nsh-design
 
   catalog:
     name: Finance catalog (gen-ui tag, registration, test kit, gallery and tag consumer)
@@ -104,6 +124,9 @@ jobs:
       - name: Gallery (nsh test)
         working-directory: examples/gallery
         run: nsh test
+      - name: Gallery with the nsh-design feature (nsh test)
+        working-directory: examples/gallery
+        run: nsh add --path ../.. --features nsh-design && nsh test
       - name: Install fin-ui/catalog by tag into a clean consumer
         run: sh catalog/consumer/install-by-tag.sh "$RUNNER_TEMP/consumer"
       - name: Consumer renders a finance component through CatalogRegistry (nsh check, nsh test)

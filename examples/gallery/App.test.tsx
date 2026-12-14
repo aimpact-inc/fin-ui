@@ -78,3 +78,18 @@ test("opens the order book ladder and the chip distribution", async () => {
   await app.press("text:95,118.5");
   expect(app.texts()).toContain("距中间价");
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`a segmented control follows presses and arrow keys (${colorScheme})`, async () => {
+    const app = await open("./Research.tsx", { platform: "macos", colorScheme });
+    const on = (name: string) => app.accessibility(`role:tab[${name}]`)?.selected;
+    await app.press("role:tab[利好]");
+    expect([on("全部"), on("利好"), on("利空")]).toEqual([false, true, false]);
+    // The only stop of the keyboard focus on the page: the list, at its selected tab.
+    await app.keyboard.press("tab");
+    await app.keyboard.press("right");
+    expect([on("全部"), on("利好"), on("利空")]).toEqual([false, false, true]);
+    await app.keyboard.press("right");
+    expect([on("全部"), on("利好"), on("利空")]).toEqual([true, false, false]);
+  });
+}

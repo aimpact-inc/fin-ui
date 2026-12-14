@@ -61,15 +61,9 @@ const GROWS: [f32; 11] = [1.4, 0.9, 0.8, 0.8, 1.25, 1.4, 0.8, 1.0, 0.8, 0.8, 0.8
 #[component]
 pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let filter = signal(ALL);
-    dynamic(move || {
-        let locale = props.locale.get();
-        let convention = PriceConvention::resolve(props.convention.get(), locale);
-        let w = warrant_labels(locale);
+    let switch = dynamic(move || {
+        let w = warrant_labels(props.locale.get());
         props.snapshot.with(|s| {
-            let pct = |v: Option<f64>| {
-                v.map_or_else(|| NO_VALUE.to_owned(), |v| percent_text(Some(v), locale))
-            };
-            let blank = || figure("", "text-muted-foreground");
             let mut options = vec![(
                 ALL,
                 SharedString::from(format!("{} {}", w.all, s.rows.len())),
@@ -83,6 +77,18 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                     )
                 })
             }));
+            segmented(options, filter)
+        })
+    });
+    let table = dynamic(move || {
+        let locale = props.locale.get();
+        let convention = PriceConvention::resolve(props.convention.get(), locale);
+        let w = warrant_labels(locale);
+        props.snapshot.with(|s| {
+            let pct = |v: Option<f64>| {
+                v.map_or_else(|| NO_VALUE.to_owned(), |v| percent_text(Some(v), locale))
+            };
+            let blank = || figure("", "text-muted-foreground");
             let uncovered = s.rows.iter().filter(|r| r.kind.is_none()).count();
             let header = row(
                 [
@@ -192,12 +198,11 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
             notes.push((w.outstanding_on)(&s.outstanding_as_of));
             view()
                 .app_class(cls("gap-3"))
-                .child(segmented(options, filter))
                 .child(view().child(header).children(lines.collect::<Vec<_>>()))
                 .child(text(notes.join(" · ")).app_class(cls("text-xs text-muted-foreground")))
-                .into_element()
         })
-    })
+    });
+    view().app_class(cls("gap-3")).child(switch).child(table)
 }
 
 #[cfg(test)]
