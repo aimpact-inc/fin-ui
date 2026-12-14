@@ -1,51 +1,51 @@
 import { cardVariants } from "nsh-design";
 import { designTheme } from "nsh-design/themes";
-import { host, mount, setTheme, token, View } from "nsh";
+import { host, mount, setTheme, signal, Text, token, View } from "nsh";
 import manifest from "./nsh.json";
-import { CatalogRegistry, GenUiItem, GenUiRenderer, type ItemAppearance, type ReadResult, type RendererSource } from "nsh-gen-ui";
-import { standardBlockAppearance, standardCatalog, standardUpgradeAppearance } from "nsh-gen-ui/standard";
-import { financeCatalog } from "fin-ui/catalog";
+import { GenUiSurface, HybridCatalogRegistry, type ComponentFallbackProps, type CreateSurfaceMessage } from "nsh-gen-ui";
+import { financeCatalog, type FinanceCatalogOptions } from "fin-ui/catalog";
 import { ITEMS, STRINGS } from "./items.ts";
 
 const STANDARD = "aimpact-inc/gen-ui/standard/v1";
 const FINANCE = "aimpact-inc/fin-ui/finance/v1";
 
-function read(itemKey: string): ReadResult {
+function surface(itemKey: string): CreateSurfaceMessage {
   const item = ITEMS[itemKey]!;
   return {
-    kind: "surface",
-    rev: 1,
+    version: "1.0",
     createSurface: {
-      version: "1.0",
-      createSurface: {
-        surfaceId: `${itemKey}.r1`,
-        catalogId: STANDARD,
-        components: [
-          { id: "root", component: "Column", children: ["blk"] },
-          { id: "blk", component: item.component, "@catalogId": FINANCE, snapshot: { "@path": "/bindings/data" }, ...item.props },
-        ],
-        dataModel: { bindings: { data: item.snapshot }, status: { blk: item.status }, ui: {} },
-      },
+      surfaceId: `${itemKey}.r1`,
+      catalogId: STANDARD,
+      components: [
+        { id: "root", component: "Column", children: ["blk"] },
+        { id: "blk", component: item.component, "@catalogId": FINANCE, snapshot: { "@path": "/bindings/data" }, ...item.props },
+      ],
+      dataModel: { bindings: { data: item.snapshot }, status: { blk: item.status === "broken" ? "ready" : item.status }, ui: {} },
     },
   };
 }
 
-const source: RendererSource = {
-  read: async (_botId, itemKey) => read(itemKey),
-  act: async () => {},
-  retryBlock: async () => {},
-};
+// What a reader's settings change while the cards stay on screen.
+type Settings = Pick<FinanceCatalogOptions, "locale" | "convention">;
+const settings = signal<Settings>({ locale: "en" });
+host.on("settings", (data) => settings.set(data as Settings));
 
-const registry = new CatalogRegistry();
-registry.register(standardCatalog({ strings: STRINGS, openLink: () => {} }));
 const { useDesign } = host.params as { useDesign?: boolean };
-registry.register(financeCatalog({
+const registry = new HybridCatalogRegistry().registerLeafCatalog(financeCatalog({
   strings: STRINGS,
-  locale: "en",
+  get locale() {
+    return settings().locale;
+  },
+  get convention() {
+    return settings().convention;
+  },
+  allowedOrigins: ["https://www.hkexnews.hk"],
+  openLink: (url) => host.post("open", url),
   ...(useDesign ? { cardClass: cardVariants({ variant: "muted", size: "sm" }) } : {}),
 }));
-const renderer = new GenUiRenderer({ registry, source, profile: true, diagnostics: (d) => host.post("diagnostic", d) });
-const appearance: ItemAppearance = { ...standardBlockAppearance(STRINGS), upgradeRequired: standardUpgradeAppearance(STRINGS) };
+const fallback = (failed: ComponentFallbackProps) => (
+  <Text testID={`fallback-${failed.testId}`}>{`${failed.componentType}: ${failed.error}`}</Text>
+);
 
 // The host owns appearance. Keep domain colors from the same manifest when
 // replacing an entire NSH theme, without re-registering or rebuilding cards.
@@ -71,7 +71,15 @@ mount(() => (
   <View class="flex-1 gap-3 bg-background p-4">
     <Each of={Object.keys(ITEMS)} key={(itemKey) => itemKey}>
       {(itemKey) => (
-        <GenUiItem renderer={renderer} botId="bot" itemKey={itemKey()} projection={() => ({ rev: 1, acceptedActions: [] })} appearance={appearance} />
+        <GenUiSurface
+          botId="bot"
+          itemKey={itemKey()}
+          surface={surface(itemKey())}
+          catalogRegistry={registry}
+          strings={STRINGS}
+          renderFallback={fallback}
+          onDiagnostic={(d) => host.post("diagnostic", d)}
+        />
       )}
     </Each>
   </View>

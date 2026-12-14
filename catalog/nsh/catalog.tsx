@@ -5,15 +5,16 @@ import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
   PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
-  type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
+  financeMissingValues, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
 } from "fin-ui";
-import type { CatalogDefinition, CatalogImplementation, ComponentContext, ComponentImplementation } from "nsh-gen-ui";
-import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStrings } from "nsh-gen-ui/standard";
+import type { CatalogDefinition, TsxLeafCatalogImplementation, TsxLeafComponentContext, TsxLeafRenderer } from "nsh-gen-ui";
+import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStringsInput } from "nsh-gen-ui/standard";
 import definition from "../catalog.json";
 
+/** Read while a card draws, so an option given as a getter over a signal follows it. */
 export interface FinanceCatalogOptions {
   /** gen-ui's strings from the app's i18n: "Data as of" and the block states. */
-  readonly strings: StandardStrings;
+  readonly strings: StandardStringsInput;
   /** The language fin-ui writes figures and its own labels in. */
   readonly locale: Locale;
   /** Host-owned NSH classes for the card surface. Never read from the model or the wire catalog. */
@@ -22,6 +23,8 @@ export interface FinanceCatalogOptions {
   readonly convention?: PriceConvention;
   /** Origins whose event links may open. */
   readonly allowedOrigins?: readonly string[];
+  /** Opens a pressed event link. The app checks the URL again. */
+  readonly openLink?: (url: string) => void;
 }
 
 type Snapshot = Record<string, any>;
@@ -31,19 +34,25 @@ const declaration = (name: string) =>
   (definition.components as Record<string, { metadata: { extensions: { com_aimpact_genui: { asOf: string } } } }>)[name]!
     .metadata.extensions.com_aimpact_genui;
 
-const snapshotOf = (ctx: ComponentContext): Snapshot | undefined => {
-  const value = ctx.props().snapshot;
-  return typeof value === "object" && value !== null ? (value as Snapshot) : undefined;
-};
+/**
+ * The block's snapshot, once fin-ui decoded it. A card only warns about a snapshot it cannot decode and draws itself
+ * empty; this throws, so gen-ui's error boundary draws the host's fallback.
+ */
+function snapshotOf(name: string, ctx: TsxLeafComponentContext): Snapshot {
+  const component = name.replace(/(?<=.)[A-Z]/g, "_$&").toLowerCase();
+  const { snapshot, ...props } = ctx.props;
+  financeMissingValues({ component, props, snapshot } as unknown as FinanceItem);
+  return snapshot as Snapshot;
+}
 
-const text = (ctx: ComponentContext, prop: string): string | undefined => {
-  const value = ctx.props()[prop];
+const text = (ctx: TsxLeafComponentContext, prop: string): string | undefined => {
+  const value = ctx.props[prop];
   return typeof value === "string" ? value : undefined;
 };
 
 /** The display props the Bot chose, as fin-ui's props types take them. */
-const displayProps = (ctx: ComponentContext) => {
-  const props = ctx.props();
+const displayProps = (ctx: TsxLeafComponentContext) => {
+  const props = ctx.props;
   return {
     ...(typeof props.title === "string" ? { title: props.title } : {}),
     ...(typeof props.size === "string" ? { size: props.size as "sm" | "md" | "lg" } : {}),
@@ -60,31 +69,29 @@ function subjectOf(name: string, snapshot: Snapshot): Subject | undefined {
   return snapshot.subject as Subject | undefined;
 }
 
-function Block(props: { name: string; ctx: ComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
+function Block(props: { name: string; ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
   const { ctx, name, options } = props;
-  const subject = () => {
-    const snapshot = snapshotOf(ctx);
-    return snapshot ? subjectOf(name, snapshot) : undefined;
-  };
+  const snapshot = snapshotOf(name, ctx);
+  const subject = subjectOf(name, snapshot);
   return (
-    <View testID={ctx.testID} ref={ctx.ref} class={options.cardClass ?? "gap-2 rounded-xl border border-border bg-card p-4"}>
+    <View testID={ctx.testID} class={options.cardClass ?? "gap-2 rounded-xl border border-border bg-card p-4"}>
       <If when={text(ctx, "title") !== undefined}>
         <Text testID={`${ctx.testID}-title`} class={`text-sm font-semibold ${MODEL_TEXT}`}>{text(ctx, "title") ?? ""}</Text>
       </If>
-      <If when={subject() !== undefined}>
-        <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject()?.name ?? ""} · ${subject()?.code ?? ""}`}</Text>
+      <If when={subject !== undefined}>
+        <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject?.name ?? ""} · ${subject?.code ?? ""}`}</Text>
       </If>
-      <If when={snapshotOf(ctx) !== undefined}>{props.body(snapshotOf(ctx) ?? {})}</If>
-      <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={() => snapshotOf(ctx)} asOf={declaration(name).asOf} strings={options.strings} />
+      {props.body(snapshot)}
+      <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={snapshot} asOf={declaration(name).asOf} strings={options.strings} />
     </View>
   );
 }
 
-type Body = (ctx: ComponentContext, snapshot: Snapshot, options: FinanceCatalogOptions) => JSX.Element;
+type Body = (ctx: TsxLeafComponentContext, snapshot: Snapshot, options: FinanceCatalogOptions) => JSX.Element;
 
 const BODIES: Readonly<Record<string, Body>> = {
   MetricCompare: (ctx, s, o) => (
-    <MetricCompareCard snapshot={s as any} props={{ ...displayProps(ctx), metrics: (ctx.props().metrics ?? []) as string[] }} locale={o.locale} convention={o.convention ?? null} />
+    <MetricCompareCard snapshot={s as any} props={{ ...displayProps(ctx), metrics: (ctx.props.metrics ?? []) as string[] }} locale={o.locale} convention={o.convention ?? null} />
   ),
   StatementChart: (_ctx, s, o) => <StatementChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   PriceChart: (_ctx, s, o) => <PriceChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
@@ -102,18 +109,25 @@ const BODIES: Readonly<Record<string, Body>> = {
   Shareholding: (_ctx, s, o) => <ShareholdingCard snapshot={s as any} locale={o.locale} />,
   PeerComparison: (_ctx, s, o) => <PeerComparisonChart snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   MetricTable: (ctx, s, o) => <MetricTableCard snapshot={s as any} props={displayProps(ctx)} locale={o.locale} />,
-  EventTimeline: (_ctx, s, o) => <EventTimelineCard snapshot={s as any} locale={o.locale} allowedOrigins={[...(o.allowedOrigins ?? [])]} />,
+  EventTimeline: (_ctx, s, o) => (
+    <EventTimelineCard
+      snapshot={s as any}
+      locale={o.locale}
+      allowedOrigins={[...(o.allowedOrigins ?? [])]}
+      onOpenLink={(event) => o.openLink?.(event.url)}
+    />
+  ),
   ChangeList: (_ctx, s, o) => <ChangeListCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   KpiStrip: (_ctx, s, o) => <KpiStrip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   ValuationSensitivity: (_ctx, s, o) => <ValuationSensitivityCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
 };
 
-/** fin-ui's finance catalog for gen-ui's `CatalogRegistry`. */
-export function financeCatalog(options: FinanceCatalogOptions): CatalogImplementation {
-  const components: Record<string, ComponentImplementation> = {};
+/** fin-ui's finance catalog for gen-ui's `HybridCatalogRegistry.registerLeafCatalog`. */
+export function financeCatalog(options: FinanceCatalogOptions): TsxLeafCatalogImplementation {
+  const components: Record<string, TsxLeafRenderer> = {};
   for (const name of Object.keys(definition.components)) {
     const body = BODIES[name]!;
-    components[name] = { render: (ctx) => <Block name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} /> };
+    components[name] = (ctx) => <Block name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} />;
   }
   return { definition: definition as unknown as CatalogDefinition, components };
 }

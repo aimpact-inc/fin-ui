@@ -13,7 +13,7 @@ async function openApp(colorScheme: Scheme, useDesign = false): Promise<App> {
     width: 1000,
     height: 9000,
     colorScheme,
-    host: { params: { useDesign }, handlers: { tokens: null, diagnostic: null } },
+    host: { params: { useDesign }, handlers: { tokens: null, diagnostic: null, open: null } },
   });
   await app.waitUntil(() => app.texts().some((t) => t.includes(STRINGS.blockFailed)));
   return app;
@@ -66,7 +66,7 @@ describe("finance catalog through gen-ui's renderer", () => {
     const app = await openApp("light");
     expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
     for (const [itemKey, item] of Object.entries(ITEMS)) {
-      if (item.status === "failed") continue;
+      if (item.status === "failed" || item.status === "broken") continue;
       expect([itemKey, app.shows(block(itemKey))]).toEqual([itemKey, true]);
       const subject =
         typeof item.snapshot.subject === "string"
@@ -74,6 +74,32 @@ describe("finance catalog through gen-ui's renderer", () => {
           : (item.snapshot.subject as { code: string; name: string } | undefined);
       if (subject) expect([itemKey, app.shows(`${block(itemKey)} >> text:${subject.name} · ${subject.code}`)]).toEqual([itemKey, true]);
     }
+  });
+
+  test("the cards on screen follow the reader's language and price convention", async () => {
+    const app = await openApp("light");
+    const theme = await tokens(app);
+    const event = (label: string) => app.shows(`${block("EventTimeline")} >> text:${label}`);
+    const rise = () => app.spanStyle(`${block("KpiStrip")} >> text:▲ +1.23%`).color;
+    expect([event("Dividend"), rise()]).toEqual([true, theme.priceUp]);
+    await app.host.send("settings", { locale: "zh-Hans" });
+    await app.waitUntil(() => event("派息"));
+    expect([event("Dividend"), rise()]).toEqual([false, theme.priceDown]);
+    await app.host.send("settings", { locale: "zh-Hans", convention: "green_up" });
+    await app.waitUntil(() => rise() === theme.priceUp);
+  });
+
+  test("a snapshot fin-ui cannot decode draws the host's fallback in its block only", async () => {
+    const app = await openApp("light");
+    expect(app.texts().filter((t) => t.startsWith("KpiStrip: ")).length).toBe(1);
+    expect(app.shows(`id:fallback-a2ui-kpi_broken-blk`)).toBe(true);
+    expect(app.shows(block("KpiStrip"))).toBe(true);
+  });
+
+  test("an event's link reaches the host", async () => {
+    const app = await openApp("light");
+    await app.press(`${block("EventTimeline")} >> text:Announcement on HKEXnews`);
+    expect(app.host.posts().filter((p) => p.name === "open").map((p) => p.data)).toEqual(["https://www.hkexnews.hk/index.htm"]);
   });
 
   test("every blank value in every block reads as no value, in its value as well as its label", async () => {
@@ -123,7 +149,7 @@ describe("finance catalog through gen-ui's renderer", () => {
       expect(checkMissingValue(app, `${block("kpi_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
       expect(checkMissingValue(app, `${block("trend_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
       for (const [itemKey, item] of Object.entries(ITEMS)) {
-        if (item.status === "failed") continue;
+        if (item.status === "failed" || item.status === "broken") continue;
         const input = { catalog, component: item.component, snapshot: item.snapshot, block: block(itemKey), dataAsOf: STRINGS.dataAsOf };
         expect([itemKey, checkDataAsOf(app, input)]).toEqual([itemKey, []]);
       }

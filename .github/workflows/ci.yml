@@ -38,12 +38,12 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-
-      # src/core is pure computation: it never reaches NSH.
-      - name: core stays NSH-free
+      # src/core is pure computation: it never reaches NSH or gen-ui.
+      - name: core stays free of NSH and gen-ui
         if: runner.os == 'Linux'
         run: |
-          if grep -rn -E '(use|extern crate)[[:space:]]+::?nsh_|nsh_[a-z_]+::' src/core; then
-            echo "src/core must not import NSH crates" >&2
+          if grep -rn -E '(use|extern crate)[[:space:]]+::?(nsh_|gen_ui_)|(nsh|gen_ui)_[a-z_]+::' src/core; then
+            echo "src/core must not import NSH or gen-ui crates" >&2
             exit 1
           fi
       # A standalone install takes neither nsh-design nor gen-ui; neither build turns on more of nsh-base than `plot`.
@@ -54,12 +54,14 @@ jobs:
             echo "the default build must not depend on nsh-design or gen-ui" >&2
             exit 1
           fi
-          for features in "" nsh-design; do
-            enabled="$(cargo tree --locked --edges normal --prefix none --format '{p}={f}' --features "$features" | sed -n 's/^nsh-base v[^=]*=\([^ ]*\).*/\1/p' | sort -u)"
-            if [ "$enabled" != plot ]; then
-              echo "nsh-base must enable only plot (fin-ui features: '$features'), got: $enabled" >&2
-              exit 1
-            fi
+          for package in fin-ui fin-ui-catalog; do
+            for features in "" nsh-design; do
+              enabled="$(cargo tree --locked -p "$package" --edges normal --prefix none --format '{p}={f}' --features "$features" | sed -n 's/^nsh-base v[^=]*=\([^ ]*\).*/\1/p' | sort -u)"
+              if [ "$enabled" != plot ]; then
+                echo "nsh-base must enable only plot ($package features: '$features'), got: $enabled" >&2
+                exit 1
+              fi
+            done
           done
       - name: cargo fmt --check
         if: runner.os == 'Linux'
@@ -73,6 +75,17 @@ jobs:
         run: |
           cargo clippy --locked --all-targets --features nsh-design -- -D warnings
           cargo test --locked --features nsh-design
+      # The finance catalog through gen-ui's native renderer, without QuickJS.
+      - name: cargo clippy and cargo test of the Rust catalog
+        if: runner.os == 'Linux'
+        run: |
+          cargo clippy --locked -p fin-ui-catalog --all-targets -- -D warnings
+          cargo test --locked -p fin-ui-catalog
+      - name: cargo check for the web
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --locked --workspace --target wasm32-unknown-unknown
 
   catalog:
     name: Finance catalog (gen-ui tag, registration, test kit, gallery and tag consumer)
@@ -117,7 +130,8 @@ jobs:
         working-directory: catalog/test
         run: nsh check
       - name: Catalog checks, Host registration and admission, against the installed gen-ui tag
-        run: node --test catalog/node/*.test.ts
+        working-directory: catalog/node
+        run: npm ci && npm test
       - name: Catalog render checks through gen-ui's renderer, light and dark (nsh test)
         working-directory: catalog/test
         run: nsh test
@@ -129,6 +143,6 @@ jobs:
         run: nsh add --path ../.. --features nsh-design && nsh test
       - name: Install fin-ui/catalog by tag into a clean consumer
         run: sh catalog/consumer/install-by-tag.sh "$RUNNER_TEMP/consumer"
-      - name: Consumer renders a finance component through CatalogRegistry (nsh check, nsh test)
+      - name: Consumer renders a finance component through GenUiSurface (nsh check, nsh test)
         working-directory: ${{ runner.temp }}/consumer/app
         run: nsh check && nsh test

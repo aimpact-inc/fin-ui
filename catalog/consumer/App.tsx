@@ -1,9 +1,8 @@
 import { host, mount, View } from "nsh";
-import { CatalogRegistry, GenUiItem, GenUiRenderer, type ReadResult, type RendererSource } from "nsh-gen-ui";
-import { standardBlockAppearance, standardCatalog, type StandardStrings } from "nsh-gen-ui/standard";
+import { GenUiSurface, HybridCatalogRegistry, type CreateSurfaceMessage, type StandardStringsInput } from "nsh-gen-ui";
 import { financeCatalog } from "fin-ui/catalog";
 
-const STRINGS: StandardStrings = {
+const STRINGS: StandardStringsInput = {
   noValue: "No value",
   aiInterpretation: "AI interpretation",
   dataAsOf: (asOf) => `Data as of ${asOf}`,
@@ -23,31 +22,30 @@ const KPI = {
   items: [{ id: "revenue", label: "Revenue", kind: "amount", value: 125.5 }],
 };
 
-const surface: ReadResult = {
-  kind: "surface",
-  rev: 1,
+const surface: CreateSurfaceMessage = {
+  version: "1.0",
   createSurface: {
-    version: "1.0",
-    createSurface: {
-      surfaceId: "kpi.r1",
-      catalogId: "aimpact-inc/gen-ui/standard/v1",
-      components: [
-        { id: "root", component: "Column", children: ["blk"] },
-        { id: "blk", component: "KpiStrip", "@catalogId": "aimpact-inc/fin-ui/finance/v1", snapshot: { "@path": "/bindings/data" }, title: "Revenue" },
-      ],
-      dataModel: { bindings: { data: KPI }, status: { blk: "ready" }, ui: {} },
-    },
+    surfaceId: "kpi.r1",
+    catalogId: "aimpact-inc/gen-ui/standard/v1",
+    components: [
+      { id: "root", component: "Column", children: ["blk"] },
+      { id: "blk", component: "KpiStrip", "@catalogId": "aimpact-inc/fin-ui/finance/v1", snapshot: { "@path": "/bindings/data" }, title: "Revenue" },
+    ],
+    dataModel: { bindings: { data: KPI }, status: { blk: "ready" }, ui: {} },
   },
 };
 
-const source: RendererSource = { read: async () => surface, act: async () => {}, retryBlock: async () => {} };
-const registry = new CatalogRegistry();
-registry.register(standardCatalog({ strings: STRINGS, openLink: () => {} }));
-registry.register(financeCatalog({ strings: STRINGS, locale: "en" }));
-const renderer = new GenUiRenderer({ registry, source, profile: true, diagnostics: (d) => host.post("diagnostic", d) });
+const registry = new HybridCatalogRegistry().registerLeafCatalog(financeCatalog({ strings: STRINGS, locale: "en" }));
 
 mount(() => (
   <View class="flex-1 p-4">
-    <GenUiItem renderer={renderer} botId="bot" itemKey="kpi" projection={() => ({ rev: 1, acceptedActions: [] })} appearance={standardBlockAppearance(STRINGS)} />
+    <GenUiSurface
+      botId="bot"
+      itemKey="kpi"
+      surface={surface}
+      catalogRegistry={registry}
+      strings={STRINGS}
+      onDiagnostic={(d) => host.post("diagnostic", d)}
+    />
   </View>
 ));

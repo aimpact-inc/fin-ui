@@ -1,0 +1,34 @@
+[package]
+name = "fin-ui-catalog"
+version = "0.5.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "fin-ui's finance catalog for gen-ui's native renderer (gen-ui-nsh), in Rust"
+repository = "https://github.com/aimpact-inc/fin-ui"
+keywords = ["nshm", "nsh", "finance", "a2ui", "generative-ui"]
+categories = ["gui", "finance"]
+include = ["/Cargo.toml", "/catalog.json", "/rust/lib.rs"]
+
+# The manifest sits beside catalog.json, so the package carries the wire contract itself and no copy of it.
+[lib]
+path = "rust/lib.rs"
+
+[[test]]
+name = "surface"
+path = "rust/tests/surface.rs"
+
+[features]
+# fin-ui's own feature: its generic primitives drawn with nsh-design's recipes.
+nsh-design = ["fin-ui/nsh-design"]
+
+[dependencies]
+fin-ui = { path = "..", version = "0.5.0" }
+gen-ui-nsh = "0.4"
+nsh-core = "0.9"
+serde_json = "1"
+
+# The headless engine does not build for the web.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+nsh-base = { version = "0.9", default-features = false }
+nsh-engine = { version = "0.9", default-features = false }
+nsh-testing = { version = "0.9", default-features = false }
