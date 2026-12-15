@@ -74,21 +74,47 @@ the other finance-specific parts are fin-ui's own either way.
 
 ### Finance catalog for gen-ui
 
-`fin-ui/catalog` exports `financeCatalog`, the NSH implementation of fin-ui's A2UI v1.0 finance catalog
-(`aimpact-inc/fin-ui/finance/v1`) for gen-ui's `CatalogRegistry`. It ships only through the GitHub tag, with
-`nsh-gen-ui` `v0.2.0` as its dependency; the crates.io crate carries the Rust components alone:
+fin-ui's A2UI v1.0 finance catalog (`aimpact-inc/fin-ui/finance/v1`) draws through
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.4, from Rust or from TSX. Both ship through the GitHub repository; the
+crates.io crate carries the components alone and does not depend on gen-ui. The tags up to `v0.5.0` hold the catalog for
+gen-ui 0.2.
 
-```sh
-nsh add github:aimpact-inc/fin-ui --tag v0.5.0
+A Rust app registers the `fin-ui-catalog` crate (`catalog/rust`) with `gen-ui-nsh`, without JS:
+
+```toml
+fin-ui-catalog = { git = "https://github.com/aimpact-inc/fin-ui" }
+gen-ui-nsh = "0.4"
 ```
+
+```rust
+use fin_ui_catalog::{FinanceCatalogOptions, finance_catalog, finance_catalog_definition};
+use gen_ui_nsh::{CatalogRegistryHandle, gen_ui_surface};
+
+let registry = CatalogRegistryHandle::with_standard();
+registry.with_mut(|r| {
+    r.register_native_catalog(finance_catalog_definition(), finance_catalog(FinanceCatalogOptions::default()))
+})?;
+gen_ui_surface().catalog_registry_id(Some(registry.id()))
+```
+
+`FinanceCatalogOptions` sets the locale, the price convention and the event links that may open; the surface supplies
+the strings and the card class. To switch them, register the catalog with the new options in a second registry and give
+the surface its ID. A snapshot that does not decode draws the block's failed line and emits a `snapshot_invalid`
+diagnostic.
+
+A TSX app registers `fin-ui/catalog` as a leaf catalog:
 
 ```tsx
-import { CatalogRegistry } from "nsh-gen-ui";
+import { GenUiSurface, HybridCatalogRegistry } from "nsh-gen-ui";
 import { financeCatalog } from "fin-ui/catalog";
 
-const registry = new CatalogRegistry();
-registry.register(financeCatalog({ strings, locale: "en" }));
+const registry = new HybridCatalogRegistry().registerLeafCatalog(financeCatalog({ strings, locale: "en" }));
+<GenUiSurface botId={botId} itemKey={itemKey} surface={surface} catalogRegistry={registry} strings={strings} />
 ```
+
+An option given as a getter over a signal (`get locale() { return locale(); }`) switches the cards on screen. A snapshot
+that does not decode draws the surface's `renderFallback` in its block. Event links open through `openLink`, for the
+origins in `allowedOrigins`.
 
 The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-spec` on npm, below.
 
@@ -100,7 +126,7 @@ An app that already uses [NSH Design](https://github.com/aimpact-inc/nsh-design)
 import { cardVariants } from "nsh-design";
 
 const cardClass = cardVariants({ size: "sm", variant: "muted" });
-registry.register(financeCatalog({ strings, locale: "en", cardClass }));
+registry.registerLeafCatalog(financeCatalog({ strings, locale: "en", cardClass }));
 ```
 
 Omit `cardClass` for the built-in appearance. The host owns this class string. Keep it out of

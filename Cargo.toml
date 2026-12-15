@@ -10,8 +10,9 @@ keywords = ["nshm", "nsh", "finance", "chart", "fintech"]
 categories = ["visualization", "gui", "finance"]
 include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
 
-# Its own workspace: fin-ui is a standalone crate.
+# fin-ui is a standalone crate. The catalog is a crate of its own, so that only it depends on gen-ui.
 [workspace]
+members = ["catalog"]
 
 [features]
 # Draws base's card, badge and segmented control with the app's nsh-design recipes.

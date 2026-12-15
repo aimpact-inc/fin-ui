@@ -1,23 +1,23 @@
-import type { StandardStrings } from "nsh-gen-ui/standard";
+import type { StandardStringsInput } from "nsh-gen-ui/standard";
 import { FIXTURES } from "../../examples/gallery/fixtures.ts";
 
-export const STRINGS: StandardStrings = {
+export const STRINGS = {
   noValue: "No value",
   aiInterpretation: "AI interpretation",
-  dataAsOf: (asOf) => `Data as of ${asOf}`,
+  dataAsOf: (asOf: string) => `Data as of ${asOf}`,
   status: { ready: "Ready", partial: "Partial", empty: "No data", degraded: "Degraded", failed: "Failed" },
   blockFailed: "This block could not be loaded",
   blockDegraded: "Part of this data is missing",
   retry: "Retry",
   cancel: "Cancel",
   upgradeRequired: "Update the app to view this content",
-};
+} satisfies StandardStringsInput;
 
 export interface Item {
   readonly component: string;
   readonly props: Record<string, unknown>;
   readonly snapshot: Record<string, any>;
-  readonly status: "ready" | "degraded" | "failed";
+  readonly status: "ready" | "degraded" | "failed" | "broken";
 }
 
 const pascal = (wire: string) => wire.split("_").map((w) => w[0]!.toUpperCase() + w.slice(1)).join("");
@@ -49,6 +49,8 @@ export const ITEMS: Readonly<Record<string, Item>> = {
   kpi_pending: { ...kpi, snapshot: { ...blank, missingReasons: { "/items/0/value": "pending" } } },
   kpi_degraded: { ...kpi, status: "degraded" },
   kpi_failed: { ...kpi, status: "failed" },
+  /** fin-ui's card refuses a snapshot its spec type does not decode: the host's fallback draws instead. */
+  kpi_broken: { ...kpi, snapshot: { ...kpi.snapshot, items: "not a list" }, status: "broken" },
   /** The adapter derives degraded from a trailing null; the legend's change since the first date is then blank. */
   trend_missing: { ...trend, snapshot: trailing, status: "degraded" },
   /** The Bot names a metric the snapshot does not declare: the card draws only declared metrics. */

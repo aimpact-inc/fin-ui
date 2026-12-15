@@ -73,21 +73,42 @@ nsh add fin-ui --features nsh-design
 
 ### gen-ui 金融 catalog
 
-`fin-ui/catalog` 导出 `financeCatalog`，即 fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）给
-gen-ui `CatalogRegistry` 用的 NSH 实现。它只通过 GitHub tag 安装，依赖 `nsh-gen-ui` `v0.2.0`；crates.io 上的 crate 只含 Rust
-组件：
+fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）通过
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.4 渲染，Rust 和 TSX 应用都能注册。两种实现都从 GitHub 仓库安装；crates.io
+上的 crate 只含组件，不依赖 gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 
-```sh
-nsh add github:aimpact-inc/fin-ui --tag v0.5.0
+Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
+
+```toml
+fin-ui-catalog = { git = "https://github.com/aimpact-inc/fin-ui" }
+gen-ui-nsh = "0.4"
 ```
+
+```rust
+use fin_ui_catalog::{FinanceCatalogOptions, Locale, finance_catalog, finance_catalog_definition};
+use gen_ui_nsh::{CatalogRegistryHandle, gen_ui_surface};
+
+let options = FinanceCatalogOptions { locale: Locale::ZhHans, ..Default::default() };
+let registry = CatalogRegistryHandle::with_standard();
+registry.with_mut(|r| r.register_native_catalog(finance_catalog_definition(), finance_catalog(options)))?;
+gen_ui_surface().catalog_registry_id(Some(registry.id()))
+```
+
+`FinanceCatalogOptions` 决定语言、涨跌色约定和可以打开的事件链接，文案和卡片 class 由 surface 提供。要切换时，用新选项在另一个
+registry 里注册，再把它的 ID 交给 surface。snapshot 解码失败的 block 显示失败状态，并发出 `snapshot_invalid` 诊断。
+
+TSX 应用把 `fin-ui/catalog` 注册为 leaf catalog：
 
 ```tsx
-import { CatalogRegistry } from "nsh-gen-ui";
+import { GenUiSurface, HybridCatalogRegistry } from "nsh-gen-ui";
 import { financeCatalog } from "fin-ui/catalog";
 
-const registry = new CatalogRegistry();
-registry.register(financeCatalog({ strings, locale: "zh-Hans" }));
+const registry = new HybridCatalogRegistry().registerLeafCatalog(financeCatalog({ strings, locale: "zh-Hans" }));
+<GenUiSurface botId={botId} itemKey={itemKey} surface={surface} catalogRegistry={registry} strings={strings} />
 ```
+
+选项写成读取 signal 的 getter（`get locale() { return locale(); }`）时，屏幕上的卡片会跟着切换。snapshot 解码失败的 block 显示
+surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allowedOrigins` 里的来源。
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
