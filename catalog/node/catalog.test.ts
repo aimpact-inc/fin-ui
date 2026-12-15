@@ -1,6 +1,6 @@
-// The finance catalog against gen-ui at the tag catalog/gen-ui.json pins: the test kit's catalog checks, read from the
-// copy NSH installs for catalog/test (run `nsh check` there first), and Host registration (ADR-068 D3.1) and admission
-// of model submissions with the npm package of the same version.
+// The finance catalog against gen-ui at the release catalog/gen-ui.json pins: the test kit's catalog checks, read from
+// the crates.io package NSH installs for catalog/test (run `nsh check` there first), and Host registration (ADR-068
+// D3.1) and admission of model submissions with the matching npm package.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -16,16 +16,19 @@ import { FINANCE_CATALOG_ID, financeAdapters } from "../../packages/fin-ui-spec/
 const json = (path: string | URL) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const pin = json("../gen-ui.json");
 const locked = json("../test/nsh.lock").packages.find((p: { name: string }) => p.name === "nsh-gen-ui");
-// NSH installs a tagged nshm once per machine, under $NSH_HOME/nshms at the lock's `dir`.
+// NSH installs a crates.io nshm once per machine, under $NSH_HOME/nshms at the lock's `dir`.
 const genUi = pathToFileURL(join(process.env.NSH_HOME ?? join(homedir(), ".nsh"), "nshms", locked.dir, "/"));
 const { checkVisibleWhenCopy } = await import(new URL("testkit/catalog-checks.ts", genUi).href);
 const catalog = json("../catalog.json");
 const standard = json(new URL("catalogs/standard/catalog.json", genUi));
 
-test("NSH resolves gen-ui to the pinned tag and commit", () => {
-  assert.equal(json("../../nsh.json").dependencies["nsh-gen-ui"].tag, pin.tag);
-  assert.deepEqual([locked.source, locked.commit], [`git+${pin.repository}?tag=${pin.tag}`, pin.commit]);
-  assert.equal(`v${json("package.json").dependencies["@aimpact-inc/gen-ui-host"]}`, pin.tag);
+test("NSH resolves gen-ui to the pinned crates.io release and matching Host version", () => {
+  assert.deepEqual(json("../../nsh.json").dependencies["nsh-gen-ui"], { version: `^${pin.version}` });
+  assert.deepEqual(
+    [locked.source, locked.version, locked.checksum],
+    ["crates.io", pin.version, pin.checksum],
+  );
+  assert.equal(json("package.json").dependencies["@aimpact-inc/gen-ui-host"], pin.hostVersion);
 });
 
 const KPI = {

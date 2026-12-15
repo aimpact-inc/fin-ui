@@ -26,6 +26,10 @@ async function tokens(app: App) {
   return app.host.posts().slice(before).findLast((p) => p.name === "tokens")!.data as Record<string, string>;
 }
 
+const diagnostics = (app: App) =>
+  app.host.posts().filter((p) => p.name === "diagnostic").map((p) => p.data as Record<string, unknown>);
+const unexpectedDiagnostics = (app: App) => diagnostics(app).filter((d) => d.surfaceId !== "kpi_broken.r1");
+
 describe("finance catalog through gen-ui's renderer", () => {
   for (const scheme of SCHEMES) {
     test("switching brands preserves price direction and narrative styling in " + scheme, async () => {
@@ -45,7 +49,7 @@ describe("finance catalog through gen-ui's renderer", () => {
       await app.host.send("restore");
       await app.waitUntil(() => surface("KpiStrip") === initial.muted);
       expect(await tokens(app)).toEqual(initial);
-      expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
+      expect(unexpectedDiagnostics(app)).toEqual([]);
     });
 
     for (const useDesign of [false, true]) {
@@ -57,14 +61,14 @@ describe("finance catalog through gen-ui's renderer", () => {
           expect(app.viewStyle(block(itemKey))?.backgroundColor).toBe(useDesign ? theme.muted : theme.card);
           expect(app.shows(block(itemKey) + "-title")).toBe(true);
         }
-        expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
+        expect(unexpectedDiagnostics(app)).toEqual([]);
       });
     }
   }
 
   test("every component draws its bound snapshot, with the subject from the snapshot", async () => {
     const app = await openApp("light");
-    expect(app.host.posts().filter((p) => p.name === "diagnostic")).toEqual([]);
+    expect(unexpectedDiagnostics(app)).toEqual([]);
     for (const [itemKey, item] of Object.entries(ITEMS)) {
       if (item.status === "failed" || item.status === "broken") continue;
       expect([itemKey, app.shows(block(itemKey))]).toEqual([itemKey, true]);
@@ -94,6 +98,23 @@ describe("finance catalog through gen-ui's renderer", () => {
     expect(app.texts().filter((t) => t.startsWith("KpiStrip: ")).length).toBe(1);
     expect(app.shows(`id:fallback-a2ui-kpi_broken-blk`)).toBe(true);
     expect(app.shows(block("KpiStrip"))).toBe(true);
+    expect(
+      diagnostics(app).map(({ kind, surfaceId, componentId, componentType, code }) => ({
+        kind,
+        surfaceId,
+        componentId,
+        componentType,
+        code,
+      })),
+    ).toEqual([
+      {
+        kind: "a2ui_error",
+        surfaceId: "kpi_broken.r1",
+        componentId: "blk",
+        componentType: "KpiStrip",
+        code: "COMPONENT_ERROR",
+      },
+    ]);
   });
 
   test("an event's link reaches the host", async () => {

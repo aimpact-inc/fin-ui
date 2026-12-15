@@ -19,6 +19,7 @@
 //! "Data as of" come from the snapshot. The surface supplies the strings and the card's class.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
 pub use fin_ui::base::{Locale, PriceConvention};
@@ -38,8 +39,7 @@ use fin_ui::charts::finance::{
     relative_trend_chart, statement_chart,
 };
 use gen_ui_nsh::{
-    DiagnosticKind, NativeComponentRenderer, NativeRenderContext, SurfaceDiagnosticEvent,
-    apply_accessibility, resolve_data_as_of,
+    NativeComponentRenderer, NativeRenderContext, apply_accessibility, resolve_data_as_of,
 };
 use nsh_core::element::{JsValue, PropError, from_json};
 use nsh_core::prelude::*;
@@ -55,25 +55,17 @@ pub fn finance_catalog_definition() -> &'static Value {
     &DEFINITION
 }
 
-/// The links of events an app lets a reader open.
-#[derive(Clone)]
-pub struct EventLinks {
-    /// The `https` origins that may open (`https://example.com`). Any other link reads as plain text.
-    pub allowed_origins: Vec<SharedString>,
-    /// Opens a pressed link. The app checks the URL again.
-    pub open: Arc<dyn Fn(&str) + Send + Sync>,
-}
-
 /// What the app decides for every finance component. To change it, register the catalog with the new options in a
 /// registry of its own and give the surface that registry's ID.
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FinanceCatalogOptions {
     /// The language fin-ui writes figures and its own labels in.
     pub locale: Locale,
     /// Which color a rise takes; the locale's by default.
     pub convention: Option<PriceConvention>,
-    /// The event links that open; none by default.
-    pub links: Option<EventLinks>,
+    /// The `https` origins whose event links may open (`https://example.com`). Any other link reads as plain text;
+    /// pressed links reach the surface's `on_open_link`.
+    pub allowed_origins: Vec<SharedString>,
 }
 
 /// The renderer of every component of [`finance_catalog_definition`], for
@@ -230,16 +222,15 @@ const BODIES: [(&str, Body); 13] = [
         let s: EventTimelineSnapshot = snapshot(ctx)?;
         let subject = s.subject.clone();
         let card = event_timeline_card().snapshot(s).locale(o.locale);
-        match o.links.clone() {
-            None => Drawn::new(subject, card),
-            Some(EventLinks {
-                allowed_origins,
-                open,
-            }) => Drawn::new(
+        if o.allowed_origins.is_empty() {
+            Drawn::new(subject, card)
+        } else {
+            let open_link = Rc::clone(&ctx.open_link);
+            Drawn::new(
                 subject,
-                card.allowed_origins(allowed_origins)
-                    .on_open_link(move |url: &SharedString| open(url)),
-            ),
+                card.allowed_origins(o.allowed_origins.clone())
+                    .on_open_link(move |url: &SharedString| open_link(url)),
+            )
         }
     }),
     ("ChangeList", |ctx, o| {
@@ -284,7 +275,14 @@ fn line(ctx: &NativeRenderContext<'_>, name: &str, content: String, class: &'sta
 }
 
 /// The card of one block. The app's `cardClass`, else its recipe's, replaces fin-ui's own surface.
-fn block(ctx: &NativeRenderContext<'_>, body: Body, options: &FinanceCatalogOptions) -> AnyElement {
+/// A snapshot or prop that does not decode returns `Err` so `gen-ui-nsh` draws the surface's component fallback
+/// (`render_fallback` or the default failed block) and emits a `COMPONENT_ERROR` diagnostic.
+fn block(
+    ctx: &NativeRenderContext<'_>,
+    body: Body,
+    options: &FinanceCatalogOptions,
+) -> Result<AnyElement, String> {
+    let drawn = body(ctx, options).map_err(|error| error.0)?;
     let (card_class, recipe) = (ctx.card_class, ctx.design_recipe);
     let frame = view()
         .test_id(ctx.test_id)
@@ -300,25 +298,6 @@ fn block(ctx: &NativeRenderContext<'_>, body: Body, options: &FinanceCatalogOpti
             line(ctx, "title", title.to_owned(), class)
         }));
     let frame = apply_accessibility(frame, ctx.accessibility, None);
-    let drawn = match body(ctx, options) {
-        Ok(drawn) => drawn,
-        Err(error) => {
-            (ctx.emit_diagnostic)(SurfaceDiagnosticEvent {
-                kind: DiagnosticKind::A2uiError,
-                surface_id: Some(ctx.surface_id.to_owned().into()),
-                component_id: Some(ctx.component_id.to_owned().into()),
-                component_type: Some(ctx.component_type.to_owned().into()),
-                code: Some(SharedString::new_static("snapshot_invalid")),
-                message: Some(error.0.into()),
-                ..SurfaceDiagnosticEvent::default()
-            });
-            // A panic would reach the surface's fallback slot, but it ends the page on the web (`panic = "abort"`).
-            let failed = format!("⚠ {}", ctx.strings.block_failed);
-            return frame
-                .child(line(ctx, "failed", failed, MUTED))
-                .into_element();
-        }
-    };
     let subject = drawn
         .subject
         .map(|s| line(ctx, "subject", format!("{} · {}", s.name, s.code), MUTED));
@@ -331,9 +310,9 @@ fn block(ctx: &NativeRenderContext<'_>, body: Body, options: &FinanceCatalogOpti
         .and_then(Value::as_str)
         .and_then(|pointer| resolve_data_as_of(&ctx.props["snapshot"], pointer))
         .map(|date| line(ctx, "as-of", ctx.strings.format_data_as_of(&date), MUTED));
-    frame
+    Ok(frame
         .children(subject)
         .child(drawn.card)
         .children(as_of)
-        .into_element()
+        .into_element())
 }

@@ -125,11 +125,11 @@ jobs:
             target/nsh
           key: nsh-linux-v0.9.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'nsh.json', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
           restore-keys: nsh-linux-v0.9.0-
-      # The root nsh.json requires gen-ui by tag; catalog/test/nsh.lock pins the commit catalog/gen-ui.json names.
-      - name: Type check the catalog implementation and its test app, installing gen-ui at the tag (nsh check)
+      # The root nsh.json requires nsh-gen-ui from crates.io; catalog/test/nsh.lock pins the version and checksum catalog/gen-ui.json names.
+      - name: Type check the catalog implementation and its test app, installing nsh-gen-ui from crates.io (nsh check)
         working-directory: catalog/test
         run: nsh check
-      - name: Catalog checks, Host registration and admission, against the installed gen-ui tag
+      - name: Catalog checks, Host registration and admission, against the pinned gen-ui release
         working-directory: catalog/node
         run: npm ci && npm test
       - name: Catalog render checks through gen-ui's renderer, light and dark (nsh test)

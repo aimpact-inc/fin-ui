@@ -4,10 +4,12 @@
 use std::sync::{Arc, Mutex};
 
 use fin_ui_catalog::{
-    EventLinks, FinanceCatalogOptions, Locale, PriceConvention, finance_catalog,
-    finance_catalog_definition,
+    FinanceCatalogOptions, Locale, PriceConvention, finance_catalog, finance_catalog_definition,
 };
-use gen_ui_nsh::{CatalogRegistryHandle, SurfaceDiagnosticEvent, gen_ui_surface};
+use gen_ui_nsh::{
+    CatalogRegistryHandle, ComponentFallbackProps, DiagnosticKind, SurfaceDiagnosticEvent,
+    SurfaceOpenLinkEvent, gen_ui_surface,
+};
 use nsh_base::button;
 use nsh_core::element::EngineContext;
 use nsh_core::prelude::*;
@@ -72,21 +74,16 @@ struct Harness {
     english: CatalogRegistryHandle,
     chinese: CatalogRegistryHandle,
     diagnostics: Arc<Mutex<Vec<SurfaceDiagnosticEvent>>>,
-    opened: Arc<Mutex<Vec<String>>>,
+    opened: Arc<Mutex<Vec<SurfaceOpenLinkEvent>>>,
 }
 
 impl Harness {
     fn new(surface: Value) -> Self {
-        let opened = Arc::new(Mutex::new(Vec::new()));
         let registry = |locale, convention| {
-            let opened = Arc::clone(&opened);
             let options = FinanceCatalogOptions {
                 locale,
                 convention,
-                links: Some(EventLinks {
-                    allowed_origins: vec![ORIGIN.into()],
-                    open: Arc::new(move |url| opened.lock().expect("opened").push(url.to_owned())),
-                }),
+                allowed_origins: vec![ORIGIN.into()],
             };
             let handle = CatalogRegistryHandle::with_standard();
             handle
@@ -104,7 +101,7 @@ impl Harness {
             english: registry(Locale::En, None),
             chinese: registry(Locale::ZhHans, Some(PriceConvention::GreenUp)),
             diagnostics: Arc::default(),
-            opened,
+            opened: Arc::default(),
         }
     }
 
@@ -128,6 +125,7 @@ impl Component for App {
         let harness = engine_context::<Harness>().expect("a harness");
         let (english, chinese) = (harness.english.id(), harness.chinese.id());
         let diagnostics = Arc::clone(&harness.diagnostics);
+        let opened = Arc::clone(&harness.opened);
         let (in_chinese, own_class) = (signal(false), signal(false));
         view()
             .child(
@@ -155,6 +153,16 @@ impl Component for App {
                         })
                     })
                     .card_class(move || own_class.get().then(|| "p-[33px]".into()))
+                    .render_fallback(|fb: &ComponentFallbackProps| {
+                        text(SharedString::from(format!(
+                            "{}: {}",
+                            fb.component_type, fb.error
+                        )))
+                        .test_id(&format!("fallback-{}", fb.test_id))
+                    })
+                    .on_open_link(move |ev: &SurfaceOpenLinkEvent| {
+                        opened.lock().expect("opened").push(ev.clone())
+                    })
                     .on_diagnostic(move |d: &SurfaceDiagnosticEvent| {
                         diagnostics.lock().expect("diagnostics").push(d.clone())
                     }),
@@ -206,10 +214,17 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
 
     app.press("text:Announcement on HKEXnews")
         .expect("press an event's link");
-    assert_eq!(
-        *harness.opened.lock().expect("opened"),
-        [format!("{ORIGIN}/index.htm")]
-    );
+    {
+        let opened = harness.opened.lock().expect("opened");
+        let urls: Vec<_> = opened
+            .iter()
+            .map(|ev| (ev.component_id.as_str(), ev.url.as_str()))
+            .collect();
+        assert_eq!(
+            urls,
+            [("EventTimeline", format!("{ORIGIN}/index.htm").as_str())]
+        );
+    }
 
     let event = |label: &str| format!("{} >> text:{label}", block("EventTimeline"));
     assert!(shows(&app, event("Dividend")));
@@ -239,20 +254,48 @@ fn a_snapshot_that_does_not_decode_fails_its_own_block_only() {
     }
     let harness = Harness::new(surface(&samples));
     let mut app = harness.start();
-    let failed = format!(
-        "{} >> text:⚠ This block could not be loaded",
-        block("KpiStrip")
-    );
-    app.wait_for(&failed).expect("the block says it failed");
+    let fallback = "id:fallback-a2ui-finance-KpiStrip";
+    app.wait_for(fallback)
+        .expect("the surface draws its component fallback");
     assert_eq!(
-        app.screen().count("text:⚠ This block could not be loaded"),
-        Ok(1)
+        app.screen()
+            .texts()
+            .iter()
+            .filter(|t| t.starts_with("KpiStrip: "))
+            .count(),
+        1
+    );
+    assert_eq!(app.screen().count(fallback), Ok(1));
+    assert!(
+        !app.screen()
+            .matches(&block("KpiStrip"))
+            .expect("a selector")
+    );
+    assert!(
+        app.screen()
+            .matches(&block("ValuationSensitivity"))
+            .expect("a selector")
     );
 
     let diagnostics = harness.diagnostics.lock().expect("diagnostics");
     let reported: Vec<_> = diagnostics
         .iter()
-        .map(|d| (d.component_id.as_deref(), d.code.as_deref()))
+        .map(|d| {
+            (
+                d.kind,
+                d.component_id.as_deref(),
+                d.component_type.as_deref(),
+                d.code.as_deref(),
+            )
+        })
         .collect();
-    assert_eq!(reported, [(Some("KpiStrip"), Some("snapshot_invalid"))]);
+    assert_eq!(
+        reported,
+        [(
+            DiagnosticKind::A2uiError,
+            Some("KpiStrip"),
+            Some("KpiStrip"),
+            Some("COMPONENT_ERROR")
+        )]
+    );
 }
