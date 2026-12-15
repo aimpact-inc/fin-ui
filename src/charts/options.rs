@@ -139,19 +139,22 @@ const BY_STRIKE: usize = 0;
 #[component]
 pub fn VolSmile(props: VolSmileProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let mode = signal(BY_STRIKE);
-    dynamic(move || {
+    let switch = dynamic(move || {
+        let w = option_labels(props.locale.get());
+        segmented(
+            [w.by_strike, w.by_expiry]
+                .into_iter()
+                .map(SharedString::from)
+                .enumerate(),
+            mode,
+        )
+    });
+    let body = dynamic(move || {
         let locale = props.locale.get();
         let w = option_labels(locale);
         props.snapshot.with(|s| {
             let pct = move |v: f64| percent_text(Some((v * 10.0).round() / 10.0), locale);
-            let switch = segmented(
-                [w.by_strike, w.by_expiry]
-                    .into_iter()
-                    .map(SharedString::from)
-                    .enumerate(),
-                mode,
-            );
-            let body = if mode.get() == BY_STRIKE {
+            if mode.get() == BY_STRIKE {
                 let all: Vec<f64> = s
                     .curves
                     .iter()
@@ -325,14 +328,13 @@ pub fn VolSmile(props: VolSmileProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                             ),
                     )
                     .into_element()
-            };
-            view()
-                .app_class(cls("gap-2"))
-                .child(view().app_class(cls("flex-row")).child(switch))
-                .child(body)
-                .into_element()
+            }
         })
-    })
+    });
+    view()
+        .app_class(cls("gap-2"))
+        .child(view().app_class(cls("flex-row")).child(switch))
+        .child(body)
 }
 
 const OPEN_INTEREST: usize = 0;
@@ -343,7 +345,32 @@ const OPEN_INTEREST: usize = 0;
 pub fn OpenInterest(props: OpenInterestProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let expiry = signal(0usize);
     let metric = signal(OPEN_INTEREST);
-    dynamic(move || {
+    let switches = dynamic(move || {
+        let locale = props.locale.get();
+        let w = option_labels(locale);
+        props.snapshot.with(|s| {
+            (!s.expiries.is_empty()).then(|| {
+                view()
+                    .app_class(cls("flex-row flex-wrap items-center gap-3"))
+                    .child(segmented(
+                        s.expiries
+                            .iter()
+                            .enumerate()
+                            .map(|(i, e)| (i, expiry_label(&e.date, e.days, locale))),
+                        expiry,
+                    ))
+                    .child(view().app_class(cls("flex-1")))
+                    .child(segmented(
+                        [w.open_interest, w.volume]
+                            .into_iter()
+                            .map(SharedString::from)
+                            .enumerate(),
+                        metric,
+                    ))
+            })
+        })
+    });
+    let chart = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = option_labels(locale);
@@ -402,25 +429,6 @@ pub fn OpenInterest(props: OpenInterestProps, _cx: Scope<NoEvent>) -> impl IntoE
                 .app_class(cls("gap-2"))
                 .child(
                     view()
-                        .app_class(cls("flex-row flex-wrap items-center gap-3"))
-                        .child(segmented(
-                            s.expiries
-                                .iter()
-                                .enumerate()
-                                .map(|(i, e)| (i, expiry_label(&e.date, e.days, locale))),
-                            expiry,
-                        ))
-                        .child(view().app_class(cls("flex-1")))
-                        .child(segmented(
-                            [w.open_interest, w.volume]
-                                .into_iter()
-                                .map(SharedString::from)
-                                .enumerate(),
-                            metric,
-                        )),
-                )
-                .child(
-                    view()
                         .app_class(cls("flex-row flex-wrap items-center gap-x-3 gap-y-1"))
                         .child(swatch(&up, w.calls))
                         .child(swatch(&down, w.puts))
@@ -471,7 +479,8 @@ pub fn OpenInterest(props: OpenInterestProps, _cx: Scope<NoEvent>) -> impl IntoE
                 )
                 .into_element()
         })
-    })
+    });
+    view().app_class(cls("gap-2")).child(switches).child(chart)
 }
 
 fn swatch(token: &str, label: &'static str) -> View {

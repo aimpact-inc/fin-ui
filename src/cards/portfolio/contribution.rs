@@ -135,27 +135,28 @@ fn period(
 #[component]
 pub fn Contribution(props: ContributionProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let selected = signal(0usize);
-    dynamic(move || {
+    let switch = dynamic(move || {
+        props.snapshot.with(|s| {
+            (s.periods.len() > 1).then(|| {
+                segmented(
+                    s.periods.iter().map(|p| p.label.clone()).enumerate(),
+                    selected,
+                )
+            })
+        })
+    });
+    let shown = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         props.snapshot.with(|s| {
             let at = selected.get().min(s.periods.len().saturating_sub(1));
             let limit = s.limit.unwrap_or(7) as usize;
-            view()
-                .app_class(cls("gap-3"))
-                .children((s.periods.len() > 1).then(|| {
-                    segmented(
-                        s.periods.iter().map(|p| p.label.clone()).enumerate(),
-                        selected,
-                    )
-                }))
-                .children(
-                    s.periods
-                        .get(at)
-                        .map(|p| period(p, limit, locale, convention)),
-                )
+            s.periods
+                .get(at)
+                .map(|p| period(p, limit, locale, convention))
         })
-    })
+    });
+    view().app_class(cls("gap-3")).child(switch).child(shown)
 }
 
 #[cfg(test)]

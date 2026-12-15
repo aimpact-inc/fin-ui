@@ -211,6 +211,13 @@ pub fn FundingRate(props: FundingRateProps, _cx: Scope<NoEvent>) -> impl IntoEle
                     .map(|p| labelled(words.predicted, rate(p, convention, "text-sm font-medium"))),
             )
     });
+    let bases = computed(move || model.with(|m| m.bases.clone()));
+    let switch = dynamic(move || {
+        segmented(
+            bases.get().into_iter().map(SharedString::from).enumerate(),
+            selected,
+        )
+    });
     let history = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
@@ -240,44 +247,33 @@ pub fn FundingRate(props: FundingRateProps, _cx: Scope<NoEvent>) -> impl IntoEle
         );
         let fill =
             |direction: Direction| owned(format!("fill-{}", token(Some(direction), convention)));
-        view()
-            .app_class(cls("gap-3"))
-            .child(segmented(
-                model
-                    .bases
-                    .iter()
-                    .cloned()
-                    .map(SharedString::from)
-                    .enumerate(),
-                selected,
-            ))
-            .children((n > 0).then(|| {
-                plot()
-                    .data(rows)
-                    .x_scale(Some(band(0.25, 0.0, 0.0, None)))
-                    .y_scale(Some(Scale::Linear {
-                        domain: Some([lo - pad, hi + pad]),
-                        reverse: false,
-                    }))
-                    .interactive(false)
-                    .accessibility_label(Some(SharedString::from(words.history)))
-                    .app_class(cls("mr-16 mb-6 h-40"))
-                    .child(grid().ticks(Some(4)).app_class(cls("stroke-border")))
-                    .child(
-                        bar()
-                            .value(key("up"))
-                            .base(BarBase::Value(0.0))
-                            .app_class(fill(Direction::Up)),
-                    )
-                    .child(
-                        bar()
-                            .value(key("down"))
-                            .base(BarBase::Value(0.0))
-                            .app_class(fill(Direction::Down)),
-                    )
-                    .child(right_axis(move |v| basis_text(v, basis, locale)))
-                    .child(date_axis(edge_labels(n, &model.span)))
-            }))
+        (n > 0).then(|| {
+            plot()
+                .data(rows)
+                .x_scale(Some(band(0.25, 0.0, 0.0, None)))
+                .y_scale(Some(Scale::Linear {
+                    domain: Some([lo - pad, hi + pad]),
+                    reverse: false,
+                }))
+                .interactive(false)
+                .accessibility_label(Some(SharedString::from(words.history)))
+                .app_class(cls("mr-16 mb-6 h-40"))
+                .child(grid().ticks(Some(4)).app_class(cls("stroke-border")))
+                .child(
+                    bar()
+                        .value(key("up"))
+                        .base(BarBase::Value(0.0))
+                        .app_class(fill(Direction::Up)),
+                )
+                .child(
+                    bar()
+                        .value(key("down"))
+                        .base(BarBase::Value(0.0))
+                        .app_class(fill(Direction::Down)),
+                )
+                .child(right_axis(move |v| basis_text(v, basis, locale)))
+                .child(date_axis(edge_labels(n, &model.span)))
+        })
     });
     view()
         .app_class(cls("gap-3"))
@@ -289,6 +285,7 @@ pub fn FundingRate(props: FundingRateProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 .child(rates)
                 .child(clock(props)),
         )
+        .child(switch)
         .child(history)
 }
 

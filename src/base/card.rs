@@ -2,6 +2,8 @@
 
 use nsh_core::prelude::*;
 
+use super::look;
+
 /// A card: `title` (and an optional `meta` line beside it, such as the currency), the `body`, and `footnote` (the
 /// data's date, from [`super::Locale::as_of`]) at the bottom. The app's `class` on the component's root adds to it.
 pub fn card(
@@ -16,12 +18,12 @@ pub fn card(
             .children(title.map(|t| {
                 text(t)
                     .role(AccessibilityRole::Header)
-                    .app_class(cls("flex-1 text-sm font-semibold text-card-foreground"))
+                    .app_class(|| Some(format!("flex-1 {}", look::card_title()).into()))
             }))
             .children(meta.map(|m| text(m).app_class(cls("text-xs text-muted-foreground"))))
     });
     view()
-        .app_class(cls("gap-3 rounded-xl border border-border bg-card p-4"))
+        .app_class(|| Some(look::card()))
         .children(head)
         .child(body)
         .child(footnote(footnote_text))

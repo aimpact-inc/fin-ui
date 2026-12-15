@@ -95,7 +95,19 @@ fn change_since_start(values: &[Option<f64>]) -> Vec<Option<f64>> {
 pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     // The window's id, so the choice holds when the history grows or shrinks.
     let chosen = signal(ALL);
-    dynamic(move || {
+    let switch = dynamic(move || {
+        let words = portfolio_labels(props.locale.get());
+        let offered = props.snapshot.with(|s| windows(&s.dates));
+        (offered.len() > 1).then(|| {
+            segmented(
+                offered
+                    .iter()
+                    .map(|(id, _)| (*id, SharedString::from(words.ranges[*id]))),
+                chosen,
+            )
+        })
+    });
+    let chart = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let words = portfolio_labels(locale);
@@ -151,14 +163,6 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
             );
             view()
                 .app_class(cls("gap-2"))
-                .children((offered.len() > 1).then(|| {
-                    segmented(
-                        offered
-                            .iter()
-                            .map(|(id, _)| (*id, SharedString::from(words.ranges[*id]))),
-                        chosen,
-                    )
-                }))
                 .child(
                     view()
                         .app_class(cls("flex-row flex-wrap items-center gap-x-3 gap-y-1"))
@@ -187,7 +191,8 @@ pub fn NavChart(props: NavChartProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                         .child(date_axis(dates)),
                 )
         })
-    })
+    });
+    view().app_class(cls("gap-2")).child(switch).child(chart)
 }
 
 /// The props of [`YieldCurve`].

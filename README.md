@@ -60,6 +60,18 @@ The crate is on crates.io. The API may still change before 1.0.
 nsh add fin-ui
 ```
 
+### NSH Design primitives
+
+The `nsh-design` Cargo feature draws fin-ui's generic primitives (`Card`, `Badge` and the segmented control) with
+[NSH Design](https://github.com/aimpact-inc/nsh-design)'s recipes, so they follow the app's control defaults:
+
+```sh
+nsh add fin-ui --features nsh-design
+```
+
+It is off by default, and the crate then has no dependency on NSH Design. Tables, price colors, missing values, dates and
+the other finance-specific parts are fin-ui's own either way.
+
 ### Finance catalog for gen-ui
 
 `fin-ui/catalog` exports `financeCatalog`, the NSH implementation of fin-ui's A2UI v1.0 finance catalog
@@ -93,7 +105,7 @@ registry.register(financeCatalog({ strings, locale: "en", cardClass }));
 
 Omit `cardClass` for the built-in appearance. The host owns this class string. Keep it out of
 model output and catalog JSON. The renderer keeps the same content, references and test IDs.
-The package has no runtime dependency on NSH Design.
+`cardClass` needs no Cargo feature and adds no dependency on NSH Design.
 
 The [test host](catalog/test/App.tsx) switches between its own manifest and an official
 preset at runtime. Keep the price direction and narrative colors in a separate token map and

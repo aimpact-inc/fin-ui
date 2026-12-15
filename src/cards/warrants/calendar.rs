@@ -100,7 +100,21 @@ fn shade(count: u32, most: u32) -> (&'static str, &'static str) {
 pub fn CalledCalendar(props: CalledCalendarProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     // The latest month first.
     let chosen = signal(props.snapshot.with(|s| s.months.len().saturating_sub(1)));
-    dynamic(move || {
+    let switch = dynamic(move || {
+        let w = warrant_labels(props.locale.get());
+        props.snapshot.with(|s| {
+            (!s.months.is_empty()).then(|| {
+                segmented(
+                    s.months.iter().enumerate().map(|(i, m)| {
+                        let (y, mo) = m.month.split_once('-').unwrap_or((&m.month, "1"));
+                        (i, SharedString::from((w.month)(y, mo)))
+                    }),
+                    chosen,
+                )
+            })
+        })
+    });
+    let calendar = dynamic(move || {
         let locale = props.locale.get();
         let w = warrant_labels(locale);
         props.snapshot.with(|s| {
@@ -109,10 +123,6 @@ pub fn CalledCalendar(props: CalledCalendarProps, _cx: Scope<NoEvent>) -> impl I
             };
             let index = chosen.get().min(last);
             let month = &s.months[index];
-            let options = s.months.iter().enumerate().map(|(i, m)| {
-                let (y, mo) = m.month.split_once('-').unwrap_or((&m.month, "1"));
-                (i, SharedString::from((w.month)(y, mo)))
-            });
             let most = month.days.iter().map(|d| d.count).max().unwrap_or(0);
             let total: u32 = month.days.iter().map(|d| d.count).sum();
             let mut summary = vec![(w.month_total)(total)];
@@ -171,13 +181,13 @@ pub fn CalledCalendar(props: CalledCalendarProps, _cx: Scope<NoEvent>) -> impl I
                 });
             view()
                 .app_class(cls("gap-2"))
-                .child(segmented(options, chosen))
                 .child(text(summary.join(" · ")).app_class(cls("text-xs text-muted-foreground")))
                 .child(head)
                 .children(grid.collect::<Vec<_>>())
                 .into_element()
         })
-    })
+    });
+    view().app_class(cls("gap-2")).child(switch).child(calendar)
 }
 
 #[cfg(test)]

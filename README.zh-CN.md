@@ -60,6 +60,17 @@ crate 发布在 crates.io。1.0 之前 API 仍可能变化。
 nsh add fin-ui
 ```
 
+### NSH Design 基础组件
+
+Cargo feature `nsh-design` 让 fin-ui 的通用基础组件（`Card`、`Badge` 和分段控件）改用
+[NSH Design](https://github.com/aimpact-inc/nsh-design) 的样式，跟随应用的控件默认值：
+
+```sh
+nsh add fin-ui --features nsh-design
+```
+
+默认关闭，此时 crate 不依赖 NSH Design。表格、涨跌色、缺失值、日期等金融部分始终由 fin-ui 自己实现。
+
 ### gen-ui 金融 catalog
 
 `fin-ui/catalog` 导出 `financeCatalog`，即 fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）给

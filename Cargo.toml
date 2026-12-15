@@ -13,10 +13,15 @@ include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
 # Its own workspace: fin-ui is a standalone crate.
 [workspace]
 
+[features]
+# Draws base's card, badge and segmented control with the app's nsh-design recipes.
+nsh-design = ["dep:nsh-design"]
+
 [dependencies]
 # A floor, not a pin: any NSH 0.9.x the app runs.
 nsh-core = "0.9"
 nsh-base = { version = "0.9", default-features = false, features = ["plot"] }
+nsh-design = { version = "0.4", default-features = false, optional = true }
 
 [dev-dependencies]
 # NSH 0.9 generates TypeScript declarations only with this feature; the export tests read them.
