@@ -77,6 +77,7 @@ fn set_measure(host: &dyn JsHost, obj: JsRaw, measure: Measure) -> Result<(), Pr
             "rate"
         }
         Measure::Points => "points",
+        Measure::Bps => "bps",
     };
     host.set_field(obj, "kind", host.new_string(kind)?)?;
     Ok(())
@@ -157,7 +158,7 @@ impl JsValue for Measure {
         types.declare("Measure", |types| {
             let unit = Unit::ts_type(types);
             format!(
-                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"points\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }}\n  | {{ kind: \"rate\"; places: number }};"
+                "export type Measure =\n  | {{ kind: \"amount\"; unit: {unit} }}\n  | {{ kind: \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"points\" | \"bps\"; unit?: never }}\n  | {{ kind: \"price\"; sigDigits: number }}\n  | {{ kind: \"quantity\"; decimals: number }}\n  | {{ kind: \"rate\"; places: number }};"
             )
         })
     }
@@ -182,9 +183,10 @@ impl JsValue for Measure {
                 places: read_digits(value, "places", 0..=100)?,
             },
             "points" => Self::Points,
+            "bps" => Self::Bps,
             _ => {
                 return Err(PropError(format!(
-                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\" | \"rate\" | \"points\", got {kind:?}"
+                    "`kind`: expected one of \"amount\" | \"per_share\" | \"percent\" | \"ratio\" | \"count\" | \"days\" | \"price\" | \"quantity\" | \"rate\" | \"points\" | \"bps\", got {kind:?}"
                 )));
             }
         })

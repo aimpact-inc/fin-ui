@@ -1,6 +1,7 @@
 //! Cards: composed finance cards built from base components and charts. Each card's props are the widget spec a data
 //! tool fills: byok-sdk generates its JSON schema from these types.
 
+pub mod bonds;
 pub mod change_list;
 pub(crate) mod common;
 pub mod crypto_quote;
