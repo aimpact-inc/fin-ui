@@ -28,7 +28,7 @@
     "NOTICE"
   ],
   "dependencies": {
-    "@aimpact-inc/fin-ui-spec": "^0.3.0"
+    "@aimpact-inc/fin-ui-spec": "^0.4.0"
   },
   "scripts": {
     "build": "node build.mjs",
