@@ -75,15 +75,15 @@ the other finance-specific parts are fin-ui's own either way.
 ### Finance catalog for gen-ui
 
 fin-ui's A2UI v1.0 finance catalog (`aimpact-inc/fin-ui/finance/v1`) draws through
-[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.4, from Rust or from TSX. Both ship through the GitHub repository; the
-crates.io crate carries the components alone and does not depend on gen-ui. The tags up to `v0.5.0` hold the catalog for
-gen-ui 0.2.
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.5, from Rust or from TSX. `fin-ui-catalog` ships on crates.io and
+from the GitHub repository; the TSX leaf catalog (`fin-ui/catalog`) installs from GitHub; the crates.io `fin-ui` crate
+carries the components alone and does not depend on gen-ui. The tags up to `v0.5.0` hold the catalog for gen-ui 0.2.
 
 A Rust app registers the `fin-ui-catalog` crate (`catalog/rust`) with `gen-ui-nsh`, without JS:
 
 ```toml
-fin-ui-catalog = { git = "https://github.com/aimpact-inc/fin-ui" }
-gen-ui-nsh = "0.4"
+fin-ui-catalog = "0.6"
+gen-ui-nsh = "0.5.1"
 ```
 
 ```rust
@@ -97,10 +97,10 @@ registry.with_mut(|r| {
 gen_ui_surface().catalog_registry_id(Some(registry.id()))
 ```
 
-`FinanceCatalogOptions` sets the locale, the price convention and the event links that may open; the surface supplies
-the strings and the card class. To switch them, register the catalog with the new options in a second registry and give
-the surface its ID. A snapshot that does not decode draws the block's failed line and emits a `snapshot_invalid`
-diagnostic.
+`FinanceCatalogOptions` sets the locale, the price convention and the event link origins that may open; the surface
+supplies the strings, the card class, `on_open_link` and `render_fallback`. To switch them, register the catalog with
+the new options in a second registry and give the surface its ID. A snapshot that does not decode returns `Err` to the
+surface, which draws `render_fallback` (or the default failed block) and emits a `COMPONENT_ERROR` diagnostic.
 
 A TSX app registers `fin-ui/catalog` as a leaf catalog:
 

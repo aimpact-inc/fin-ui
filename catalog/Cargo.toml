@@ -1,13 +1,13 @@
 [package]
 name = "fin-ui-catalog"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "fin-ui's finance catalog for gen-ui's native renderer (gen-ui-nsh), in Rust"
 repository = "https://github.com/aimpact-inc/fin-ui"
 keywords = ["nshm", "nsh", "finance", "a2ui", "generative-ui"]
 categories = ["gui", "finance"]
-include = ["/Cargo.toml", "/catalog.json", "/rust/lib.rs"]
+include = ["/Cargo.toml", "/LICENSE", "/NOTICE", "/catalog.json", "/rust/lib.rs"]
 
 # The manifest sits beside catalog.json, so the package carries the wire contract itself and no copy of it.
 [lib]
@@ -22,8 +22,8 @@ path = "rust/tests/surface.rs"
 nsh-design = ["fin-ui/nsh-design"]
 
 [dependencies]
-fin-ui = { path = "..", version = "0.5.0" }
-gen-ui-nsh = "0.4"
+fin-ui = { path = "..", version = "0.6.0" }
+gen-ui-nsh = "0.5.1"
 nsh-core = "0.9"
 serde_json = "1"
 

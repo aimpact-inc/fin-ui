@@ -74,14 +74,15 @@ nsh add fin-ui --features nsh-design
 ### gen-ui 金融 catalog
 
 fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）通过
-[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.4 渲染，Rust 和 TSX 应用都能注册。两种实现都从 GitHub 仓库安装；crates.io
-上的 crate 只含组件，不依赖 gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.5 渲染，Rust 和 TSX 应用都能注册。`fin-ui-catalog` 发布在 crates.io 和
+GitHub 仓库，TSX leaf catalog（`fin-ui/catalog`）从 GitHub 仓库安装；crates.io 上的 `fin-ui` crate 只含组件，不依赖
+gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = { git = "https://github.com/aimpact-inc/fin-ui" }
-gen-ui-nsh = "0.4"
+fin-ui-catalog = "0.6"
+gen-ui-nsh = "0.5.1"
 ```
 
 ```rust
@@ -94,8 +95,9 @@ registry.with_mut(|r| r.register_native_catalog(finance_catalog_definition(), fi
 gen_ui_surface().catalog_registry_id(Some(registry.id()))
 ```
 
-`FinanceCatalogOptions` 决定语言、涨跌色约定和可以打开的事件链接，文案和卡片 class 由 surface 提供。要切换时，用新选项在另一个
-registry 里注册，再把它的 ID 交给 surface。snapshot 解码失败的 block 显示失败状态，并发出 `snapshot_invalid` 诊断。
+`FinanceCatalogOptions` 决定语言、涨跌色约定和可以打开的事件链接来源，文案、卡片 class、`on_open_link` 和 `render_fallback`
+由 surface 提供。要切换时，用新选项在另一个 registry 里注册，再把它的 ID 交给 surface。snapshot 解码失败时向 surface 返回 `Err`，由
+surface 绘制 `render_fallback`（或默认失败块）并发出 `COMPONENT_ERROR` 诊断。
 
 TSX 应用把 `fin-ui/catalog` 注册为 leaf catalog：
 
