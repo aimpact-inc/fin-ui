@@ -77,6 +77,9 @@ describe("finance catalog through gen-ui's renderer", () => {
           ? (item.snapshot.companies as { code: string; name: string }[]).find((c) => c.code === item.snapshot.subject)
           : (item.snapshot.subject as { code: string; name: string } | undefined);
       if (subject) expect([itemKey, app.shows(`${block(itemKey)} >> text:${subject.name} · ${subject.code}`)]).toEqual([itemKey, true]);
+      const source = typeof item.snapshot.source === "string" ? `Source: ${item.snapshot.source}` : undefined;
+      expect([itemKey, app.shows(`${block(itemKey)}-source`)]).toEqual([itemKey, source !== undefined]);
+      if (source) expect([itemKey, app.shows(`${block(itemKey)} >> text:${source}`)]).toEqual([itemKey, true]);
     }
   });
 

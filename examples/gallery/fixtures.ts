@@ -2988,7 +2988,8 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
           "kind": "percent",
           "value": null
         }
-      ]
+      ],
+      "source": "HKEX filings"
     }
   },
   "valuation sensitivity": {

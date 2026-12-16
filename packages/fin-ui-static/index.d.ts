@@ -60,6 +60,8 @@ export interface DataTableModel {
   title: string;
   header: DataCell[];
   rows: DataCell[][];
+  /** The line naming where the data is from ("Source: HKEX filings"), when the snapshot names its source. */
+  source?: string;
 }
 
 /** What `init` loads: the package's own module when left out. */

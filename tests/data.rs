@@ -107,11 +107,15 @@ fn table(model: DataTableModel) -> Value {
         }
         output
     };
-    json!({
+    let mut output = json!({
         "title": model.title,
         "header": model.header.into_iter().map(cell).collect::<Vec<_>>(),
         "rows": model.rows.into_iter().map(|row| row.into_iter().map(cell).collect::<Vec<_>>()).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(source) = model.source {
+        output["source"] = json!(source);
+    }
+    output
 }
 
 fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Value {
@@ -1818,6 +1822,9 @@ fn print_kpi_strip_colors_each_change_and_says_why_a_figure_is_blank() {
         r##"fill="#d70015" font-weight="500">{}</text>"##,
         rise.text
     )));
+    // The snapshot names its source: the view ends with the line the screen draws beside its as-of line.
+    assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
+    assert!(zh.contains(">数据来源：HKEX filings</text>"), "{zh}");
 }
 
 #[test]

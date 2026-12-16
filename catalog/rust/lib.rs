@@ -15,13 +15,14 @@
 //! // gen_ui_surface().catalog_registry_id(Some(registry.id()))
 //! ```
 //!
-//! Each component draws its bound snapshot with fin-ui's own card: the title is model text, the subject and
-//! "Data as of" come from the snapshot. The surface supplies the strings and the card's class.
+//! Each component draws its bound snapshot with fin-ui's own card: the title is model text, the subject, "Data as of"
+//! and the source line come from the snapshot. The surface supplies the strings and the card's class.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
+use fin_ui::base::source_text;
 pub use fin_ui::base::{Locale, PriceConvention};
 use fin_ui::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FinanceProps, FinancialTrendSnapshot, KpiSnapshot,
@@ -85,18 +86,24 @@ pub fn finance_catalog(
         .collect()
 }
 
-/// What a component draws of its snapshot: whom the snapshot is about, and fin-ui's card.
+/// What a component draws of its snapshot: whom the snapshot is about, where its data is from, and fin-ui's card.
 type Body = fn(&NativeRenderContext<'_>, &FinanceCatalogOptions) -> Result<Drawn, PropError>;
 
 struct Drawn {
     subject: Option<Subject>,
+    source: Option<SharedString>,
     card: AnyElement,
 }
 
 impl Drawn {
-    fn new(subject: impl Into<Option<Subject>>, card: impl IntoElement) -> Result<Self, PropError> {
+    fn new(
+        subject: impl Into<Option<Subject>>,
+        source: Option<SharedString>,
+        card: impl IntoElement,
+    ) -> Result<Self, PropError> {
         Ok(Self {
             subject: subject.into(),
+            source,
             card: card.into_element(),
         })
     }
@@ -123,6 +130,7 @@ const BODIES: [(&str, Body); 13] = [
         };
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             metric_compare_card()
                 .snapshot(s)
                 .props(props)
@@ -134,6 +142,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: StatementChartSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             statement_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -144,6 +153,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: PriceChartSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             price_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -154,6 +164,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: PriceTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             price_trend_chart()
                 .snapshot(s)
                 .overlay(chosen(ctx, "overlay")?)
@@ -166,6 +177,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: RelativeTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             None,
+            s.source.clone(),
             relative_trend_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -176,6 +188,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: FinancialTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             financial_trend_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -186,6 +199,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: ShareholdingSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             shareholding_card().snapshot(s).locale(o.locale),
         )
     }),
@@ -197,6 +211,7 @@ const BODIES: [(&str, Body); 13] = [
                 code: c.code.clone(),
                 name: c.name.clone(),
             }),
+            s.source.clone(),
             peer_comparison_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -212,6 +227,7 @@ const BODIES: [(&str, Body); 13] = [
         };
         Drawn::new(
             None,
+            s.source.clone(),
             metric_table_card()
                 .snapshot(s)
                 .props(props)
@@ -220,14 +236,15 @@ const BODIES: [(&str, Body); 13] = [
     }),
     ("EventTimeline", |ctx, o| {
         let s: EventTimelineSnapshot = snapshot(ctx)?;
-        let subject = s.subject.clone();
+        let (subject, source) = (s.subject.clone(), s.source.clone());
         let card = event_timeline_card().snapshot(s).locale(o.locale);
         if o.allowed_origins.is_empty() {
-            Drawn::new(subject, card)
+            Drawn::new(subject, source, card)
         } else {
             let open_link = Rc::clone(&ctx.open_link);
             Drawn::new(
                 subject,
+                source,
                 card.allowed_origins(o.allowed_origins.clone())
                     .on_open_link(move |url: &SharedString| open_link(url)),
             )
@@ -237,6 +254,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: ChangeListSnapshot = snapshot(ctx)?;
         Drawn::new(
             None,
+            s.source.clone(),
             change_list_card()
                 .snapshot(s)
                 .locale(o.locale)
@@ -247,6 +265,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: KpiSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             kpi_strip()
                 .snapshot(s)
                 .locale(o.locale)
@@ -257,6 +276,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: ValuationSensitivitySnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             valuation_sensitivity_card()
                 .snapshot(s)
                 .locale(o.locale)
@@ -310,9 +330,13 @@ fn block(
         .and_then(Value::as_str)
         .and_then(|pointer| resolve_data_as_of(&ctx.props["snapshot"], pointer))
         .map(|date| line(ctx, "as-of", ctx.strings.format_data_as_of(&date), MUTED));
+    let source = drawn
+        .source
+        .map(|name| source_text(&name, options.locale).test_id(&format!("{}-source", ctx.test_id)));
     Ok(frame
         .children(subject)
         .child(drawn.card)
         .children(as_of)
+        .children(source)
         .into_element())
 }

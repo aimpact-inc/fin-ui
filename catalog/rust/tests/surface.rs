@@ -200,6 +200,16 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
         let as_of = snapshot["asOf"].as_str().expect("a date");
         let caption = format!("{block} >> text:Data as of {as_of}");
         assert!(shows(&app, caption), "{name}");
+        // The source line follows the snapshot: drawn when it names a source, absent otherwise.
+        let source = snapshot["source"].as_str().map(|s| format!("Source: {s}"));
+        assert_eq!(
+            shows(&app, format!("{block}-source")),
+            source.is_some(),
+            "{name}"
+        );
+        if let Some(source) = source {
+            assert!(shows(&app, format!("{block} >> text:{source}")), "{name}");
+        }
         // A peer comparison names its subject by code among its companies.
         let subject = snapshot["companies"]
             .as_array()

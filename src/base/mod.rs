@@ -19,6 +19,7 @@ mod look;
 mod missing;
 mod palette;
 mod segmented;
+mod source;
 mod table;
 mod weight_bar;
 
@@ -36,5 +37,6 @@ pub use locale::{Locale, PriceConvention};
 pub use missing::{MISSING_VALUE_TEST_ID, missing_value};
 pub use palette::{CHART_TOKENS, ChartColors, ChartPaletteName, PaletteColors};
 pub use segmented::segmented;
+pub use source::{SourceLine, SourceLineProps, source_text};
 pub use table::{Align, Cell, Column, table};
 pub use weight_bar::{share_bar, stacked_bar};

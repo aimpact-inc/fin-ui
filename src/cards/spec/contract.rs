@@ -251,7 +251,12 @@ pub const CONTRACTS: &[TypeContract] = &[
     },
     TypeContract {
         name: "MetricCompareSnapshot",
-        checks: &[("asOf", DATE), ("currency", CURRENCY), ("values", ID_KEYS)],
+        checks: &[
+            ("asOf", DATE),
+            ("currency", CURRENCY),
+            ("values", ID_KEYS),
+            ("source", NAMED),
+        ],
         rules: &[
             UNIQUE_METRICS,
             Rule::ExactKeys {
@@ -286,6 +291,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("currency", CURRENCY),
             ("metrics", items(1, STATEMENT_METRICS)),
             ("periods", items(1, STATEMENT_PERIODS)),
+            ("source", NAMED),
         ],
         rules: &[
             UNIQUE_METRICS,
@@ -306,7 +312,11 @@ pub const CONTRACTS: &[TypeContract] = &[
     },
     TypeContract {
         name: "ShareholdingSnapshot",
-        checks: &[("asOf", DATE), ("holders", items(0, SNAPSHOT_ROWS))],
+        checks: &[
+            ("asOf", DATE),
+            ("holders", items(0, SNAPSHOT_ROWS)),
+            ("source", NAMED),
+        ],
         rules: &[],
     },
     TypeContract {
@@ -330,7 +340,11 @@ pub const CONTRACTS: &[TypeContract] = &[
     },
     TypeContract {
         name: "EventTimelineSnapshot",
-        checks: &[("asOf", DATE), ("events", items(0, SNAPSHOT_ROWS))],
+        checks: &[
+            ("asOf", DATE),
+            ("events", items(0, SNAPSHOT_ROWS)),
+            ("source", NAMED),
+        ],
         rules: &[Rule::Ordered {
             items: "events",
             key: "date",
@@ -349,7 +363,11 @@ pub const CONTRACTS: &[TypeContract] = &[
     },
     TypeContract {
         name: "ChangeListSnapshot",
-        checks: &[("asOf", DATE), ("items", items(0, SNAPSHOT_ROWS))],
+        checks: &[
+            ("asOf", DATE),
+            ("items", items(0, SNAPSHOT_ROWS)),
+            ("source", NAMED),
+        ],
         rules: &[],
     },
     TypeContract {
@@ -365,6 +383,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("metrics", items(1, PEER_METRICS)),
             ("companies", items(1, SERIES_PER_CHART)),
             ("values", ID_KEYS),
+            ("source", NAMED),
         ],
         rules: &[
             UNIQUE_METRICS,
@@ -399,6 +418,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             // One column holds the metric names.
             ("companies", items(1, TABLE_COLUMNS - 1)),
             ("cells", ID_KEYS),
+            ("source", NAMED),
         ],
         rules: &[
             UNIQUE_METRICS,
@@ -424,6 +444,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("currency", CURRENCY),
             ("points", items(2, SERIES_POINTS)),
             ("points/*/0", DATE),
+            ("source", NAMED),
         ],
         rules: &[Rule::Ordered {
             items: "points",
@@ -442,6 +463,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("asOf", DATE),
             ("currency", CURRENCY),
             ("bars", items(1, SERIES_POINTS)),
+            ("source", NAMED),
         ],
         rules: &[Rule::Ordered {
             items: "bars",
@@ -461,6 +483,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("dates", items(2, SERIES_POINTS)),
             ("dates/*", DATE),
             ("series", items(1, RELATIVE_TREND_SERIES)),
+            ("source", NAMED),
         ],
         rules: &[
             Rule::Ordered {
@@ -490,6 +513,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("asOf", DATE),
             ("currency", CURRENCY),
             ("periods", items(1, SERIES_POINTS)),
+            ("source", NAMED),
         ],
         rules: &[Rule::Ordered {
             items: "periods",
@@ -518,6 +542,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("asOf", DATE),
             ("currency", CURRENCY),
             ("items", items(KPIS_MIN, KPIS_MAX)),
+            ("source", NAMED),
         ],
         rules: &[
             Rule::Unique {
@@ -558,6 +583,7 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("currency", CURRENCY),
             ("values", items(0, SENSITIVITY_AXIS_MAX)),
             ("values/*", items(0, SENSITIVITY_AXIS_MAX)),
+            ("source", NAMED),
         ],
         rules: &[
             Rule::Scale {

@@ -1,10 +1,10 @@
 // The NSH implementation of fin-ui's finance catalog (catalog/catalog.json) for gen-ui's renderer, exported as
 // `fin-ui/catalog` by the root nsh.json. Each component draws its bound snapshot with fin-ui's own card: the title is
-// model text, the subject and "Data as of" come from the snapshot.
+// model text, the subject, "Data as of" and the source line come from the snapshot.
 import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
-  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
+  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, SourceLine, StatementChart, ValuationSensitivityCard,
   financeMissingValues, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
 } from "fin-ui";
 import type { CatalogDefinition, TsxLeafCatalogImplementation, TsxLeafComponentContext, TsxLeafRenderer } from "nsh-gen-ui";
@@ -83,6 +83,11 @@ function Block(props: { name: string; ctx: TsxLeafComponentContext; options: Fin
       </If>
       {props.body(snapshot)}
       <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={snapshot} asOf={declaration(name).asOf} strings={options.strings} />
+      <If when={typeof snapshot.source === "string"}>
+        <View testID={`${ctx.testID}-source`}>
+          <SourceLine source={snapshot.source as string} locale={options.locale} />
+        </View>
+      </If>
     </View>
   );
 }

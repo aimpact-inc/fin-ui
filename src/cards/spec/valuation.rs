@@ -57,6 +57,9 @@ pub struct KpiSnapshot {
     /// Why some null figures are missing, when the tool says.
     #[prop(skip_none)]
     pub missing_reasons: Option<MissingReasons>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// A sensitivity result's label and measure.
@@ -165,4 +168,7 @@ pub struct ValuationSensitivitySnapshot {
     /// Why some null results are missing, when the tool says.
     #[prop(skip_none)]
     pub missing_reasons: Option<MissingReasons>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }

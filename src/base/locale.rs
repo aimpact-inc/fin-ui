@@ -54,17 +54,33 @@ impl Locale {
         format::spoken_digits(text).map(SharedString::from)
     }
 
-    /// The footnote under every card: when its data is from. A date reads as the data tool gave it; a UTC instant
-    /// (`2026-12-04T08:00:00Z`) reads to the minute, `2026-12-04 08:00 UTC`.
+    /// The footnote under every card: when its data is from, its date written by [`Self::date`].
     #[must_use]
     pub fn as_of(self, date: &str) -> String {
-        let date =
-            UtcDateTime::parse(date).map_or_else(|| date.to_owned(), UtcDateTime::minute_text);
+        let date = Self::date(date);
         match self {
             Self::En => format!("As of {date}"),
             Self::ZhHans => format!("数据截至 {date}"),
             Self::ZhHant => format!("資料截至 {date}"),
             Self::ZhHk => format!("數據截至 {date}"),
+        }
+    }
+
+    /// A date as the data tool gave it, or a UTC instant (`2026-12-04T08:00:00Z`) to the minute,
+    /// `2026-12-04 08:00 UTC`.
+    #[must_use]
+    pub fn date(date: &str) -> String {
+        UtcDateTime::parse(date).map_or_else(|| date.to_owned(), UtcDateTime::minute_text)
+    }
+
+    /// The line beside [`Self::as_of`] naming where the data is from, as the data tool named its source.
+    #[must_use]
+    pub fn source(self, name: &str) -> String {
+        match self {
+            Self::En => format!("Source: {name}"),
+            Self::ZhHans => format!("数据来源：{name}"),
+            Self::ZhHant => format!("資料來源：{name}"),
+            Self::ZhHk => format!("數據來源：{name}"),
         }
     }
 

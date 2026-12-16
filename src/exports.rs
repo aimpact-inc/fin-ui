@@ -402,7 +402,7 @@ impl JsValue for DataTableModel {
             let header = Vec::<DataCell>::ts_type(types);
             let rows = Vec::<Vec<DataCell>>::ts_type(types);
             format!(
-                "export interface DataTableModel {{\n  title: string;\n  header: {header};\n  rows: {rows};\n}}"
+                "export interface DataTableModel {{\n  title: string;\n  header: {header};\n  rows: {rows};\n  source?: string;\n}}"
             )
         })
     }
@@ -413,6 +413,7 @@ impl JsValue for DataTableModel {
             title: read_field(value, "title")?,
             header: read_field(value, "header")?,
             rows: read_field(value, "rows")?,
+            source: read_field(value, "source")?,
         })
     }
 
@@ -422,6 +423,9 @@ impl JsValue for DataTableModel {
         host.set_field(obj, "title", host.new_string(&self.title)?)?;
         host.set_field(obj, "header", self.header.to_js(host)?.into_raw())?;
         host.set_field(obj, "rows", self.rows.to_js(host)?.into_raw())?;
+        if let Some(source) = &self.source {
+            host.set_field(obj, "source", host.new_string(source)?)?;
+        }
         Ok(owned)
     }
 }

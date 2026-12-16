@@ -133,6 +133,8 @@ export interface PeerComparisonSnapshot {
   companies: Company[];
   /** Figures or explicit nulls keyed by metric ID and company code. */
   values: Record<string, Record<string, number | null>>;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A reported figure and its own date. */
@@ -164,6 +166,8 @@ export interface MetricTableSnapshot {
   cells: Record<string, Record<string, MetricTableCell | null>>;
   /** Why some null cells are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -704,6 +708,8 @@ export interface MetricCompareSnapshot {
   values: Record<string, MetricCompareValues>;
   /** Why some null figures are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** The pair of figures compared for a metric. */
@@ -771,6 +777,8 @@ export interface StatementChartSnapshot {
   metrics: AmountMetric[];
   /** Periods and their figures. */
   periods: StatementPeriod[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A shareholder and their disclosed holding. */
@@ -801,6 +809,8 @@ export interface ShareholdingSnapshot {
   issuedShares?: number;
   /** Percentage held by everyone outside `holders` ("Other / Public"), when the data tool reports it. */
   otherPercent?: number;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -852,6 +862,8 @@ export interface EventTimelineSnapshot {
   subject: Subject;
   /** Events from newest to oldest. */
   events: FinanceEvent[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** One watchlist entry with a precomputed change. */
@@ -874,6 +886,8 @@ export interface ChangeListSnapshot {
   asOf: string;
   /** Watchlist entries, in tool order. */
   items: ChangeListEntry[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -952,6 +966,8 @@ export interface PriceChartSnapshot {
   adjustmentBasis?: AdjustmentBasis;
   /** Dated closing prices. */
   points: PricePoint[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** One daily bar and its traded volume. */
@@ -982,6 +998,8 @@ export interface PriceTrendSnapshot {
   adjustmentBasis?: AdjustmentBasis;
   /** Dated bars. Indicators derive from these bars. */
   bars: PriceBar[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -1015,6 +1033,8 @@ export interface RelativeTrendSnapshot {
   dates: string[];
   /** Series to compare. */
   series: RelativeSeries[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** Financial figures for a reporting period, in ones of the currency. */
@@ -1037,6 +1057,8 @@ export interface FinancialTrendSnapshot {
   currency: string;
   /** Financial reporting periods. */
   periods: FinancialPeriod[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A KPI's change, as the data tool computed it. */
@@ -1082,6 +1104,8 @@ export interface KpiSnapshot {
   items: Kpi[];
   /** Why some null figures are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A sensitivity result's label and measure. */
@@ -1159,6 +1183,8 @@ export interface ValuationSensitivitySnapshot {
   reference?: SensitivityReference;
   /** Why some null results are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**

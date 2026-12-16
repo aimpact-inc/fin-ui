@@ -152,6 +152,12 @@ export const schema = {
           },
           "maxItems": 50,
           "type": "array"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
@@ -403,6 +409,12 @@ export const schema = {
           "maxItems": 50,
           "type": "array"
         },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
         "subject": {
           "$ref": "#/$defs/Subject",
           "description": "The security the snapshot is about, as the data tool returned it."
@@ -585,6 +597,12 @@ export const schema = {
           "maxItems": 250,
           "minItems": 1,
           "type": "array"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
         "subject": {
           "$ref": "#/$defs/Subject",
@@ -893,6 +911,12 @@ export const schema = {
           "$ref": "#/$defs/MissingReasons",
           "description": "Why some null figures are missing, when the tool says."
         },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
         "subject": {
           "$ref": "#/$defs/Subject",
           "description": "The security the snapshot is about, as the data tool returned it."
@@ -1160,6 +1184,12 @@ export const schema = {
           "$ref": "#/$defs/ReportKind",
           "description": "Report supplying the metrics."
         },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
         "subject": {
           "$ref": "#/$defs/Subject",
           "description": "The security the snapshot is about, as the data tool returned it."
@@ -1349,6 +1379,12 @@ export const schema = {
         "missingReasons": {
           "$ref": "#/$defs/MissingReasons",
           "description": "Why some null cells are missing, when the tool says."
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
         "unit": {
           "$ref": "#/$defs/Unit",
@@ -1629,6 +1665,12 @@ export const schema = {
           "maxItems": 3,
           "minItems": 1,
           "type": "array"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
         "subject": {
           "description": "Code of the company being compared with its peers.",
@@ -1989,6 +2031,12 @@ export const schema = {
           "minItems": 2,
           "type": "array"
         },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
         "subject": {
           "$ref": "#/$defs/Subject",
           "description": "The security the snapshot is about, as the data tool returned it."
@@ -2100,6 +2148,12 @@ export const schema = {
         "currency": {
           "description": "Three-letter currency code.",
           "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
           "type": "string"
         },
         "subject": {
@@ -2254,6 +2308,12 @@ export const schema = {
           "maxItems": 6,
           "minItems": 1,
           "type": "array"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
@@ -2474,6 +2534,12 @@ export const schema = {
           "description": "Percentage held by everyone outside `holders` (\"Other / Public\"), when the data tool reports it.",
           "type": "number"
         },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
         "subject": {
           "$ref": "#/$defs/Subject",
           "description": "The security the snapshot is about, as the data tool returned it."
@@ -2646,6 +2712,12 @@ export const schema = {
         "reportKind": {
           "$ref": "#/$defs/StatementReportKind",
           "description": "Financial statement supplying the figures."
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
         "subject": {
           "$ref": "#/$defs/Subject",
@@ -2906,6 +2978,12 @@ export const schema = {
         "rows": {
           "$ref": "#/$defs/SensitivityAxis",
           "description": "Row assumption axis."
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
         },
         "subject": {
           "$ref": "#/$defs/Subject",
