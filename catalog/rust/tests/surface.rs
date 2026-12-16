@@ -193,12 +193,19 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
             .find(|(n, ..)| n == name)
             .unwrap_or_else(|| panic!("no sample of {name}"));
         let block = block(name);
-        assert!(
+        // The figure chip is one line with its own date: no card frame, so no title, subject or "Data as of".
+        let framed = name != "FigureChip";
+        assert_eq!(
             shows(&app, format!("{block} >> text:{name} title")),
+            framed,
             "{name}"
         );
         let as_of = snapshot["asOf"].as_str().expect("a date");
-        let caption = format!("{block} >> text:Data as of {as_of}");
+        let caption = if framed {
+            format!("{block} >> text:Data as of {as_of}")
+        } else {
+            format!("{block} >> text:{as_of}")
+        };
         assert!(shows(&app, caption), "{name}");
         // The source line follows the snapshot: drawn when it names a source, absent otherwise.
         let source = snapshot["source"].as_str().map(|s| format!("Source: {s}"));
@@ -217,7 +224,7 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
             .unwrap_or(&snapshot["subject"]);
         if let (Some(name), Some(code)) = (subject["name"].as_str(), subject["code"].as_str()) {
             let caption = format!("{block} >> text:{name} · {code}");
-            assert!(shows(&app, caption), "{block}");
+            assert_eq!(shows(&app, caption), framed, "{block}");
         }
     }
     assert_eq!(*harness.diagnostics.lock().expect("diagnostics"), []);

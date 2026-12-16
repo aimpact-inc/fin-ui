@@ -156,6 +156,7 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(props),
             &decode(snapshot),
         )),
+        "figure_chip" => run(FinanceItem::FigureChip(&decode(props), &decode(snapshot))),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1785,7 +1786,76 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 13, "{drawn:?}");
+    assert_eq!(drawn.len(), 14, "{drawn:?}");
+}
+
+#[test]
+fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
+    let rise: FigureChipSnapshot = decode(&fixture_item("figure_chip")["snapshot"]);
+    let text = figure_text(&rise, Locale::En);
+    assert_eq!(text.value, "41.85 HKD");
+    assert_eq!(
+        text.change.as_ref().map(|c| c.text.as_str()),
+        Some("▲ +1.23%")
+    );
+    assert_eq!(
+        text.spoken,
+        "Last close 41.85 HKD, up 1.23%, as of 2026-11-27"
+    );
+    assert_eq!(
+        figure_text(&rise, Locale::ZhHant).spoken,
+        "Last close 41.85 HKD，上升 1.23%，截至 2026-11-27"
+    );
+
+    // A fall is spoken by its size; an instant reads to the minute; a ratio takes no currency.
+    let mut fall = rise.clone();
+    fall.as_of = "2026-12-04T08:00:00Z".into();
+    fall.change = Some(FigureChange {
+        value: -0.42,
+        kind: ChangeKind::Abs,
+    });
+    assert_eq!(
+        figure_text(&fall, Locale::ZhHans).spoken,
+        "Last close 41.85 HKD，下跌 0.42，截至 2026-12-04 08:00 UTC"
+    );
+    let mut flat = rise.clone();
+    flat.kind = MetricKind::Ratio;
+    flat.change = Some(FigureChange {
+        value: 0.0,
+        kind: ChangeKind::Percent,
+    });
+    let text = figure_text(&flat, Locale::En);
+    assert_eq!(
+        text.spoken,
+        "Last close 41.85×, unchanged, as of 2026-11-27"
+    );
+    let mut quiet = rise;
+    quiet.change = None;
+    assert_eq!(
+        figure_text(&quiet, Locale::En).spoken,
+        "Last close 41.85 HKD, as of 2026-11-27"
+    );
+}
+
+#[test]
+fn print_figure_chip_writes_one_line_in_the_convention_and_its_source() {
+    let item = fixture_item("figure_chip");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in ["Last close", "41.85 HKD", "2026-11-27"] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part} in {svg}");
+    }
+    // English is green-up, Chinese red-up: the rise takes `price-up`, then `price-down`.
+    assert!(
+        svg.contains(r##"fill="#008932" font-weight="500">▲ +1.23%</text>"##),
+        "{svg}"
+    );
+    let zh = chart_svg(item, "zh-Hans").unwrap();
+    assert!(
+        zh.contains(r##"fill="#d70015" font-weight="500">▲ +1.23%</text>"##),
+        "{zh}"
+    );
+    assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
 }
 
 #[test]

@@ -347,6 +347,41 @@ export type PerformanceMetric = "account_value" | "pnl";
  */
 export type PerformancePeriod = "7d" | "30d" | "90d" | "all";
 
+/** A figure's change, as the data tool computed it. */
+export interface FigureChange {
+  /** The change. */
+  value: number;
+  /** How the change is measured. */
+  kind: ChangeKind;
+}
+
+/**
+ * One verified figure, written on a single line: what it is of, its value, its move and its time.
+ *
+ * The Host requires a unit for an amount and a currency for an amount or a per-share figure. Only a percent figure
+ * can have a percentage-point change.
+ */
+export interface FigureChipSnapshot {
+  /** ISO date or UTC timestamp of the figure. */
+  asOf: string;
+  /** What the figure is of, as the data tool wrote it. */
+  label: string;
+  /** The security the figure is about, when it is about one, as the data tool returned it. */
+  subject?: Subject;
+  /** The figure. */
+  value: number;
+  /** The kind of figure. */
+  kind: MetricKind;
+  /** Unit of an amount, when supplied. */
+  unit?: Unit;
+  /** Three-letter currency code when supplied. */
+  currency?: string;
+  /** How the figure changed, when reported. */
+  change?: FigureChange;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
+}
+
 /** A settled funding. */
 export interface FundingPoint {
   /** UTC timestamp of the settlement, `YYYY-MM-DDTHH:MM:SSZ`. */
@@ -575,6 +610,10 @@ export interface PriceTrendProps {
   overlay?: PriceOverlay;
   /** Lower indicator. The renderer defaults to no lower indicator. */
   indicator?: PriceIndicator;
+}
+
+/** Display options for a figure chip: none, since the chip is one line with no frame of its own. */
+export interface FigureChipProps {
 }
 
 /** Display options for a statement chart. */
@@ -1198,7 +1237,7 @@ export interface ValuationSensitivitySnapshot {
 export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1215,6 +1254,7 @@ export interface FinanceSnapshotMap {
   change_list: ChangeListSnapshot;
   kpi_strip: KpiSnapshot;
   valuation_sensitivity: ValuationSensitivitySnapshot;
+  figure_chip: FigureChipSnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1232,6 +1272,7 @@ export interface FinancePropsMap {
   change_list: ChangeListProps;
   kpi_strip: KpiStripProps;
   valuation_sensitivity: ValuationSensitivityProps;
+  figure_chip: FigureChipProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1253,6 +1294,9 @@ export interface FinanceTypeMap {
   EventTimelineProps: EventTimelineProps;
   EventTimelineSnapshot: EventTimelineSnapshot;
   EventType: EventType;
+  FigureChange: FigureChange;
+  FigureChipProps: FigureChipProps;
+  FigureChipSnapshot: FigureChipSnapshot;
   FinanceComponent: FinanceComponent;
   FinanceEvent: FinanceEvent;
   FinanceProps: FinanceProps;

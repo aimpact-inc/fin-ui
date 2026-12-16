@@ -7,6 +7,16 @@ test("opens the gallery", async () => {
   expect(app.texts()).toContain("费率差");
 });
 
+test("a pressable figure chip is a button that says it opens its source, and reports the press", async () => {
+  const app = await open("./App.tsx");
+  const chip = "id:finance-figure";
+  expect((app.accessibility(chip) as { label?: string } | null)?.label).toBe(
+    "Last close 41.85 HKD，上涨 1.23%，截至 2026-11-27。打开来源",
+  );
+  await app.press(chip);
+  await app.waitUntil(() => app.texts().includes("来源已打开 1 次"));
+});
+
 test("KLine retains the zoomed window through a landscape round trip", async () => {
   const app = await open("./KLine.tsx", { platform: "macos", width: 390, height: 844 });
   const dates = () => app.texts().filter((s) => /^(\d{4}-)?\d{2}-\d{2}$|^\d{4}-\d{2}$/.test(s));

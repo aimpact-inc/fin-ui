@@ -1,7 +1,7 @@
 import { describe, expect, open, test, type App } from "nsh/test";
 import { checkBlockAppearance, checkDataAsOf, checkMissingValue } from "nsh-gen-ui/testkit/render";
 import catalog from "../catalog.json";
-import { ITEMS, STRINGS } from "./items.ts";
+import { framed, ITEMS, STRINGS } from "./items.ts";
 
 type Scheme = "light" | "dark";
 const SCHEMES: readonly Scheme[] = ["light", "dark"];
@@ -44,7 +44,7 @@ describe("finance catalog through gen-ui's renderer", () => {
       expect(preset.aiNarrativeForeground).not.toBe(preset.foreground);
       expect(app.spanStyle(`${block("KpiStrip")} >> text:KpiStrip title 42%`).color).toBe(initial.aiNarrativeForeground);
       for (const [key, item] of Object.entries(ITEMS)) {
-        if (item.status === "ready") expect(surface(key)).toBe(preset.muted);
+        if (item.status === "ready" && framed(item.component)) expect(surface(key)).toBe(preset.muted);
       }
       await app.host.send("restore");
       await app.waitUntil(() => surface("KpiStrip") === initial.muted);
@@ -57,7 +57,7 @@ describe("finance catalog through gen-ui's renderer", () => {
         const app = await openApp(scheme, useDesign);
         const theme = await tokens(app);
         for (const [itemKey, item] of Object.entries(ITEMS)) {
-          if (item.status !== "ready") continue;
+          if (item.status !== "ready" || !framed(item.component)) continue;
           expect(app.viewStyle(block(itemKey))?.backgroundColor).toBe(useDesign ? theme.muted : theme.card);
           expect(app.shows(block(itemKey) + "-title")).toBe(true);
         }
@@ -76,7 +76,10 @@ describe("finance catalog through gen-ui's renderer", () => {
         typeof item.snapshot.subject === "string"
           ? (item.snapshot.companies as { code: string; name: string }[]).find((c) => c.code === item.snapshot.subject)
           : (item.snapshot.subject as { code: string; name: string } | undefined);
-      if (subject) expect([itemKey, app.shows(`${block(itemKey)} >> text:${subject.name} · ${subject.code}`)]).toEqual([itemKey, true]);
+      if (subject) {
+        const shown = app.shows(`${block(itemKey)} >> text:${subject.name} · ${subject.code}`);
+        expect([itemKey, shown]).toEqual([itemKey, framed(item.component)]);
+      }
       const source = typeof item.snapshot.source === "string" ? `Source: ${item.snapshot.source}` : undefined;
       expect([itemKey, app.shows(`${block(itemKey)}-source`)]).toEqual([itemKey, source !== undefined]);
       if (source) expect([itemKey, app.shows(`${block(itemKey)} >> text:${source}`)]).toEqual([itemKey, true]);
@@ -118,6 +121,16 @@ describe("finance catalog through gen-ui's renderer", () => {
         code: "COMPONENT_ERROR",
       },
     ]);
+  });
+
+  test("the figure chip writes its move with a mark, has no frame, and speaks one sentence", async () => {
+    const app = await openApp("light");
+    const chip = block("FigureChip");
+    expect(app.shows(`${chip}-title`)).toBe(false);
+    expect(app.shows(`${chip} >> text:▲ +1.23%`)).toBe(true);
+    expect((app.accessibility(`${chip} >> id:finance-figure`) as { label?: string } | null)?.label).toBe(
+      "Last close 41.85 HKD, up 1.23%, as of 2026-11-27",
+    );
   });
 
   test("an event's link reaches the host", async () => {
@@ -174,7 +187,9 @@ describe("finance catalog through gen-ui's renderer", () => {
       expect(checkMissingValue(app, `${block("trend_missing")} >> id:fin-ui-missing-value >> nth=0`, STRINGS.noValue)).toEqual([]);
       for (const [itemKey, item] of Object.entries(ITEMS)) {
         if (item.status === "failed" || item.status === "broken") continue;
-        const input = { catalog, component: item.component, snapshot: item.snapshot, block: block(itemKey), dataAsOf: STRINGS.dataAsOf };
+        // The figure chip writes its date bare, in its one line; a card's frame says "Data as of".
+        const dataAsOf = framed(item.component) ? STRINGS.dataAsOf : (asOf: string) => asOf;
+        const input = { catalog, component: item.component, snapshot: item.snapshot, block: block(itemKey), dataAsOf };
         expect([itemKey, checkDataAsOf(app, input)]).toEqual([itemKey, []]);
       }
       expect(

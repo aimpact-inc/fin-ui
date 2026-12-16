@@ -47,6 +47,11 @@ const MEASURES = {
     return item.change.unit === 'pp' ? 'plain' : item.kind;
   },
   valuation_sensitivity: (s, [first]) => (first === 'rows' || first === 'columns' ? s[first].kind : s.metric.kind),
+  figure_chip: (s, [first]) => {
+    if (first !== 'change') return s.kind;
+    if (s.change.kind === 'percent') return 'percent';
+    return s.change.kind === 'pp' ? 'plain' : s.kind;
+  },
 };
 
 const STATES = {
@@ -65,6 +70,7 @@ const SUBJECT_CODES = {
   metric_table: s => s.companies.map(company => company.code),
   change_list: s => s.items.map(entry => entry.code),
   relative_trend: () => [],
+  figure_chip: s => (s.subject === undefined ? [] : [s.subject.code]),
 };
 
 /** The unescaped tokens of each value an evidence pointer (`*` for every item or member) selects, with the value. */

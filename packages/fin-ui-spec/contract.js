@@ -454,6 +454,101 @@ export const schema = {
       ],
       "type": "string"
     },
+    "FigureChange": {
+      "additionalProperties": false,
+      "description": "A figure's change, as the data tool computed it.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ChangeKind",
+          "description": "How the change is measured."
+        },
+        "value": {
+          "description": "The change.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "FigureChipProps": {
+      "additionalProperties": false,
+      "description": "Display options for a figure chip: none, since the chip is one line with no frame of its own.",
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "FigureChipSnapshot": {
+      "additionalProperties": false,
+      "description": "One verified figure, written on a single line: what it is of, its value, its move and its time.\n\nThe Host requires a unit for an amount and a currency for an amount or a per-share figure. Only a percent figure\ncan have a percentage-point change.",
+      "properties": {
+        "asOf": {
+          "description": "ISO date or UTC timestamp of the figure.",
+          "format": "date-or-date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/FigureChange",
+          "description": "How the figure changed, when reported."
+        },
+        "currency": {
+          "description": "Three-letter currency code when supplied.",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MetricKind",
+          "description": "The kind of figure."
+        },
+        "label": {
+          "description": "What the figure is of, as the data tool wrote it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the figure is about, when it is about one, as the data tool returned it."
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "Unit of an amount, when supplied."
+        },
+        "value": {
+          "description": "The figure.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asOf",
+        "label",
+        "value",
+        "kind"
+      ],
+      "type": "object",
+      "x-fin-ui-rules": [
+        {
+          "kinds": "kind",
+          "rule": "scale"
+        },
+        {
+          "is": "pp",
+          "must": "percent",
+          "rule": "requires",
+          "then": "kind",
+          "when": "change/kind"
+        }
+      ]
+    },
     "FinanceComponent": {
       "description": "The finance widget component identifiers.",
       "enum": [
@@ -469,7 +564,8 @@ export const schema = {
         "event_timeline",
         "change_list",
         "kpi_strip",
-        "valuation_sensitivity"
+        "valuation_sensitivity",
+        "figure_chip"
       ],
       "type": "string"
     },
@@ -3105,6 +3201,10 @@ export const schema = {
       "props": "EventTimelineProps",
       "snapshot": "EventTimelineSnapshot"
     },
+    "figure_chip": {
+      "props": "FigureChipProps",
+      "snapshot": "FigureChipSnapshot"
+    },
     "financial_trend": {
       "props": "FinancialTrendProps",
       "snapshot": "FinancialTrendSnapshot"
@@ -3153,7 +3253,7 @@ export const schema = {
 };
 
 /** The finance widget components, in fin-ui's order. */
-export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity"]);
+export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip"]);
 
 /** fin-ui's finance data and rendering bounds. */
 export const FIN_UI_LIMITS = Object.freeze({

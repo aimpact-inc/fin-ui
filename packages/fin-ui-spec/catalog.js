@@ -772,6 +772,40 @@ export const FINANCE_CATALOG = {
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "FigureChip": {
+      "type": "object",
+      "description": "One verified figure on one line: what it is of, its value, its move and its time, from a verified snapshot. It has no card frame or title.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [
+              "/value",
+              "/change/value"
+            ],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "FigureChip"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
@@ -816,6 +850,9 @@ export const FINANCE_CATALOG = {
         },
         {
           "$ref": "#/components/ValuationSensitivity"
+        },
+        {
+          "$ref": "#/components/FigureChip"
         }
       ],
       "discriminator": {

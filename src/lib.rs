@@ -21,6 +21,7 @@ pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
     EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
 };
+pub use crate::cards::figure_chip::{FigureChip, FigureChipEvent, FigureChipProps};
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
@@ -97,6 +98,7 @@ fn native(registry: &mut Registry) {
     registry.register::<SourceLine>();
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
+    registry.register::<FigureChip>();
     registry.register::<MetricCompareCard>();
     registry.register::<ShareholdingCard>();
     registry.register::<MetricTableCard>();

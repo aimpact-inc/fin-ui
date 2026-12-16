@@ -6,13 +6,13 @@ use super::svg::{Anchor, Doc, FONT, ROW, Style, text_width, wrap};
 use super::{ChartSvgError, Ink, finite, non_empty};
 use crate::base::Locale;
 use crate::cards::data::{
-    axis_text, cell_text, count_text, is_base_cell, metric_figure, percent_text, period_text,
-    reference_change,
+    axis_text, cell_text, count_text, figure_text, is_base_cell, metric_figure, percent_text,
+    period_text, reference_change,
 };
 use crate::cards::kpi_strip::rows;
 use crate::cards::labels::{disclosures, labels};
 use crate::cards::spec::{
-    ChangeListSnapshot, EventTimelineSnapshot, KpiSnapshot, MetricCompareProps,
+    ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, KpiSnapshot, MetricCompareProps,
     MetricCompareSnapshot, MissingReason, ShareholdingSnapshot, ValuationSensitivitySnapshot,
     missing_reason,
 };
@@ -733,4 +733,71 @@ pub(super) fn valuation_sensitivity(
         top += ROW;
     }
     Ok(doc.finish(top, label))
+}
+
+/// A figure chip's height and padding across: the screen's `h-9 px-3`.
+const CHIP_HEIGHT: f64 = 36.0;
+const CHIP_X: f64 = 12.0;
+/// `text-sm font-semibold`: the chip's figure.
+const CHIP_VALUE: Style = Style {
+    size: 13.0,
+    weight: 600,
+};
+
+/// One figure on one line, in its outlined chip: what it is of, its value, its move and its time, each cut at the
+/// chip's edge as the screen's `max-w-full`.
+pub(super) fn figure_chip(
+    s: &FigureChipSnapshot,
+    locale: Locale,
+    ink: &Ink,
+    width: f64,
+    label: &str,
+) -> Result<String, ChartSvgError> {
+    finite(Some(s.value), "the figure")?;
+    if let Some(change) = &s.change {
+        finite(Some(change.value), "a change")?;
+    }
+    let figure = figure_text(s, locale);
+    let mut parts = vec![
+        Line::new(&*s.label, Style::BODY, &ink.muted),
+        Line::new(&figure.value, CHIP_VALUE, &ink.foreground),
+    ];
+    if let Some(delta) = &figure.change {
+        parts.push(Line::new(
+            &delta.text,
+            Style::CHROME_MEDIUM,
+            ink.direction(delta.direction),
+        ));
+    }
+    parts.push(Line::new(&figure.as_of, Style::CHROME, &ink.muted));
+    let words: f64 = parts
+        .iter()
+        .map(|p| text_width(&p.text, p.style.size))
+        .sum();
+    let gaps = (parts.len() - 1) as f64 * GAP;
+    let chip = (words + gaps + CHIP_X * 2.0).min(width);
+    let mut doc = Doc::new(ink, width);
+    let border = ink.border.clone();
+    doc.rounded(
+        (0.5, 0.5, chip - 1.0, CHIP_HEIGHT - 1.0),
+        8.0,
+        None,
+        Some(&border),
+    );
+    let mut x = CHIP_X;
+    for part in &parts {
+        let room = chip - CHIP_X - x;
+        doc.clipped_styled(
+            x,
+            0.0,
+            room,
+            CHIP_HEIGHT,
+            &part.text,
+            Anchor::Start,
+            &part.fill,
+            part.style,
+        );
+        x += text_width(&part.text, part.style.size) + GAP;
+    }
+    Ok(doc.finish(CHIP_HEIGHT, label))
 }

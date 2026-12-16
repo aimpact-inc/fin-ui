@@ -43,6 +43,14 @@ test('evidence: amounts as written and at full value, percents, and pp changes a
     { value: 125.5, unit: 'plain' }, { value: 125_500_000, unit: 'plain' }, { value: 41.5, unit: 'percent' },
     { value: 3.2, unit: 'percent' }, { value: 1.2, unit: 'plain' },
   ]);
+  const chip = { asOf: '2026-12-01T08:00:00Z', label: 'Market cap', value: 2.5, kind: 'amount', unit: 'trillion', currency: 'HKD' };
+  assert.deepEqual(adapters.FigureChip.extractEvidence({ ...chip, change: { value: -0.1, kind: 'abs' } }), [
+    { value: 2.5, unit: 'plain' }, { value: 2.5e12, unit: 'plain' }, { value: -0.1, unit: 'plain' }, { value: -1e11, unit: 'plain' },
+  ]);
+  assert.deepEqual(adapters.FigureChip.extractEvidence({ ...chip, change: { value: 1.2, kind: 'percent' } }).at(-1), {
+    value: 1.2,
+    unit: 'percent',
+  });
   const events = fixture('event_timeline');
   events.events = [{ date: '2026-11-01', type: 'dividend', title: 'Final dividend', terms: 'HK$0.35 per share' }];
   assert.deepEqual(adapters.EventTimeline.extractEvidence(events), [{ value: 0.35, unit: 'plain' }]);
@@ -50,6 +58,9 @@ test('evidence: amounts as written and at full value, percents, and pp changes a
 
 test('subject codes come only from the bound snapshot', () => {
   assert.deepEqual(adapters.KpiStrip.subjectCodes(fixture('kpi_strip')), ['HBLH']);
+  const { subject: _, ...figure } = fixture('figure_chip');
+  assert.deepEqual(adapters.FigureChip.subjectCodes(fixture('figure_chip')), ['HBLH']);
+  assert.deepEqual(adapters.FigureChip.subjectCodes(figure), []);
   const exempt = subjectCodeExemption(['0700.HK']);
   const token = digits => ({ digits, signed: false, integer: true, unit: 'none' });
   assert.equal(exempt(token('700')), true);

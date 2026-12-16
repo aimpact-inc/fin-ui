@@ -1,6 +1,6 @@
 use super::{
-    cell_text, is_base_cell, kpi_change, kpi_figure, metric_figure, period_label, period_text,
-    reference_change, relative_change,
+    cell_text, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure, metric_figure,
+    period_label, period_text, reference_change, relative_change,
 };
 use crate::base::Locale;
 use crate::cards::{labels::labels, spec::*};
@@ -42,6 +42,8 @@ pub enum FinanceItem<'a> {
         &'a ValuationSensitivityProps,
         &'a ValuationSensitivitySnapshot,
     ),
+    /// One verified figure.
+    FigureChip(&'a FigureChipProps, &'a FigureChipSnapshot),
 }
 
 impl FinanceItem<'_> {
@@ -62,6 +64,7 @@ impl FinanceItem<'_> {
             Self::ChangeList(_, s) => s.source.as_deref(),
             Self::KpiStrip(_, s) => s.source.as_deref(),
             Self::ValuationSensitivity(_, s) => s.source.as_deref(),
+            Self::FigureChip(_, s) => s.source.as_deref(),
         }
     }
 }
@@ -592,6 +595,27 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
                         ]
                     })
                     .collect(),
+            )]
+        }
+        FinanceItem::FigureChip(_, snapshot) => {
+            let measure = figure_measure(snapshot);
+            let change = figure_text(snapshot, locale).change;
+            vec![table(
+                [Some(components.figure_chip), snapshot.currency.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                vec![
+                    wide(columns.metric),
+                    numeric(columns.value),
+                    numeric(columns.change),
+                ],
+                vec![vec![
+                    text(snapshot.label.as_str()),
+                    figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
+                    text(change.map_or_else(String::new, |change| change.text)),
+                ]],
             )]
         }
         FinanceItem::ValuationSensitivity(props, snapshot) => sensitivity_tables(

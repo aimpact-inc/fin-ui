@@ -6,6 +6,7 @@ pub(crate) mod common;
 pub mod crypto_quote;
 pub mod data;
 pub mod event_timeline;
+pub mod figure_chip;
 pub mod kpi_strip;
 pub mod labels;
 pub mod margin_summary;

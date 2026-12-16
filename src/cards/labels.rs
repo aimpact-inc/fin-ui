@@ -20,6 +20,7 @@ pub struct ComponentLabels {
     pub change_list: &'static str,
     pub kpi_strip: &'static str,
     pub valuation_sensitivity: &'static str,
+    pub figure_chip: &'static str,
 }
 
 /// Localized report labels.
@@ -205,6 +206,7 @@ static EN: FinanceLabels = FinanceLabels {
         change_list: "Watchlist changes",
         kpi_strip: "Key figures",
         valuation_sensitivity: "Valuation sensitivity",
+        figure_chip: "Figure",
     },
     reports: ReportLabels {
         income_statement: "Income statement",
@@ -315,6 +317,7 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
         change_list: "自选股变动",
         kpi_strip: "关键指标",
         valuation_sensitivity: "估值敏感性",
+        figure_chip: "数值",
     },
     reports: ReportLabels {
         income_statement: "利润表",
@@ -422,6 +425,7 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
         change_list: "自選股變動",
         kpi_strip: "關鍵指標",
         valuation_sensitivity: "估值敏感度",
+        figure_chip: "數值",
     },
     reports: ReportLabels {
         income_statement: "損益表",
@@ -1364,5 +1368,59 @@ pub const fn chips(locale: Locale) -> &'static ChipLabels {
         Locale::En => &EN_CHIPS,
         Locale::ZhHans => &ZH_HANS_CHIPS,
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_CHIPS,
+    }
+}
+
+/// Localized words of a figure chip's spoken sentence (`figure.*` in byok-sdk).
+#[derive(Debug)]
+pub struct FigureLabels {
+    /// A rise, by its size without mark or sign: "up 2.35%".
+    pub up: fn(&str) -> String,
+    /// A fall, by its size without mark or sign: "down 0.42".
+    pub down: fn(&str) -> String,
+    /// No move.
+    pub flat: &'static str,
+    /// The figure's value followed by its move: "41.85 HKD, up 1.23%".
+    pub moved: fn(&str, &str) -> String,
+    /// What the figure is of, its value (with its move) and its time: "Last close 41.85 HKD, as of 2026-11-27".
+    pub sentence: fn(&str, &str, &str) -> String,
+    /// The sentence of a chip that opens its source when pressed.
+    pub opens: fn(&str) -> String,
+}
+
+static EN_FIGURE: FigureLabels = FigureLabels {
+    up: |change| format!("up {change}"),
+    down: |change| format!("down {change}"),
+    flat: "unchanged",
+    moved: |value, change| format!("{value}, {change}"),
+    sentence: |label, value, as_of| format!("{label} {value}, as of {as_of}"),
+    opens: |sentence| format!("{sentence}. Open its source"),
+};
+
+static ZH_HANS_FIGURE: FigureLabels = FigureLabels {
+    up: |change| format!("上涨 {change}"),
+    down: |change| format!("下跌 {change}"),
+    flat: "持平",
+    moved: |value, change| format!("{value}，{change}"),
+    sentence: |label, value, as_of| format!("{label} {value}，截至 {as_of}"),
+    opens: |sentence| format!("{sentence}。打开来源"),
+};
+
+static ZH_HANT_FIGURE: FigureLabels = FigureLabels {
+    up: |change| format!("上升 {change}"),
+    down: |change| format!("下跌 {change}"),
+    flat: "持平",
+    moved: |value, change| format!("{value}，{change}"),
+    sentence: |label, value, as_of| format!("{label} {value}，截至 {as_of}"),
+    opens: |sentence| format!("{sentence}。打開來源"),
+};
+
+/// Looks up the figure chip's spoken words for a display locale.
+#[must_use]
+pub const fn figures(locale: Locale) -> &'static FigureLabels {
+    match locale {
+        Locale::En => &EN_FIGURE,
+        Locale::ZhHans => &ZH_HANS_FIGURE,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_FIGURE,
     }
 }

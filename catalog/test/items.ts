@@ -13,6 +13,9 @@ export const STRINGS = {
   upgradeRequired: "Update the app to view this content",
 } satisfies StandardStringsInput;
 
+/** Whether the catalog draws `component` in a card frame: every component but the one-line figure chip. */
+export const framed = (component: string) => component !== "FigureChip";
+
 export interface Item {
   readonly component: string;
   readonly props: Record<string, unknown>;
@@ -27,7 +30,9 @@ const ready: Record<string, Item> = {};
 for (const { component, props, snapshot } of Object.values(FIXTURES)) {
   const name = pascal(component);
   if (ready[name]) continue;
-  ready[name] = { component: name, props: { ...props, title: `${name} title 42%` }, snapshot, status: "ready" };
+  // The figure chip has no frame, so it takes no title.
+  const title = name === "FigureChip" ? {} : { title: `${name} title 42%` };
+  ready[name] = { component: name, props: { ...props, ...title }, snapshot, status: "ready" };
 }
 
 const kpi = ready.KpiStrip!;

@@ -556,6 +556,24 @@ pub const CONTRACTS: &[TypeContract] = &[
         ],
     },
     TypeContract {
+        name: "FigureChipSnapshot",
+        checks: &[
+            ("asOf", Check::Format(Format::DateOrDateTime)),
+            ("label", NAMED),
+            ("currency", CURRENCY),
+            ("source", NAMED),
+        ],
+        rules: &[
+            Rule::Scale { kinds: "kind" },
+            Rule::Requires {
+                when: "change/kind",
+                is: "pp",
+                then: "kind",
+                must: "percent",
+            },
+        ],
+    },
+    TypeContract {
         name: "SensitivityMetric",
         checks: &[("label", NAMED)],
         rules: &[],

@@ -1,11 +1,11 @@
-import { mount, Scroll, Text, View, type JSX } from "nsh";
+import { mount, Scroll, signal, Text, View, type JSX } from "nsh";
 import type {
   CryptoQuoteSnapshot, KLinePaneSpec, Locale, MarginSummarySnapshot, PerformanceSnapshot, PositionSnapshot, RegimeSnapshot,
   SankeyLinkSpec, SankeyNodeSpec, SignalSnapshot,
 } from "fin-ui";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
-  ChangeListCard, CryptoQuote, EventTimelineCard, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
+  ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
@@ -311,6 +311,8 @@ const CHIPS: ChipDistributionSnapshot = {
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
+  const figure = fx("figure");
+  const figurePresses = signal(0);
   const grid = fx("valuation sensitivity");
   const holders = fx("w07");
   const table = fx("w09");
@@ -349,6 +351,10 @@ function App() {
         </Frame>
         <Frame title="核心指标" asOf={kpis.snapshot.asOf} source={kpis.snapshot.source}>
           <KpiStrip snapshot={{ ...kpis.snapshot, missingReasons: { "/items/4/value": "pending" } }} locale={locale} />
+        </Frame>
+        <Frame title="单个数值" source={figure.snapshot.source}>
+          <FigureChip snapshot={figure.snapshot} locale={locale} pressable onPress={() => figurePresses.set(figurePresses() + 1)} />
+          <Text class="text-xs text-muted-foreground">{`来源已打开 ${figurePresses()} 次`}</Text>
         </Frame>
         <Frame title="估值敏感性" asOf={grid.snapshot.asOf}>
           <ValuationSensitivityCard snapshot={grid.snapshot} locale={locale} />

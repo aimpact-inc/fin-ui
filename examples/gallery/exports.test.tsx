@@ -98,7 +98,7 @@ test("label exports expose localized chrome and qualified labels", () => {
 });
 
 test("renderChartSvg draws the charts and cards as self-contained SVG and throws for metric_table", () => {
-  for (const id of ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14"]) {
+  for (const id of ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure"]) {
     const svg = renderChartSvg(FIXTURES[id]! as FinanceItem, { locale: "en" });
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg.endsWith("</svg>")).toBe(true);

@@ -103,6 +103,11 @@ pub struct PriceTrendProps {
     pub indicator: Option<PriceIndicator>,
 }
 
+/// Display options for a figure chip: none, since the chip is one line with no frame of its own.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct FigureChipProps {}
+
 /// Display options for a statement chart.
 pub type StatementChartProps = FinanceProps;
 /// Display options for a price chart.
