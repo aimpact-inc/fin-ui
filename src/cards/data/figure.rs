@@ -23,14 +23,20 @@ pub fn figure_measure(snapshot: &FigureChipSnapshot) -> Measure {
     snapshot.kind.measure(snapshot.unit.unwrap_or_default())
 }
 
+/// The figure's currency, written only after money: an amount or a per-share figure.
+#[must_use]
+pub fn figure_currency(snapshot: &FigureChipSnapshot) -> Option<&str> {
+    let money = matches!(snapshot.kind, MetricKind::Amount | MetricKind::PerShare);
+    snapshot.currency.as_deref().filter(|_| money)
+}
+
 /// A figure chip's texts in `locale`.
 #[must_use]
 pub fn figure_text(snapshot: &FigureChipSnapshot, locale: Locale) -> FigureText {
     let words = figures(locale);
     let measure = figure_measure(snapshot);
     let figure = format_figure(Figure::new(measure, Some(snapshot.value)), locale.format());
-    let money = matches!(snapshot.kind, MetricKind::Amount | MetricKind::PerShare);
-    let value = match snapshot.currency.as_deref().filter(|_| money) {
+    let value = match figure_currency(snapshot) {
         Some(currency) => format!("{figure} {currency}"),
         None => figure,
     };

@@ -1,6 +1,6 @@
 use super::{
-    cell_text, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure, metric_figure,
-    period_label, period_text, reference_change, relative_change,
+    cell_text, figure_currency, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure,
+    metric_figure, period_label, period_text, reference_change, relative_change,
 };
 use crate::base::Locale;
 use crate::cards::{labels::labels, spec::*};
@@ -601,7 +601,7 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
             let measure = figure_measure(snapshot);
             let change = figure_text(snapshot, locale).change;
             vec![table(
-                [Some(components.figure_chip), snapshot.currency.as_deref()]
+                [Some(components.figure_chip), figure_currency(snapshot)]
                     .into_iter()
                     .flatten()
                     .collect::<Vec<_>>()

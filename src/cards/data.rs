@@ -19,7 +19,7 @@ pub use derivatives::{
     drawdown_text, margin_summary_model, performance_model, position_row, side_direction,
     signed_amount,
 };
-pub use figure::{FigureText, figure_measure, figure_text};
+pub use figure::{FigureText, figure_currency, figure_measure, figure_text};
 pub use funding::{
     FundingBasis, FundingClock, FundingDistributionModel, FundingRateModel, basis_text,
     funding_clock_model, funding_distribution_model, funding_matrix_grid, funding_rate_model,
