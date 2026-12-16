@@ -834,7 +834,9 @@ pub(super) fn figure_chip(
     for (i, (_, row)) in lines.iter().enumerate() {
         let mut x = CHIP_X + if i == 0 { lead } else { 0.0 };
         for part in row {
-            draw(&mut doc, x, i + first, wide(part), part);
+            // `text_width` only estimates a glyph run, so a box of exactly that width can cut a figure's last glyph:
+            // each figure's box runs to the row's edge instead, and only the label is cut.
+            draw(&mut doc, x, i + first, CHIP_X + inner - x, part);
             x += wide(part) + GAP;
         }
     }

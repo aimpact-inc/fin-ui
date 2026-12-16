@@ -1551,6 +1551,22 @@ fn clip_width(svg: &str, text: &str) -> Option<f64> {
     Some(width.parse().unwrap())
 }
 
+/// Where the clip box a print text is cut at ends, or `None` when the text is not drawn.
+fn clip_end(svg: &str, text: &str) -> Option<f64> {
+    let at = svg.find(&format!(">{text}</text>"))?;
+    let open = svg[..at].rfind("<svg x=")?;
+    let attr = |name: &str| -> Option<f64> {
+        svg[open..]
+            .split(&format!("{name}=\""))
+            .nth(1)?
+            .split('"')
+            .next()?
+            .parse()
+            .ok()
+    };
+    Some(attr("x")? + attr("width")?)
+}
+
 /// The labels of fin-ui's core nice ticks over `[lo, hi]`, as the print value axis writes them.
 fn tick_labels(lo: f64, hi: f64, text: impl Fn(f64) -> String) -> Vec<String> {
     let ticks = fin_ui::core::layout::nice_linear_ticks(lo, hi, 4)
@@ -1869,25 +1885,22 @@ fn print_figure_chip_writes_one_line_in_the_convention_and_its_source() {
     );
     assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
 
-    // On the narrowest paper a long label gives way: the figure, its move and its date keep the room they have on
-    // wide paper, since a cut figure reads as another number, and the label is cut at the room left.
+    // On the narrowest paper a long label gives way: a cut figure reads as another number, so the figure, its move
+    // and its date are boxed to the row's inner edge (12 inside the paper), and only the label is cut.
     let label = "Closing price on the Main Board HK";
     let mut long = item.clone();
     long["snapshot"]["label"] = json!(label);
     let whole = chart_svg_at(long.clone(), json!({ "locale": "en", "width": 640 })).unwrap();
     let narrow = chart_svg_at(long, json!({ "locale": "en", "width": 240 })).unwrap();
     assert_well_formed(&narrow);
-    for part in ["41.85 HKD", "▲ +1.23%", "2026-11-27"] {
-        assert_eq!(
-            clip_width(&narrow, part),
-            clip_width(&whole, part),
-            "{part}: {narrow}"
-        );
+    for (svg, width) in [(&whole, 640.0), (&narrow, 240.0)] {
+        for part in ["41.85 HKD", "▲ +1.23%", "2026-11-27"] {
+            let end = clip_end(svg, part).unwrap_or_else(|| panic!("{part} drawn: {svg}"));
+            assert!((end - (width - 12.0)).abs() < 0.01, "{part}: {svg}");
+        }
     }
-    assert!(
-        clip_width(&narrow, label) < clip_width(&whole, label),
-        "{narrow}"
-    );
+    let (narrow_label, whole_label) = (clip_width(&narrow, label), clip_width(&whole, label));
+    assert!(narrow_label.unwrap() < whole_label.unwrap(), "{narrow}");
 
     // A figure too wide for one row with its move and date wraps them, whole, onto the next.
     let mut wide = item.clone();
@@ -1897,12 +1910,11 @@ fn print_figure_chip_writes_one_line_in_the_convention_and_its_source() {
     wide["snapshot"]["asOf"] = json!("2026-12-04T08:00:00Z");
     let whole = chart_svg_at(wide.clone(), json!({ "locale": "zh-Hans", "width": 640 })).unwrap();
     let narrow = chart_svg_at(wide, json!({ "locale": "zh-Hans", "width": 240 })).unwrap();
-    for part in ["1,245.6亿 HKD", "▲ +1.23%", "2026-12-04 08:00 UTC"] {
-        let room = clip_width(&narrow, part);
-        assert!(
-            room.is_some() && room == clip_width(&whole, part),
-            "{part}: {narrow}"
-        );
+    for (svg, width) in [(&whole, 640.0), (&narrow, 240.0)] {
+        for part in ["1,245.6亿 HKD", "▲ +1.23%", "2026-12-04 08:00 UTC"] {
+            let end = clip_end(svg, part).unwrap_or_else(|| panic!("{part} drawn: {svg}"));
+            assert!((end - (width - 12.0)).abs() < 0.01, "{part}: {svg}");
+        }
     }
 }
 
