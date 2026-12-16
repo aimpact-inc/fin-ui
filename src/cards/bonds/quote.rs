@@ -49,18 +49,23 @@ pub(crate) fn percent_delta(value: Option<f64>, locale: Locale) -> Delta {
     }
 }
 
-/// Resolves the headline price text color from price-change or bps-change direction under
-/// `convention`, falling back to `text-foreground` when no change is present.
+/// Resolves the headline price text color under `convention` from the price change, or else
+/// from the yield change in bps, which moves against the price. `text-foreground` when neither
+/// is present.
 #[must_use]
 pub(crate) const fn price_ink(
     percent_dir: Option<Direction>,
     bps_dir: Option<Direction>,
     convention: PriceConvention,
 ) -> &'static str {
-    match (percent_dir, bps_dir) {
-        (Some(d), _) | (None, Some(d)) => direction_class(Some(d), convention),
-        (None, None) => "text-foreground",
-    }
+    let price_dir = match (percent_dir, bps_dir) {
+        (Some(d), _) => d,
+        (None, Some(Direction::Up)) => Direction::Down,
+        (None, Some(Direction::Down)) => Direction::Up,
+        (None, Some(Direction::Flat)) => Direction::Flat,
+        (None, None) => return "text-foreground",
+    };
+    direction_class(Some(price_dir), convention)
 }
 
 /// Joins non-empty ISIN and issuer strings into one metadata line.
@@ -330,9 +335,10 @@ mod tests {
             price_ink(Some(Direction::Up), None, PriceConvention::RedUp),
             "text-price-down"
         );
+        // A yield fall is a price rise.
         assert_eq!(
             price_ink(None, Some(Direction::Down), PriceConvention::RedUp),
-            "text-price-up"
+            "text-price-down"
         );
         assert_eq!(
             price_ink(Some(Direction::Flat), None, PriceConvention::GreenUp),

@@ -655,9 +655,9 @@ pub fn BondPriceYieldChart(
             if s.intraday {
                 let show_price = mode.get() == INTRADAY_PRICE;
                 let active: &[Option<f64>] = if show_price { &prices } else { &yields };
-                if !active.iter().any(Option::is_some) {
+                let Some(last) = latest_quote(s, show_price) else {
                     return empty_state(locale).into_element();
-                }
+                };
 
                 let avg_price = s.avg_price.filter(|v| show_price && v.is_finite());
                 let prev_close = s.prev_close.filter(|v| show_price && v.is_finite());
@@ -713,49 +713,44 @@ pub fn BondPriceYieldChart(
                     });
                 }
 
-                let latest = latest_quote(s, show_price);
-                let latest_readout = latest.map(|last| {
-                    if show_price {
-                        let price_str = bond_price_text(Some(last), locale);
-                        let delta_view = prev_close.and_then(|prev| {
-                            let diff = last - prev;
-                            if !diff.is_finite() {
-                                return None;
+                let latest_readout = if show_price {
+                    let price_str = bond_price_text(Some(last), locale);
+                    let delta_view = prev_close.and_then(|prev| {
+                        let diff = last - prev;
+                        if !diff.is_finite() {
+                            return None;
+                        }
+                        let diff_str = format_fixed(Some(diff), 3, true, locale.format());
+                        let dir = signed_text_direction(&diff_str);
+                        let ink = direction_class(Some(dir), convention);
+                        let pct = if prev != 0.0 {
+                            Some((diff / prev) * 100.0).filter(|v| v.is_finite())
+                        } else {
+                            None
+                        };
+                        let summary = match pct {
+                            Some(pct) => {
+                                let pct_str = format_fixed(Some(pct), 2, true, locale.format());
+                                format!("{diff_str} ({pct_str}%)")
                             }
-                            let diff_str = format_fixed(Some(diff), 3, true, locale.format());
-                            let dir = signed_text_direction(&diff_str);
-                            let ink = direction_class(Some(dir), convention);
-                            let pct = if prev != 0.0 {
-                                Some((diff / prev) * 100.0).filter(|v| v.is_finite())
-                            } else {
-                                None
-                            };
-                            let summary = match pct {
-                                Some(pct) => {
-                                    let pct_str = format_fixed(Some(pct), 2, true, locale.format());
-                                    format!("{diff_str} ({pct_str}%)")
-                                }
-                                None => diff_str,
-                            };
-                            Some(
-                                text(summary)
-                                    .app_class(owned(format!("text-xs tabular-nums {ink}"))),
-                            )
-                        });
-                        view()
-                            .app_class(cls("flex-row items-baseline gap-2"))
-                            .child(text(price_str).app_class(cls(
-                                "text-sm font-semibold tabular-nums text-foreground",
-                            )))
-                            .children(delta_view)
-                    } else {
-                        view().child(
-                            text(bond_yield_text(Some(last), locale)).app_class(cls(
+                            None => diff_str,
+                        };
+                        Some(text(summary).app_class(owned(format!("text-xs tabular-nums {ink}"))))
+                    });
+                    view()
+                        .app_class(cls("flex-row items-baseline gap-2"))
+                        .child(
+                            text(price_str).app_class(cls(
                                 "text-sm font-semibold tabular-nums text-foreground",
                             )),
                         )
-                    }
-                });
+                        .children(delta_view)
+                } else {
+                    view().child(
+                        text(bond_yield_text(Some(last), locale))
+                            .app_class(cls("text-sm font-semibold tabular-nums text-foreground")),
+                    )
+                };
 
                 let cur_caption = (show_price && !s.currency.trim().is_empty())
                     .then(|| caption(s.currency.clone()));
@@ -766,7 +761,7 @@ pub fn BondPriceYieldChart(
                         view()
                             .app_class(cls("flex-row flex-wrap items-center gap-x-3 gap-y-1"))
                             .children(cur_caption)
-                            .children(latest_readout)
+                            .child(latest_readout)
                             .child(legend(entries)),
                     )
                     .child(single_axis_bond_plot(SingleAxisSpec {
