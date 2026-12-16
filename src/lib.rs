@@ -65,6 +65,7 @@ pub use crate::charts::options::{
 };
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
+pub use crate::charts::sector_map::{SectorMapChart, SectorMapChartProps};
 pub use crate::charts::statement_sankey::{StatementSankeyChart, StatementSankeyChartProps};
 pub use crate::charts::warrants::{
     CalledCbbc, CalledCbbcProps, CbbcPayoff, CbbcPayoffProps, GearingScatter, GearingScatterProps,
@@ -131,6 +132,7 @@ fn native(registry: &mut Registry) {
     registry.register::<FigureChip>();
     registry.register::<SecuritySummaryCard>();
     registry.register::<StatementSankeyChart>();
+    registry.register::<SectorMapChart>();
     registry.register::<MetricCompareCard>();
     registry.register::<ShareholdingCard>();
     registry.register::<MetricTableCard>();

@@ -155,7 +155,21 @@ test("renderChartSvg draws the charts and cards as self-contained SVG and throws
     },
   };
   expect(renderChartSvg(flows, { locale: "en" }).includes(">Profit</text>")).toBe(true);
-  for (const id of ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure", "security summary", "statement sankey"]) {
+  const sectors: FinanceItem = {
+    component: "sector_map",
+    props: {},
+    snapshot: {
+      asOf: "2026-11-27",
+      currency: "HKD",
+      unit: "hundred_million",
+      sectors: [{ name: "Banks", changePercent: 1.23, netInflow: null }],
+      missingReasons: { "/sectors/0/netInflow": "not_disclosed" },
+    },
+  };
+  expect(renderChartSvg(sectors, { locale: "en", palette: { heatHigh: "#123456" } }).includes('fill="#123456"')).toBe(true);
+  for (const id of [
+    "w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure", "security summary", "statement sankey", "sector map",
+  ]) {
     const svg = renderChartSvg(FIXTURES[id]! as FinanceItem, { locale: "en" });
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg.endsWith("</svg>")).toBe(true);

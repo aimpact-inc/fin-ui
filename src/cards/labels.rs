@@ -23,6 +23,7 @@ pub struct ComponentLabels {
     pub figure_chip: &'static str,
     pub security_summary: &'static str,
     pub statement_sankey: &'static str,
+    pub sector_map: &'static str,
 }
 
 /// Localized report labels.
@@ -211,6 +212,7 @@ static EN: FinanceLabels = FinanceLabels {
         figure_chip: "Figure",
         security_summary: "Security profile",
         statement_sankey: "Profit structure",
+        sector_map: "Sector moves",
     },
     reports: ReportLabels {
         income_statement: "Income statement",
@@ -324,6 +326,7 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
         figure_chip: "数值",
         security_summary: "证券概况",
         statement_sankey: "利润结构",
+        sector_map: "板块涨跌",
     },
     reports: ReportLabels {
         income_statement: "利润表",
@@ -434,6 +437,7 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
         figure_chip: "數值",
         security_summary: "證券概況",
         statement_sankey: "利潤結構",
+        sector_map: "板塊漲跌",
     },
     reports: ReportLabels {
         income_statement: "損益表",
@@ -1480,5 +1484,37 @@ pub const fn securities(locale: Locale) -> &'static SecurityLabels {
         Locale::ZhHans => &ZH_HANS_SECURITY,
         Locale::ZhHant => &ZH_HANT_SECURITY,
         Locale::ZhHk => &ZH_HK_SECURITY,
+    }
+}
+
+/// Localized names of a sector map's columns.
+#[derive(Debug)]
+pub struct SectorLabels {
+    pub sector: &'static str,
+    pub net_inflow: &'static str,
+}
+
+static EN_SECTOR: SectorLabels = SectorLabels {
+    sector: "Sector",
+    net_inflow: "Net inflow",
+};
+
+static ZH_HANS_SECTOR: SectorLabels = SectorLabels {
+    sector: "板块",
+    net_inflow: "净流入",
+};
+
+static ZH_HANT_SECTOR: SectorLabels = SectorLabels {
+    sector: "板塊",
+    net_inflow: "淨流入",
+};
+
+/// Looks up a sector map's column names for a display locale.
+#[must_use]
+pub const fn sectors(locale: Locale) -> &'static SectorLabels {
+    match locale {
+        Locale::En => &EN_SECTOR,
+        Locale::ZhHans => &ZH_HANS_SECTOR,
+        Locale::ZhHant | Locale::ZhHk => &ZH_HANT_SECTOR,
     }
 }

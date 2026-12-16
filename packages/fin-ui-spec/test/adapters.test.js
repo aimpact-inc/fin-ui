@@ -54,6 +54,11 @@ test('evidence: amounts as written and at full value, percents, and pp changes a
   const events = fixture('event_timeline');
   events.events = [{ date: '2026-11-01', type: 'dividend', title: 'Final dividend', terms: 'HK$0.35 per share' }];
   assert.deepEqual(adapters.EventTimeline.extractEvidence(events), [{ value: 0.35, unit: 'plain' }]);
+  const sectors = { ...fixture('sector_map'), sectors: [{ name: 'Banks', changePercent: 1.23, netInflow: 12.3 }] };
+  delete sectors.missingReasons;
+  assert.deepEqual(adapters.SectorMap.extractEvidence(sectors), [
+    { value: 1.23, unit: 'percent' }, { value: 12.3, unit: 'plain' }, { value: 1_230_000_000, unit: 'plain' },
+  ]);
 });
 
 test('subject codes come only from the bound snapshot', () => {
@@ -64,6 +69,8 @@ test('subject codes come only from the bound snapshot', () => {
   // A profile is of its symbol, and draws no figure.
   assert.deepEqual(adapters.SecuritySummary.subjectCodes(fixture('security_summary')), ['HBLH']);
   assert.deepEqual(adapters.SecuritySummary.extractEvidence(fixture('security_summary')), []);
+  // A sector map is of no one security.
+  assert.deepEqual(adapters.SectorMap.subjectCodes(fixture('sector_map')), []);
   const exempt = subjectCodeExemption(['0700.HK']);
   const token = digits => ({ digits, signed: false, integer: true, unit: 'none' });
   assert.equal(exempt(token('700')), true);

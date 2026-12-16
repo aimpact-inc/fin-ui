@@ -29,8 +29,8 @@ use fin_ui::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, FinanceProps,
     FinancialTrendSnapshot, KpiSnapshot, MetricCompareProps, MetricCompareSnapshot,
     MetricTableSnapshot, PeerComparisonSnapshot, PriceChartSnapshot, PriceTrendSnapshot,
-    RelativeTrendSnapshot, SecuritySummarySnapshot, ShareholdingSnapshot, StatementChartSnapshot,
-    StatementSankeySnapshot, Subject, ValuationSensitivitySnapshot,
+    RelativeTrendSnapshot, SectorMapSnapshot, SecuritySummarySnapshot, ShareholdingSnapshot,
+    StatementChartSnapshot, StatementSankeySnapshot, Subject, ValuationSensitivitySnapshot,
 };
 use fin_ui::cards::{
     change_list::change_list_card, event_timeline::event_timeline_card, figure_chip::figure_chip,
@@ -42,6 +42,7 @@ use fin_ui::charts::finance::{
     financial_trend_chart, peer_comparison_chart, price_chart, price_trend_chart,
     relative_trend_chart, statement_chart,
 };
+use fin_ui::charts::sector_map::sector_map_chart;
 use fin_ui::charts::statement_sankey::statement_sankey_chart;
 use gen_ui_nsh::{
     NativeComponentRenderer, NativeRenderContext, apply_accessibility, resolve_data_as_of,
@@ -136,7 +137,7 @@ fn chosen<T: JsValue>(ctx: &NativeRenderContext<'_>, name: &str) -> Result<Optio
     ctx.props.get(name).map(from_json).transpose()
 }
 
-const BODIES: [(&str, Body); 16] = [
+const BODIES: [(&str, Body); 17] = [
     ("MetricCompare", |ctx, o| {
         let s: MetricCompareSnapshot = snapshot(ctx)?;
         let props = MetricCompareProps {
@@ -329,6 +330,15 @@ const BODIES: [(&str, Body); 16] = [
             s.subject.clone(),
             s.source.clone(),
             statement_sankey_chart().snapshot(s).locale(o.locale),
+        )
+    }),
+    ("SectorMap", |ctx, o| {
+        let s: SectorMapSnapshot = snapshot(ctx)?;
+        // A map of many sectors is of no one security: no subject line.
+        Drawn::new(
+            None,
+            s.source.clone(),
+            sector_map_chart().snapshot(s).locale(o.locale),
         )
     }),
 ];

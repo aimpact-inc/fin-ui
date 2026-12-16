@@ -134,6 +134,8 @@ pub type ValuationSensitivityProps = FinanceProps;
 pub type SecuritySummaryProps = FinanceProps;
 /// Display options for a statement sankey.
 pub type StatementSankeyProps = FinanceProps;
+/// Display options for a sector map.
+pub type SectorMapProps = FinanceProps;
 // An alias, as above: fin-ui's NSH module names a component's props `{Component}Props`, so a struct of this name
 // would merge with the `FigureChip` component's props in TS.
 /// Display options for a figure chip.

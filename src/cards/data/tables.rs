@@ -49,6 +49,8 @@ pub enum FinanceItem<'a> {
     SecuritySummary(&'a SecuritySummaryProps, &'a SecuritySummarySnapshot),
     /// One period's flows between the lines of a statement.
     StatementSankey(&'a StatementSankeyProps, &'a StatementSankeySnapshot),
+    /// Sectors' moves and net inflows.
+    SectorMap(&'a SectorMapProps, &'a SectorMapSnapshot),
 }
 
 impl FinanceItem<'_> {
@@ -72,6 +74,7 @@ impl FinanceItem<'_> {
             Self::FigureChip(_, s) => s.source.as_deref(),
             Self::SecuritySummary(_, s) => s.source.as_deref(),
             Self::StatementSankey(_, s) => s.source.as_deref(),
+            Self::SectorMap(_, s) => s.source.as_deref(),
         }
     }
 }
@@ -623,6 +626,32 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
                     figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
                     text(change.map_or_else(String::new, |change| change.text)),
                 ]],
+            )]
+        }
+        FinanceItem::SectorMap(props, snapshot) => {
+            let words = crate::cards::labels::sectors(locale);
+            vec![table(
+                [
+                    title(&props.title, components.sector_map),
+                    &snapshot.currency,
+                ]
+                .join(" · "),
+                vec![
+                    wide(words.sector),
+                    numeric(columns.change),
+                    numeric(words.net_inflow),
+                ],
+                snapshot
+                    .sectors
+                    .iter()
+                    .map(|sector| {
+                        vec![
+                            text(sector.name.as_str()),
+                            metric_cell(MetricKind::Percent, None, sector.change_percent),
+                            metric_cell(MetricKind::Amount, Some(snapshot.unit), sector.net_inflow),
+                        ]
+                    })
+                    .collect(),
             )]
         }
         FinanceItem::StatementSankey(props, snapshot) => {

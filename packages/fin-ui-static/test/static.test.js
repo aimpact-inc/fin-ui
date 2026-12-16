@@ -16,7 +16,7 @@ test('financeTables gives the Rust goldens for every case', () => {
   }
 });
 
-test('renderChartSvg draws fifteen of the sixteen components and points metric_table at its tables', () => {
+test('renderChartSvg draws sixteen of the seventeen components and points metric_table at its tables', () => {
   const drawn = new Set();
   for (const { input } of cases) {
     const { component, snapshot } = input.item;
@@ -34,7 +34,7 @@ test('renderChartSvg draws fifteen of the sixteen components and points metric_t
       drawn.add(component);
     }
   }
-  assert.equal(drawn.size, 15);
+  assert.equal(drawn.size, 16);
 });
 
 test('renderChartSvg takes the app palette, width and convention', () => {

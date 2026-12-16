@@ -585,6 +585,27 @@ pub const CONTRACTS: &[TypeContract] = &[
         ],
     },
     TypeContract {
+        name: "Sector",
+        checks: &[("name", NAMED)],
+        rules: &[],
+    },
+    TypeContract {
+        name: "SectorMapSnapshot",
+        checks: &[
+            ("asOf", Check::Format(Format::DateOrDateTime)),
+            ("currency", CURRENCY),
+            ("sectors", items(1, SNAPSHOT_ROWS)),
+            ("source", NAMED),
+        ],
+        rules: &[
+            Rule::Unique {
+                items: "sectors",
+                key: &["name"],
+            },
+            MISSING_REASONS,
+        ],
+    },
+    TypeContract {
         name: "SecurityNames",
         checks: &[("en", NAMED), ("zhHans", NAMED), ("zhHant", NAMED)],
         rules: &[],

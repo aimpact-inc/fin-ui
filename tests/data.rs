@@ -166,6 +166,7 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(props),
             &decode(snapshot),
         )),
+        "sector_map" => run(FinanceItem::SectorMap(&decode(props), &decode(snapshot))),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1824,7 +1825,7 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 16, "{drawn:?}");
+    assert_eq!(drawn.len(), 17, "{drawn:?}");
 }
 
 #[test]
@@ -1873,6 +1874,38 @@ fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
         figure_text(&quiet, Locale::En).spoken,
         "Last close 41.85 HKD, as of 2026-11-27"
     );
+}
+
+#[test]
+fn print_sector_map_signs_each_inflow_and_shades_each_change_around_zero() {
+    let mut item = fixture_item("sector_map");
+    let colors = fin_ui::base::ChartPaletteName::default().colors().light;
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in [
+        "Net inflow · HKD",
+        "Technology · +3.06B",
+        "Insurance · −450M",
+        "Utilities · +110M",
+        "2.85%",
+        "−1.96%",
+        "No value: Pending announcement",
+    ] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part}: {svg}");
+    }
+    // The farthest change from zero takes its side's full shade; a fall of two thirds as much, three of four steps.
+    let swatch = |color: &str, opacity: &str| {
+        format!(r#"width="56" height="18" fill="{color}" fill-opacity="{opacity}""#)
+    };
+    assert!(svg.contains(&swatch(colors[6], "0.8")), "{svg}");
+    assert!(svg.contains(&swatch(colors[5], "0.6")), "{svg}");
+    // With no change to scale, no swatch or legend is drawn.
+    for sector in item["snapshot"]["sectors"].as_array_mut().unwrap() {
+        sector["changePercent"] = Value::Null;
+    }
+    item["snapshot"]["missingReasons"] = json!({});
+    let blank = chart_svg(item, "en").unwrap();
+    assert!(!blank.contains("fill-opacity"), "{blank}");
 }
 
 #[test]

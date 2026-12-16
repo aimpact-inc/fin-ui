@@ -707,8 +707,37 @@ export type SecuritySummaryProps = FinanceProps;
 /** Display options for a statement sankey. */
 export type StatementSankeyProps = FinanceProps;
 
+/** Display options for a sector map. */
+export type SectorMapProps = FinanceProps;
+
 /** Display options for a figure chip. */
 export type FigureChipProps = FramelessProps;
+
+/** A sector's move and its money flow. */
+export interface Sector {
+  /** The sector's name, unique in the map. */
+  name: string;
+  /** Its price change, in percent (`1.23` is 1.23%); null when the tool has none. */
+  changePercent: number | null;
+  /** Its net money inflow in `unit` of `currency`, negative for an outflow; null when the tool has none. */
+  netInflow: number | null;
+}
+
+/** Sector map snapshot: sectors in the tool's rank order, each with its move and net inflow. */
+export interface SectorMapSnapshot {
+  /** ISO date, or UTC date-time for an intraday map. */
+  asOf: string;
+  /** Three-letter currency code of the inflows. */
+  currency: string;
+  /** Unit of the inflows. */
+  unit: Unit;
+  /** The sectors, in the tool's rank order. */
+  sectors: Sector[];
+  /** Why some null figures are missing, keyed by pointer (`/sectors/2/netInflow`). */
+  missingReasons?: MissingReasons;
+  /** Who published the data, such as `HKEX filings`; drawn beside the as-of line. */
+  source?: string;
+}
 
 /** A security's display name in each language fin-ui writes: zh-HK reads the Traditional Chinese name. */
 export interface SecurityNames {
@@ -1334,7 +1363,7 @@ export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 export type FlowTone = "neutral" | "accent";
 
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary" | "statement_sankey";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary" | "statement_sankey" | "sector_map";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1354,6 +1383,7 @@ export interface FinanceSnapshotMap {
   figure_chip: FigureChipSnapshot;
   security_summary: SecuritySummarySnapshot;
   statement_sankey: StatementSankeySnapshot;
+  sector_map: SectorMapSnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1374,6 +1404,7 @@ export interface FinancePropsMap {
   figure_chip: FigureChipProps;
   security_summary: SecuritySummaryProps;
   statement_sankey: StatementSankeyProps;
+  sector_map: SectorMapProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1457,6 +1488,9 @@ export interface FinanceTypeMap {
   RelativeTrendProps: RelativeTrendProps;
   RelativeTrendSnapshot: RelativeTrendSnapshot;
   ReportKind: ReportKind;
+  Sector: Sector;
+  SectorMapProps: SectorMapProps;
+  SectorMapSnapshot: SectorMapSnapshot;
   SecurityNames: SecurityNames;
   SecuritySummaryProps: SecuritySummaryProps;
   SecuritySummarySnapshot: SecuritySummarySnapshot;

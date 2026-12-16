@@ -564,7 +564,8 @@ export const schema = {
         "valuation_sensitivity",
         "figure_chip",
         "security_summary",
-        "statement_sankey"
+        "statement_sankey",
+        "sector_map"
       ],
       "type": "string"
     },
@@ -2461,6 +2462,110 @@ export const schema = {
       ],
       "type": "string"
     },
+    "Sector": {
+      "additionalProperties": false,
+      "description": "A sector's move and its money flow.",
+      "properties": {
+        "changePercent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its price change, in percent (`1.23` is 1.23%); null when the tool has none."
+        },
+        "name": {
+          "description": "The sector's name, unique in the map.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "netInflow": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its net money inflow in `unit` of `currency`, negative for an outflow; null when the tool has none."
+        }
+      },
+      "required": [
+        "name",
+        "changePercent",
+        "netInflow"
+      ],
+      "type": "object"
+    },
+    "SectorMapProps": {
+      "$ref": "#/$defs/FinanceProps",
+      "description": "Display options for a sector map."
+    },
+    "SectorMapSnapshot": {
+      "additionalProperties": false,
+      "description": "Sector map snapshot: sectors in the tool's rank order, each with its move and net inflow.",
+      "properties": {
+        "asOf": {
+          "description": "ISO date, or UTC date-time for an intraday map.",
+          "format": "date-or-date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+          "type": "string"
+        },
+        "currency": {
+          "description": "Three-letter currency code of the inflows.",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "missingReasons": {
+          "$ref": "#/$defs/MissingReasons",
+          "description": "Why some null figures are missing, keyed by pointer (`/sectors/2/netInflow`)."
+        },
+        "sectors": {
+          "description": "The sectors, in the tool's rank order.",
+          "items": {
+            "$ref": "#/$defs/Sector"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "source": {
+          "description": "Who published the data, such as `HKEX filings`; drawn beside the as-of line.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "Unit of the inflows."
+        }
+      },
+      "required": [
+        "asOf",
+        "currency",
+        "unit",
+        "sectors"
+      ],
+      "type": "object",
+      "x-fin-ui-rules": [
+        {
+          "items": "sectors",
+          "key": [
+            "name"
+          ],
+          "rule": "unique"
+        },
+        {
+          "record": "missingReasons",
+          "rule": "nullPointers"
+        }
+      ]
+    },
     "SecurityNames": {
       "additionalProperties": false,
       "description": "A security's display name in each language fin-ui writes: zh-HK reads the Traditional Chinese name.",
@@ -3498,6 +3603,10 @@ export const schema = {
       "props": "RelativeTrendProps",
       "snapshot": "RelativeTrendSnapshot"
     },
+    "sector_map": {
+      "props": "SectorMapProps",
+      "snapshot": "SectorMapSnapshot"
+    },
     "security_summary": {
       "props": "SecuritySummaryProps",
       "snapshot": "SecuritySummarySnapshot"
@@ -3522,7 +3631,7 @@ export const schema = {
 };
 
 /** The finance widget components, in fin-ui's order. */
-export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip", "security_summary", "statement_sankey"]);
+export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip", "security_summary", "statement_sankey", "sector_map"]);
 
 /** fin-ui's finance data and rendering bounds. */
 export const FIN_UI_LIMITS = Object.freeze({

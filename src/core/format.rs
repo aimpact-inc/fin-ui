@@ -556,6 +556,17 @@ pub fn format_signed_bps(value: Option<f64>, places: u8, locale: Locale) -> Delt
     }
 }
 
+/// Formats a [`Figure`] as [`format_figure`] does, with a `+` before a positive value, as a net flow reads: `12.3`
+/// hundred million in zh-Hans is `+12.3亿`, `-0.4` is `−4,000万`, and zero has no sign. Missing is [`NO_VALUE`].
+#[must_use]
+pub fn format_signed_figure(figure: Figure, locale: Locale) -> String {
+    let text = format_figure(figure, locale);
+    match figure.value {
+        Some(value) if value > 0.0 => format!("+{text}"),
+        _ => text,
+    }
+}
+
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]
 /// (`formatDifference` in `byok-sdk`).
 ///
@@ -603,6 +614,18 @@ pub fn format_change(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_signed_figure_marks_a_positive_value() {
+        let amount = |v| {
+            let figure = Figure::new(Measure::Amount(AmountUnit::HundredMillion), v);
+            super::format_signed_figure(figure, Locale::ZhHans)
+        };
+        assert_eq!(amount(Some(12.3)), "+12.3亿");
+        assert_eq!(amount(Some(-0.4)), "−4,000万");
+        assert_eq!(amount(Some(0.0)), "0");
+        assert_eq!(amount(None), "");
+    }
 
     #[test]
     fn money_keeps_two_decimals_and_is_never_shortened() {

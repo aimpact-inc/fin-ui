@@ -914,6 +914,62 @@ export const FINANCE_CATALOG = {
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "SectorMap": {
+      "type": "object",
+      "description": "Sectors in rank order, each shaded by its price change and labelled with its net inflow, from a verified snapshot.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [
+              "/sectors/*/changePercent",
+              "/sectors/*/netInflow"
+            ],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "SectorMap"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
@@ -967,6 +1023,9 @@ export const FINANCE_CATALOG = {
         },
         {
           "$ref": "#/components/StatementSankey"
+        },
+        {
+          "$ref": "#/components/SectorMap"
         }
       ],
       "discriminator": {

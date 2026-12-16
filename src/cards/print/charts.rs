@@ -8,17 +8,20 @@ use super::{ChartSvgError, Ink, finite, non_empty};
 use crate::base::Locale;
 use crate::cards::data::{
     RebasedChange, currency_text, metric_figure, percent_text, period_text, price_text, rebased,
-    relative_change,
+    relative_change, sector_label, sector_reasons,
 };
 use crate::cards::labels::labels;
 use crate::cards::spec::{
     FinancialTrendSnapshot, MetricKind, PeerComparisonSnapshot, Period, PriceChartSnapshot,
-    RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot, StatementSankeySnapshot,
+    RelativeSeriesRole, RelativeTrendSnapshot, SectorMapSnapshot, StatementChartSnapshot,
+    StatementSankeySnapshot,
 };
 use crate::charts::finance::{period_color, price_caption, runs};
 use crate::charts::sankey::FlowTone;
+use crate::charts::sector_map::sector_caption;
 use crate::charts::statement_sankey::flow_caption;
 use crate::core::format::{Figure, Measure, format_figure};
+use crate::core::layout::heatmap::{HeatGrid, HeatScale, HeatShade, HeatSide};
 use crate::core::layout::{
     CubicBezier, LinearScale, Point, Rect, SankeyConfig, SankeyLayout, SankeyLinkInput,
     sankey_layout,
@@ -654,4 +657,102 @@ pub(super) fn statement_sankey(
         }
     }
     Ok(doc.finish(top + FLOW_HEIGHT, label))
+}
+
+/// A sector row's height, its change swatch's width and the space after the swatch.
+const SECTOR_ROW: f64 = 22.0;
+const SWATCH: f64 = 56.0;
+const SWATCH_SPACE: f64 = 6.0;
+
+/// A shade's fill and opacity, or none for the scale's neutral step.
+fn heat_fill(ink: &Ink, shade: HeatShade) -> Option<(&str, f64)> {
+    let color = match shade.side {
+        HeatSide::Low => &ink.heat_low,
+        HeatSide::High => &ink.heat_high,
+    };
+    (shade.level > 0).then_some((color.as_str(), shade.alpha()))
+}
+
+/// Sectors in rank order, each row its label (`Banks · +12.3亿`), a swatch shaded by its change around zero and the
+/// change beside it, then the scale's legend and the reasons for blank figures. The change sits beside its swatch, not
+/// on it: an SVG cannot know the page behind a translucent fill, so text on it could not be sure to contrast.
+pub(super) fn sector_map(
+    s: &SectorMapSnapshot,
+    locale: Locale,
+    ink: &Ink,
+    width: f64,
+    label: &str,
+) -> Result<String, ChartSvgError> {
+    let sectors = non_empty(&s.sectors, "sectors")?;
+    let mut values = Vec::with_capacity(sectors.len());
+    for sector in sectors {
+        finite(sector.net_inflow, "a net inflow")?;
+        values.push(vec![finite(sector.change_percent, "a change")?]);
+    }
+    let rows = sectors.iter().map(|x| x.name.to_string()).collect();
+    let grid = HeatGrid::new(rows, vec![String::new()], values)?;
+    // No present change, or every change at zero, leaves the swatches blank, as on screen.
+    let scale = HeatScale::diverging(&grid, 0.0, None).ok();
+    let words = labels(locale);
+    let percent = |v: Option<f64>| format_figure(Figure::new(Measure::Percent, v), locale.format());
+    let mut doc = Doc::new(ink, width);
+    let mut top = doc.caption(0.0, &sector_caption(s, locale));
+    let names = (width * 0.45).min(240.0);
+    let (foreground, muted) = (ink.foreground.clone(), ink.muted.clone());
+    doc.text(
+        names,
+        top + FONT,
+        words.columns.change,
+        Anchor::Start,
+        &muted,
+    );
+    top += ROW;
+    for sector in sectors {
+        let row_label = sector_label(sector, s.unit, locale);
+        doc.clipped_text(0.0, top, names - 8.0, SECTOR_ROW, &row_label, &foreground);
+        if let (Some(scale), Some(change)) = (&scale, sector.change_percent)
+            && let Some((fill, opacity)) = heat_fill(ink, scale.shade(change))
+        {
+            doc.rect(names, top + 2.0, SWATCH, SECTOR_ROW - 4.0, fill, opacity);
+        }
+        doc.text(
+            names + SWATCH + SWATCH_SPACE,
+            top + SECTOR_ROW / 2.0 + FONT * 0.35,
+            &percent(sector.change_percent),
+            Anchor::Start,
+            &foreground,
+        );
+        top += SECTOR_ROW;
+    }
+    if let Some(scale) = &scale {
+        top += GAP;
+        let shades = scale.legend();
+        for (i, shade) in shades.iter().enumerate() {
+            let x = i as f64 * 22.0;
+            match heat_fill(ink, *shade) {
+                Some((fill, opacity)) => doc.rect(x, top, 20.0, 10.0, fill, opacity),
+                None => doc.rounded((x, top, 20.0, 10.0), 2.0, None, Some(&ink.border)),
+            }
+        }
+        let end = shades.len() as f64 * 22.0 - 2.0;
+        let ends = scale.legend_values();
+        let anchors = [Anchor::Start, Anchor::Middle, Anchor::End];
+        for (i, (v, anchor)) in ends.iter().zip(anchors).enumerate() {
+            let x = end * i as f64 / (ends.len() - 1) as f64;
+            doc.text(
+                x,
+                top + 10.0 + ROW - 4.0,
+                &percent(Some(*v)),
+                anchor,
+                &muted,
+            );
+        }
+        top += 10.0 + ROW;
+    }
+    for line in sector_reasons(s, locale) {
+        top += 2.0;
+        doc.text(0.0, Doc::baseline(top), &line, Anchor::Start, &muted);
+        top += ROW;
+    }
+    Ok(doc.finish(top, label))
 }

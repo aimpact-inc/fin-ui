@@ -5,6 +5,7 @@ import type {
 } from "fin-ui";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart, StatementSankeyChart,
+  SectorMapChart,
   ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   SecuritySummaryCard, SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
@@ -343,6 +344,9 @@ function App() {
         </Frame>
         <Frame title="利润结构" asOf={fx("statement sankey").snapshot.asOf} source={fx("statement sankey").snapshot.source}>
           <StatementSankeyChart snapshot={fx("statement sankey").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="板块涨跌" asOf={fx("sector map").snapshot.asOf} source={fx("sector map").snapshot.source}>
+          <SectorMapChart snapshot={fx("sector map").snapshot} locale={locale} />
         </Frame>
         <Frame title="同行对比" asOf={fx("w08").snapshot.asOf}>
           <PeerComparisonChart snapshot={fx("w08").snapshot} locale={locale} />

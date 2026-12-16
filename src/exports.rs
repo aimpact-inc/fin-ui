@@ -466,6 +466,8 @@ pub enum FinanceComponent {
     SecuritySummary,
     #[prop(rename = "statement_sankey")]
     StatementSankey,
+    #[prop(rename = "sector_map")]
+    SectorMap,
 }
 
 /// Owned finance widget item decoded from JS (`{ component, props, snapshot }`, ignoring Host envelope fields).
@@ -487,6 +489,7 @@ pub enum OwnedFinanceItem {
     FigureChip(FigureChipProps, FigureChipSnapshot),
     SecuritySummary(SecuritySummaryProps, SecuritySummarySnapshot),
     StatementSankey(StatementSankeyProps, StatementSankeySnapshot),
+    SectorMap(SectorMapProps, SectorMapSnapshot),
 }
 
 impl OwnedFinanceItem {
@@ -510,6 +513,7 @@ impl OwnedFinanceItem {
             Self::FigureChip(p, s) => FinanceItem::FigureChip(p, s),
             Self::SecuritySummary(p, s) => FinanceItem::SecuritySummary(p, s),
             Self::StatementSankey(p, s) => FinanceItem::StatementSankey(p, s),
+            Self::SectorMap(p, s) => FinanceItem::SectorMap(p, s),
         }
     }
 }
@@ -598,6 +602,11 @@ impl JsValue for OwnedFinanceItem {
                     StatementSankeyProps::ts_type(types),
                     StatementSankeySnapshot::ts_type(types),
                 ),
+                (
+                    FinanceComponent::SectorMap,
+                    SectorMapProps::ts_type(types),
+                    SectorMapSnapshot::ts_type(types),
+                ),
             ];
             let body = branches
                 .into_iter()
@@ -665,6 +674,9 @@ impl JsValue for OwnedFinanceItem {
             }
             FinanceComponent::StatementSankey => {
                 Self::StatementSankey(read_field(value, "props")?, read_field(value, "snapshot")?)
+            }
+            FinanceComponent::SectorMap => {
+                Self::SectorMap(read_field(value, "props")?, read_field(value, "snapshot")?)
             }
         })
     }
@@ -741,6 +753,7 @@ impl JsValue for OwnedFinanceItem {
                 p.to_js(host)?,
                 s.to_js(host)?,
             ),
+            Self::SectorMap(p, s) => (FinanceComponent::SectorMap, p.to_js(host)?, s.to_js(host)?),
         };
         host.set_field(obj, "component", host.new_string(component.js_name())?)?;
         host.set_field(obj, "props", props.into_raw())?;
@@ -786,6 +799,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
             figure_chip,
             security_summary,
             statement_sankey,
+            sector_map,
         } = self.components;
         let components = string_object(
             host,
@@ -815,6 +829,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
                     FinanceComponent::StatementSankey.js_name(),
                     statement_sankey,
                 ),
+                (FinanceComponent::SectorMap.js_name(), sector_map),
             ],
         )?;
 
@@ -1150,7 +1165,7 @@ impl FinanceExports {
     }
 
     /// Draws an item's view as a self-contained SVG document, for print and any surface that does not run NSH: the
-    /// seven charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
+    /// eight charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
     /// `valuation_sensitivity`, `security_summary`) and `figure_chip`. Throws for `metric_table` (its projection is its
     /// `financeTables`), an out-of-range width or a snapshot the view cannot draw.
     pub fn render_chart_svg(
@@ -1190,6 +1205,12 @@ pub struct ChartPaletteInput {
     /// The `price-down` token.
     #[prop(skip_none)]
     pub price_down: Option<SharedString>,
+    /// The `heat-low` token.
+    #[prop(skip_none)]
+    pub heat_low: Option<SharedString>,
+    /// The `heat-high` token.
+    #[prop(skip_none)]
+    pub heat_high: Option<SharedString>,
 }
 
 /// How `renderChartSvg` draws.
@@ -1245,6 +1266,8 @@ impl ChartSvgOptionsInput {
             set(&mut palette.muted, p.muted);
             set(&mut palette.price_up, p.price_up);
             set(&mut palette.price_down, p.price_down);
+            set(&mut palette.heat_low, p.heat_low);
+            set(&mut palette.heat_high, p.heat_high);
             if let Some(chart) = p.chart {
                 let chart: [SharedString; 5] =
                     chart.try_into().map_err(|c: Vec<SharedString>| {

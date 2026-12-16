@@ -3191,5 +3191,45 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
       ],
       "source": "HKEX filings"
     }
+  },
+  "sector map": {
+    "component": "sector_map",
+    "props": {},
+    "snapshot": {
+      "asOf": "2026-11-27T06:30:00Z",
+      "currency": "HKD",
+      "unit": "hundred_million",
+      "sectors": [
+        {
+          "name": "Technology",
+          "changePercent": 2.85,
+          "netInflow": 30.6
+        },
+        {
+          "name": "Banks",
+          "changePercent": 1.23,
+          "netInflow": 12.3
+        },
+        {
+          "name": "Insurance",
+          "changePercent": -0.42,
+          "netInflow": -4.5
+        },
+        {
+          "name": "Property",
+          "changePercent": -1.96,
+          "netInflow": -8.2
+        },
+        {
+          "name": "Utilities",
+          "changePercent": null,
+          "netInflow": 1.1
+        }
+      ],
+      "missingReasons": {
+        "/sectors/4/changePercent": "pending"
+      },
+      "source": "HKEX filings"
+    }
   }
 };
