@@ -81,7 +81,7 @@ gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = "0.6"
+fin-ui-catalog = "0.7"
 gen-ui-nsh = "0.5.1"
 ```
 

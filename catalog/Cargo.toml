@@ -1,6 +1,6 @@
 [package]
 name = "fin-ui-catalog"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "fin-ui's finance catalog for gen-ui's native renderer (gen-ui-nsh), in Rust"
@@ -22,7 +22,7 @@ path = "rust/tests/surface.rs"
 nsh-design = ["fin-ui/nsh-design"]
 
 [dependencies]
-fin-ui = { path = "..", version = "0.6.0" }
+fin-ui = { path = "..", version = "0.7.0" }
 gen-ui-nsh = "0.5.1"
 nsh-core = "0.9"
 serde_json = "1"
