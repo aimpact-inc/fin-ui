@@ -120,6 +120,7 @@ pub fn compute_calculator(
         mat,
         inputs.compounding.core(),
         inputs.day_count.core(),
+        snapshot.end_of_month.unwrap_or(false),
     ) {
         Ok(terms) => terms,
         Err(err) => {
@@ -918,6 +919,7 @@ mod tests {
             default_yield_percent: Some(4.85),
             day_count: Some(BondDayCount::Act365),
             compounding: Some(BondCompounding::SemiAnnual),
+            end_of_month: None,
         }
     }
 

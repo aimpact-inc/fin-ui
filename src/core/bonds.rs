@@ -8,7 +8,7 @@
 //! Pricing follows standard street convention with discrete periodic coupon discounting under
 //! [`BondTerms::compounding`]: for `n = years_to_maturity * m` periods (`m = periods_per_year`),
 //! remaining cash flows occur at `(w + k) / m` years (`k = 0..K`, `w ∈ (0, 1]`), accrued interest
-//! is `(coupon / m) * (1 - w)`, and `clean_price = dirty_price - accrued_interest`.
+//! is `coupon * accrual_years`, and `clean_price = dirty_price - accrued_interest`.
 //! [`BondTerms::from_dates`] takes `K` and `w` from the calendar coupon dates rather than from a
 //! day-count year fraction, so a settlement on a coupon date always has zero accrued interest. Both
 //! [`price_from_yield`] and [`yield_from_price`] honor `terms.compounding` identically, so they
@@ -255,14 +255,15 @@ pub fn year_fraction(start: BondDate, end: BondDate, day_count: DayCount) -> f64
     BondDate::year_fraction(start, end, day_count)
 }
 
-/// Coupon date `months_back` months before `maturity`. Computed from `maturity` directly, not by
-/// chaining, so a day clamped in a short month (Aug 31 -> Feb 28) does not carry into later dates.
-fn coupon_date(maturity: BondDate, months_back: i64) -> BondDate {
+/// Coupon date `months_back` months before `maturity`, on the month's last day when
+/// `end_of_month` is set. Computed from `maturity` directly, not by chaining, so a day clamped in
+/// a short month (Aug 31 -> Feb 28) does not carry into later dates.
+fn coupon_date(maturity: BondDate, months_back: i64, end_of_month: bool) -> BondDate {
     let month_index = i64::from(maturity.year) * 12 + i64::from(maturity.month) - 1 - months_back;
     let year = month_index.div_euclid(12) as i32;
     let month = (month_index.rem_euclid(12) + 1) as u8;
     let month_len = BondDate::days_in_month(year, month);
-    let day = if maturity.day == BondDate::days_in_month(maturity.year, maturity.month) {
+    let day = if end_of_month {
         month_len
     } else {
         maturity.day.min(month_len)
@@ -354,6 +355,10 @@ pub struct BondTerms {
     /// period still to run. [`BondTerms::from_dates`] derives it from calendar coupon dates, so
     /// it can differ from the day-count year fraction between settlement and maturity.
     pub years_to_maturity: f64,
+    /// Year fraction of coupon accrued at settlement (`>= 0.0`); accrued interest per 100 par is
+    /// `coupon_rate_percent * accrual_years`. Under the period-fraction rule it is
+    /// `(1 - w) / periods_per_year`; Act/360 and Act/365 dates count actual days over 360 or 365.
+    pub accrual_years: f64,
     /// Coupon and yield compounding frequency.
     pub compounding: Compounding,
     /// Day-count convention associated with the bond.
@@ -361,15 +366,39 @@ pub struct BondTerms {
 }
 
 impl BondTerms {
+    /// Builds [`BondTerms`] from a remaining time in years, accruing the elapsed share of the
+    /// current coupon period (the period-fraction rule). Invalid values are reported when the
+    /// terms are priced.
+    #[must_use]
+    pub fn from_years(
+        face_value: f64,
+        coupon_rate_percent: f64,
+        years_to_maturity: f64,
+        compounding: Compounding,
+        day_count: DayCount,
+    ) -> Self {
+        let (_, remaining_share) = coupon_schedule(years_to_maturity, compounding);
+        Self {
+            face_value,
+            coupon_rate_percent,
+            years_to_maturity,
+            accrual_years: (1.0 - remaining_share) / compounding.periods_per_year(),
+            compounding,
+            day_count,
+        }
+    }
+
     /// Builds [`BondTerms`] for a regular bond whose coupons fall every `12 / m` months back from
     /// `maturity`.
     ///
-    /// Each coupon date keeps the maturity's day of month, clamped to shorter months, or its
-    /// month-end position when `maturity` is the last day of its month. `K` counts the coupon dates
-    /// after `settlement`; `1 - w` is the accrued share `year_fraction(previous, settlement)` over
+    /// Each coupon date keeps the maturity's day of month, clamped to shorter months, or falls on
+    /// the last day of its month when `end_of_month` is set. `K` counts the coupon dates after
+    /// `settlement`; `1 - w` is the share `year_fraction(previous, settlement)` over
     /// `year_fraction(previous, next)` under `day_count`, with `previous <= settlement < next`.
     /// Accrual counts from `previous` because 30/360 does not add up across `settlement` when
-    /// `next` falls on the 31st.
+    /// `next` falls on the 31st. Act/360 and Act/365 accrue `year_fraction(previous, settlement)`
+    /// directly, so their 360 or 365 basis reaches accrued interest; Act/Act and 30/360 accrue
+    /// that share of the period's coupon.
     ///
     /// # Errors
     ///
@@ -384,6 +413,7 @@ impl BondTerms {
         maturity: BondDate,
         compounding: Compounding,
         day_count: DayCount,
+        end_of_month: bool,
     ) -> Result<Self, BondError> {
         if !face_value.is_finite()
             || face_value <= 0.0
@@ -402,20 +432,25 @@ impl BondTerms {
             + i64::from(maturity.month)
             - i64::from(settlement.month);
         let mut coupons_after = (elapsed_months / months).max(0);
-        while coupon_date(maturity, coupons_after * months) > settlement {
+        let coupon_on =
+            |periods_back: i64| coupon_date(maturity, periods_back * months, end_of_month);
+        while coupon_on(coupons_after) > settlement {
             coupons_after += 1;
         }
-        while coupons_after > 0 && coupon_date(maturity, (coupons_after - 1) * months) <= settlement
-        {
+        while coupons_after > 0 && coupon_on(coupons_after - 1) <= settlement {
             coupons_after -= 1;
         }
-        let previous = coupon_date(maturity, coupons_after * months);
-        let next = coupon_date(maturity, (coupons_after - 1) * months);
-        let accrued_share = BondDate::year_fraction(previous, settlement, day_count)
-            / BondDate::year_fraction(previous, next, day_count);
+        let previous = coupon_on(coupons_after);
+        let next = coupon_on(coupons_after - 1);
+        let elapsed_years = BondDate::year_fraction(previous, settlement, day_count);
+        let accrued_share = elapsed_years / BondDate::year_fraction(previous, next, day_count);
         let remaining_share = 1.0 - accrued_share;
-        let years_to_maturity =
-            ((coupons_after - 1) as f64 + remaining_share) / compounding.periods_per_year();
+        let m = compounding.periods_per_year();
+        let years_to_maturity = ((coupons_after - 1) as f64 + remaining_share) / m;
+        let accrual_years = match day_count {
+            DayCount::Act360 | DayCount::Act365 => elapsed_years,
+            DayCount::ActAct | DayCount::Thirty360 => accrued_share / m,
+        };
         if !years_to_maturity.is_finite() {
             return Err(BondError::InvalidTerms);
         }
@@ -426,6 +461,7 @@ impl BondTerms {
             face_value,
             coupon_rate_percent,
             years_to_maturity,
+            accrual_years,
             compounding,
             day_count,
         })
@@ -482,6 +518,8 @@ fn validate_terms(terms: &BondTerms) -> Result<(), BondError> {
         || !terms.coupon_rate_percent.is_finite()
         || terms.coupon_rate_percent < 0.0
         || !terms.years_to_maturity.is_finite()
+        || !terms.accrual_years.is_finite()
+        || terms.accrual_years < 0.0
     {
         return Err(BondError::InvalidTerms);
     }
@@ -532,7 +570,7 @@ fn evaluate_cashflows(terms: &BondTerms, ytm_percent: f64) -> Result<CashflowMet
     } else {
         let (k_f, w) = coupon_schedule(terms.years_to_maturity, terms.compounding);
         let c = terms.coupon_rate_percent / m;
-        let ai = normalize_zero(c * (1.0 - w));
+        let ai = normalize_zero(terms.coupon_rate_percent * terms.accrual_years);
         if k_f <= DIRECT_SUM_MAX_PERIODS {
             let k_count = k_f as usize;
             let inv_q = 1.0 / q;

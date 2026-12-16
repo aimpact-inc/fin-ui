@@ -400,13 +400,8 @@ fn par_bond_identity_holds_across_all_compounding_modes() {
         Compounding::Quarterly,
     ] {
         for &(coupon, years) in &[(3.5, 2.0), (5.0, 5.0), (6.25, 10.0), (4.0, 30.0)] {
-            let terms = BondTerms {
-                face_value: 200_000.0,
-                coupon_rate_percent: coupon,
-                years_to_maturity: years,
-                compounding,
-                day_count: DayCount::Act365,
-            };
+            let terms =
+                BondTerms::from_years(200_000.0, coupon, years, compounding, DayCount::Act365);
             let v = valuate_from_yield(&terms, coupon).unwrap();
             assert_abs_close(v.clean_price, 100.0, 1e-11, "par clean price");
             assert_abs_close(v.dirty_price, 100.0, 1e-11, "par dirty price");
@@ -456,6 +451,7 @@ fn price_and_yield_roundtrip_across_all_compounding_and_day_count_modes() {
                         maturity,
                         compounding,
                         day_count,
+                        false,
                     )
                     .unwrap();
 
@@ -511,13 +507,7 @@ fn modified_duration_convexity_and_dv01_match_finite_differences() {
     ];
 
     for (coupon, years, compounding, ytm_pct) in cases {
-        let terms = BondTerms {
-            face_value: 100_000.0,
-            coupon_rate_percent: coupon,
-            years_to_maturity: years,
-            compounding,
-            day_count: DayCount::ActAct,
-        };
+        let terms = BondTerms::from_years(100_000.0, coupon, years, compounding, DayCount::ActAct);
 
         let val = valuate_from_yield(&terms, ytm_pct).unwrap();
         let m = compounding.periods_per_year();
@@ -594,34 +584,45 @@ fn modified_duration_convexity_and_dv01_match_finite_differences() {
     }
 }
 
+fn dated(
+    coupon: f64,
+    settle: &str,
+    maturity: &str,
+    day_count: DayCount,
+    end_of_month: bool,
+) -> BondTerms {
+    BondTerms::from_dates(
+        100_000.0,
+        coupon,
+        BondDate::parse(settle).unwrap(),
+        BondDate::parse(maturity).unwrap(),
+        Compounding::SemiAnnual,
+        day_count,
+        end_of_month,
+    )
+    .unwrap()
+}
+
 #[test]
 fn dated_terms_follow_calendar_coupon_dates() {
-    let dated = |settle: &str, maturity: &str| {
-        BondTerms::from_dates(
-            100_000.0,
-            6.0,
-            BondDate::parse(settle).unwrap(),
-            BondDate::parse(maturity).unwrap(),
-            Compounding::SemiAnnual,
-            DayCount::Act365,
-        )
-        .unwrap()
+    let at_zero_yield = |settle: &str, maturity: &str, day_count: DayCount, end_of_month: bool| {
+        valuate_from_yield(&dated(6.0, settle, maturity, day_count, end_of_month), 0.0).unwrap()
     };
 
     // Settling on a Jan/Jul coupon date: one coupon left and nothing accrued, although
     // Act/365 counts the 184-day period as more than half a year.
-    let on_coupon = valuate_from_yield(&dated("2026-07-01", "2027-01-01"), 0.0).unwrap();
+    let on_coupon = at_zero_yield("2026-07-01", "2027-01-01", DayCount::Act365, false);
     assert_abs_close(on_coupon.accrued_interest, 0.0, 1e-12, "on-coupon accrued");
     assert_abs_close(on_coupon.dirty_price, 103.0, 1e-12, "on-coupon dirty");
 
     // Mid-period: accrual is 92 of the 184 days between the bracketing coupon dates.
-    let mid = valuate_from_yield(&dated("2026-10-01", "2027-01-01"), 0.0).unwrap();
+    let mid = at_zero_yield("2026-10-01", "2027-01-01", DayCount::ActAct, false);
     assert_abs_close(mid.accrued_interest, 1.5, 1e-12, "mid-period accrued");
     assert_abs_close(mid.dirty_price, 103.0, 1e-12, "mid-period dirty");
 
     // Each coupon date steps back from maturity, so an Aug 31 bond pays on 2026-08-31,
     // not on the 28th carried over from February: one day of a 181-day period.
-    let month_end = valuate_from_yield(&dated("2026-09-01", "2027-08-31"), 0.0).unwrap();
+    let month_end = at_zero_yield("2026-09-01", "2027-08-31", DayCount::ActAct, false);
     assert_abs_close(
         month_end.accrued_interest,
         3.0 / 181.0,
@@ -632,17 +633,53 @@ fn dated_terms_follow_calendar_coupon_dates() {
 
     // 30/360 does not add up across settlement when the next coupon falls on the 31st, so
     // accrual counts from the previous coupon date: 75 of 180 days since 2026-09-30.
-    let thirty_360 = BondTerms::from_dates(
-        100_000.0,
-        6.0,
-        BondDate::parse("2026-12-15").unwrap(),
-        BondDate::parse("2027-03-31").unwrap(),
-        Compounding::SemiAnnual,
-        DayCount::Thirty360,
-    )
-    .unwrap();
-    let thirty_360 = valuate_from_yield(&thirty_360, 0.0).unwrap();
+    let thirty_360 = at_zero_yield("2026-12-15", "2027-03-31", DayCount::Thirty360, false);
     assert_abs_close(thirty_360.accrued_interest, 1.25, 1e-12, "30/360 accrued");
+
+    // A maturity on a month's last day does not make the bond end-of-month. Paying on the
+    // 28th, 2026-08-29 is one day into a 184-day period; paying on month ends, it is 182 days
+    // into the period from 2026-02-28 to 2026-08-31.
+    let on_28th = at_zero_yield("2026-08-29", "2027-02-28", DayCount::ActAct, false);
+    assert_abs_close(on_28th.accrued_interest, 3.0 / 184.0, 1e-12, "28th accrued");
+    let month_ends = at_zero_yield("2026-08-29", "2027-02-28", DayCount::ActAct, true);
+    assert_abs_close(
+        month_ends.accrued_interest,
+        3.0 * 182.0 / 184.0,
+        1e-12,
+        "end-of-month accrued",
+    );
+    // Paying on the 30th, 2026-12-30 is a coupon date.
+    let on_30th = at_zero_yield("2026-12-30", "2027-06-30", DayCount::ActAct, false);
+    assert_abs_close(on_30th.accrued_interest, 0.0, 1e-12, "30th accrued");
+}
+
+#[test]
+fn dated_accrued_interest_follows_each_day_count() {
+    // 5% semiannual, 92 days (30/360: 90) into the period from 2026-07-01 to 2027-01-01.
+    for (day_count, expected) in [
+        (DayCount::Act360, 5.0 * 92.0 / 360.0),
+        (DayCount::Act365, 5.0 * 92.0 / 365.0),
+        (DayCount::ActAct, 2.5 * 92.0 / 184.0),
+        (DayCount::Thirty360, 2.5 * 90.0 / 180.0),
+    ] {
+        let v = valuate_from_yield(
+            &dated(5.0, "2026-10-01", "2031-01-01", day_count, false),
+            4.5,
+        )
+        .unwrap();
+        assert_abs_close(
+            v.accrued_interest,
+            expected,
+            1e-12,
+            &format!("{day_count:?} accrued"),
+        );
+        assert_abs_close(
+            v.dirty_price,
+            v.clean_price + v.accrued_interest,
+            1e-12,
+            &format!("{day_count:?} dirty = clean + ai"),
+        );
+    }
 }
 
 #[test]
@@ -706,17 +743,20 @@ fn accrued_interest_g_spread_and_estimated_principal() {
 #[test]
 fn closed_form_very_long_maturity_matches_perpetuity_and_direct_boundary() {
     // 1000.5 years quarterly = 4002 periods (> DIRECT_SUM_MAX_PERIODS) vs 999.5 years (3998 periods).
-    let long_direct = BondTerms {
-        face_value: 100_000.0,
-        coupon_rate_percent: 6.0,
-        years_to_maturity: 999.5,
-        compounding: Compounding::Quarterly,
-        day_count: DayCount::Act365,
-    };
-    let long_closed = BondTerms {
-        years_to_maturity: 1000.5,
-        ..long_direct
-    };
+    let long_direct = BondTerms::from_years(
+        100_000.0,
+        6.0,
+        999.5,
+        Compounding::Quarterly,
+        DayCount::Act365,
+    );
+    let long_closed = BondTerms::from_years(
+        100_000.0,
+        6.0,
+        1000.5,
+        Compounding::Quarterly,
+        DayCount::Act365,
+    );
     let v_direct = valuate_from_yield(&long_direct, 5.0).unwrap();
     let v_closed = valuate_from_yield(&long_closed, 5.0).unwrap();
     // At 5% yield over 1000 years, price converges to perpetuity c/r = 6/5 * 100 = 120.
@@ -746,13 +786,13 @@ fn closed_form_very_long_maturity_matches_perpetuity_and_direct_boundary() {
 
 #[test]
 fn bond_errors_cover_all_invalid_inputs_and_implement_std_error() {
-    let valid = BondTerms {
-        face_value: 100_000.0,
-        coupon_rate_percent: 5.0,
-        years_to_maturity: 5.0,
-        compounding: Compounding::SemiAnnual,
-        day_count: DayCount::Act365,
-    };
+    let valid = BondTerms::from_years(
+        100_000.0,
+        5.0,
+        5.0,
+        Compounding::SemiAnnual,
+        DayCount::Act365,
+    );
 
     // InvalidTerms
     assert_eq!(
@@ -797,6 +837,7 @@ fn bond_errors_cover_all_invalid_inputs_and_implement_std_error() {
             BondDate::parse("2030-01-01").unwrap(),
             Compounding::SemiAnnual,
             DayCount::Act365,
+            false,
         ),
         Err(BondError::InvalidTerms)
     );
@@ -830,6 +871,7 @@ fn bond_errors_cover_all_invalid_inputs_and_implement_std_error() {
             BondDate::parse("2030-01-01").unwrap(),
             Compounding::SemiAnnual,
             DayCount::Act365,
+            false,
         ),
         Err(BondError::NonPositiveTime)
     );
