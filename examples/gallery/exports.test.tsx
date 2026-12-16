@@ -98,6 +98,13 @@ test("label exports expose localized chrome and qualified labels", () => {
 });
 
 test("renderChartSvg draws the charts and cards as self-contained SVG and throws for metric_table", () => {
+  // Typed without a cast: the catalog's props and the component's props must not share a TS name.
+  const figure: FinanceItem = {
+    component: "figure_chip",
+    props: {},
+    snapshot: { asOf: "2026-11-27", label: "Last close", value: 41.85, kind: "per_share", currency: "HKD" },
+  };
+  expect(renderChartSvg(figure, { locale: "en" }).includes(">41.85 HKD</text>")).toBe(true);
   for (const id of ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure"]) {
     const svg = renderChartSvg(FIXTURES[id]! as FinanceItem, { locale: "en" });
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);

@@ -612,8 +612,8 @@ export interface PriceTrendProps {
   indicator?: PriceIndicator;
 }
 
-/** Display options for a figure chip: none, since the chip is one line with no frame of its own. */
-export interface FigureChipProps {
+/** Display options for a frameless view: none, since it has no title or frame of its own. */
+export interface FramelessProps {
 }
 
 /** Display options for a statement chart. */
@@ -648,6 +648,9 @@ export type KpiStripProps = FinanceProps;
 
 /** Display options for a valuation sensitivity grid. */
 export type ValuationSensitivityProps = FinanceProps;
+
+/** Display options for a figure chip. */
+export type FigureChipProps = FramelessProps;
 
 /**
  * Which side a signal points to.
@@ -1303,6 +1306,7 @@ export interface FinanceTypeMap {
   FinancialPeriod: FinancialPeriod;
   FinancialTrendProps: FinancialTrendProps;
   FinancialTrendSnapshot: FinancialTrendSnapshot;
+  FramelessProps: FramelessProps;
   FundingMatrixRow: FundingMatrixRow;
   FundingMatrixSnapshot: FundingMatrixSnapshot;
   FundingPoint: FundingPoint;

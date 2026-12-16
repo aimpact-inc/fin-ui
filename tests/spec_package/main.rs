@@ -211,6 +211,7 @@ fn decoders() -> BTreeMap<&'static str, Decode> {
         FinancialPeriod,
         FinancialTrendProps,
         FinancialTrendSnapshot,
+        FramelessProps,
         FundingMatrixRow,
         FundingMatrixSnapshot,
         FundingPoint,

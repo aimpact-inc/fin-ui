@@ -474,11 +474,8 @@ export const schema = {
       "type": "object"
     },
     "FigureChipProps": {
-      "additionalProperties": false,
-      "description": "Display options for a figure chip: none, since the chip is one line with no frame of its own.",
-      "properties": {},
-      "required": [],
-      "type": "object"
+      "$ref": "#/$defs/FramelessProps",
+      "description": "Display options for a figure chip."
     },
     "FigureChipSnapshot": {
       "additionalProperties": false,
@@ -720,6 +717,13 @@ export const schema = {
           "rule": "ordered"
         }
       ]
+    },
+    "FramelessProps": {
+      "additionalProperties": false,
+      "description": "Display options for a frameless view: none, since it has no title or frame of its own.",
+      "properties": {},
+      "required": [],
+      "type": "object"
     },
     "FundingMatrixRow": {
       "additionalProperties": false,
