@@ -6,8 +6,9 @@ colors, no classes or `id`s, every text escaped), drawn by fin-ui's own Rust cod
 it writes the same figures, labels and price colors as the NSH views. The module has no imports and runs anywhere
 WebAssembly does.
 
-- `renderChartSvg(item, options)`: fourteen of the fifteen catalog components, the six charts (`price_chart`,
-  `price_trend`, `relative_trend`, `financial_trend`, `statement_chart`, `peer_comparison`), the seven cards
+- `renderChartSvg(item, options)`: fifteen of the sixteen catalog components, the seven charts (`price_chart`,
+  `price_trend`, `relative_trend`, `financial_trend`, `statement_chart`, `statement_sankey`, `peer_comparison`), the
+  seven cards
   (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`,
   `security_summary`) and the one-line `figure_chip`. A snapshot that names its `source` ends with its "Source: …" line.
 - `financeTables(item, locale)`: every component's Data tables. They are `metric_table`'s projection, since it is a

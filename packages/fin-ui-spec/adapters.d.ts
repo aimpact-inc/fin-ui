@@ -23,6 +23,7 @@ export declare const CATALOG_COMPONENTS: {
   readonly ValuationSensitivity: 'valuation_sensitivity';
   readonly FigureChip: 'figure_chip';
   readonly SecuritySummary: 'security_summary';
+  readonly StatementSankey: 'statement_sankey';
 };
 
 /** The catalog component that draws a finance widget component. */

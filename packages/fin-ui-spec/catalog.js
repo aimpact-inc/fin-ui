@@ -859,6 +859,61 @@ export const FINANCE_CATALOG = {
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "StatementSankey": {
+      "type": "object",
+      "description": "One period's flows between the lines of a statement, such as revenue into costs and profit, from a verified snapshot.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [
+              "/links/*/value"
+            ],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "StatementSankey"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
@@ -909,6 +964,9 @@ export const FINANCE_CATALOG = {
         },
         {
           "$ref": "#/components/SecuritySummary"
+        },
+        {
+          "$ref": "#/components/StatementSankey"
         }
       ],
       "discriminator": {

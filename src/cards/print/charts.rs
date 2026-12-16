@@ -1,7 +1,9 @@
 //! The plot charts in print: each mirrors its on-screen chart in `crate::charts::finance` (heights, colors, which
 //! texts it writes) with the same data helpers.
 
-use super::svg::{Anchor, BELOW, Bands, Doc, FONT, GAP, LegendEntry, ROW, extent, value_axis};
+use super::svg::{
+    Anchor, BELOW, Bands, Doc, FONT, GAP, LegendEntry, ROW, extent, n, text_width, value_axis,
+};
 use super::{ChartSvgError, Ink, finite, non_empty};
 use crate::base::Locale;
 use crate::cards::data::{
@@ -11,11 +13,16 @@ use crate::cards::data::{
 use crate::cards::labels::labels;
 use crate::cards::spec::{
     FinancialTrendSnapshot, MetricKind, PeerComparisonSnapshot, Period, PriceChartSnapshot,
-    RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot,
+    RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot, StatementSankeySnapshot,
 };
 use crate::charts::finance::{period_color, price_caption, runs};
-use crate::core::format::format_figure;
-use crate::core::layout::LinearScale;
+use crate::charts::sankey::FlowTone;
+use crate::charts::statement_sankey::flow_caption;
+use crate::core::format::{Figure, Measure, format_figure};
+use crate::core::layout::{
+    CubicBezier, LinearScale, Point, Rect, SankeyConfig, SankeyLayout, SankeyLinkInput,
+    sankey_layout,
+};
 
 /// Room above a plot so its top tick label is not cut.
 const PAD: f64 = 6.0;
@@ -493,4 +500,158 @@ pub(super) fn peer_comparison(
         top = bottom + BELOW;
     }
     Ok(doc.finish(top, label))
+}
+
+/// The Sankey's height, the screen's `h-64`.
+const FLOW_HEIGHT: f64 = 256.0;
+/// A line's node width and the least gap between two nodes in a column, as the screen's Sankey draws them.
+const FLOW_NODE: f64 = 10.0;
+const FLOW_GAP: f64 = 18.0;
+/// The room kept right of the last column for its labels, and the space between a node and its label.
+const FLOW_LABELS: f64 = 132.0;
+const FLOW_SPACE: f64 = 6.0;
+
+/// The path data of a ribbon: along its top edge, down, and back along its bottom edge.
+fn ribbon(top: &CubicBezier, bottom: &CubicBezier) -> String {
+    let p = |p: Point| format!("{} {}", n(p.x), n(p.y));
+    format!(
+        "M{}C{} {} {}L{}C{} {} {}Z",
+        p(top.p0),
+        p(top.p1),
+        p(top.p2),
+        p(top.p3),
+        p(bottom.p3),
+        p(bottom.p2),
+        p(bottom.p1),
+        p(bottom.p0)
+    )
+}
+
+/// The left edge of each column.
+fn column_edges(layout: &SankeyLayout) -> Vec<f64> {
+    let mut edges = vec![f64::INFINITY; layout.column_count];
+    for node in &layout.nodes {
+        if let Some(edge) = edges.get_mut(node.column) {
+            *edge = edge.min(node.rect.x);
+        }
+    }
+    edges
+}
+
+/// One period's flows between the lines of a statement, as the screen's Sankey lays them out: each line's name and
+/// value on one line right of its node when every label fits before the next column, else above its node.
+pub(super) fn statement_sankey(
+    s: &StatementSankeySnapshot,
+    locale: Locale,
+    ink: &Ink,
+    width: f64,
+    label: &str,
+) -> Result<String, ChartSvgError> {
+    let index = |id: &str| {
+        s.nodes
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or_else(|| ChartSvgError::new(format!("a link names an unknown line {id:?}")))
+    };
+    let mut inputs = Vec::with_capacity(s.links.len());
+    for link in &s.links {
+        inputs.push(SankeyLinkInput {
+            source: index(&link.source)?,
+            target: index(&link.target)?,
+            value: link.value,
+        });
+    }
+    let mut doc = Doc::new(ink, width);
+    let top = doc.caption(0.0, &flow_caption(s, locale));
+    let lay = |w: f64, y: f64, h: f64, gap: f64| {
+        sankey_layout(
+            s.nodes.len(),
+            &inputs,
+            &SankeyConfig::new(Rect::new(0.0, y, w, h), FLOW_NODE, gap),
+        )
+    };
+    let beside = lay(width - FLOW_LABELS, top, FLOW_HEIGHT, FLOW_GAP)?;
+    let measure = Measure::Amount(s.unit.into());
+    let texts: Vec<(&str, String)> = beside
+        .nodes
+        .iter()
+        .map(|n| {
+            (
+                s.nodes.get(n.index).map_or("", |line| line.label.as_str()),
+                format_figure(Figure::new(measure, Some(n.value)), locale.format()),
+            )
+        })
+        .collect();
+    let line_width =
+        |(name, value): &(&str, String)| text_width(name, FONT) + 4.0 + text_width(value, FONT);
+    let edges = column_edges(&beside);
+    let fits = beside.nodes.iter().all(|n| {
+        edges.get(n.column + 1).is_none_or(|next| {
+            let start = n.rect.x + n.rect.width + FLOW_SPACE;
+            line_width(&texts[n.index]) + 4.0 <= next - start - FLOW_SPACE
+        })
+    });
+    let block = ROW * 2.0;
+    let layout = if fits {
+        beside
+    } else {
+        lay(
+            width,
+            top + block + 2.0,
+            FLOW_HEIGHT - block - 2.0,
+            block + FLOW_SPACE,
+        )?
+    };
+    let accent = |i: usize| s.nodes.get(i).and_then(|n| n.tone) == Some(FlowTone::Accent);
+    let tone = |i: usize| {
+        if accent(i) {
+            ink.series(0).to_owned()
+        } else {
+            ink.muted.clone()
+        }
+    };
+    // A ribbon takes its target's tone, lighter.
+    for link in &layout.links {
+        let opacity = if accent(link.target) { 0.3 } else { 0.25 };
+        doc.path(
+            &ribbon(&link.top, &link.bottom),
+            &tone(link.target),
+            opacity,
+        );
+    }
+    for n in &layout.nodes {
+        doc.rect(
+            n.rect.x,
+            n.rect.y,
+            n.rect.width,
+            n.rect.height.max(1.0),
+            &tone(n.index),
+            1.0,
+        );
+    }
+    let (foreground, muted) = (ink.foreground.clone(), ink.muted.clone());
+    let last = layout.column_count.saturating_sub(1);
+    for n in &layout.nodes {
+        let (name, value) = &texts[n.index];
+        if fits {
+            let x = n.rect.x + n.rect.width + FLOW_SPACE;
+            let y =
+                (n.rect.y + n.rect.height / 2.0 + FONT * 0.35).clamp(top + FONT, top + FLOW_HEIGHT);
+            doc.text(x, y, name, Anchor::Start, &foreground);
+            let after = x + text_width(name, FONT) + 4.0;
+            doc.text(after, y, value, Anchor::Start, &muted);
+        } else {
+            let (x, anchor) = if n.column == 0 {
+                (n.rect.x, Anchor::Start)
+            } else if n.column == last {
+                (n.rect.x + n.rect.width, Anchor::End)
+            } else {
+                (n.rect.x + n.rect.width / 2.0, Anchor::Middle)
+            };
+            let y = n.rect.y - block - 2.0;
+            doc.text(x, y + ROW - 4.0, name, anchor, &foreground);
+            doc.text(x, y + ROW * 2.0 - 4.0, value, anchor, &muted);
+        }
+    }
+    Ok(doc.finish(top + FLOW_HEIGHT, label))
 }

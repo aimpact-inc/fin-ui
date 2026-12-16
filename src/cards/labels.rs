@@ -22,6 +22,7 @@ pub struct ComponentLabels {
     pub valuation_sensitivity: &'static str,
     pub figure_chip: &'static str,
     pub security_summary: &'static str,
+    pub statement_sankey: &'static str,
 }
 
 /// Localized report labels.
@@ -209,6 +210,7 @@ static EN: FinanceLabels = FinanceLabels {
         valuation_sensitivity: "Valuation sensitivity",
         figure_chip: "Figure",
         security_summary: "Security profile",
+        statement_sankey: "Profit structure",
     },
     reports: ReportLabels {
         income_statement: "Income statement",
@@ -321,6 +323,7 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
         valuation_sensitivity: "估值敏感性",
         figure_chip: "数值",
         security_summary: "证券概况",
+        statement_sankey: "利润结构",
     },
     reports: ReportLabels {
         income_statement: "利润表",
@@ -430,6 +433,7 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
         valuation_sensitivity: "估值敏感度",
         figure_chip: "數值",
         security_summary: "證券概況",
+        statement_sankey: "利潤結構",
     },
     reports: ReportLabels {
         income_statement: "損益表",

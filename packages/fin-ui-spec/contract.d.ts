@@ -382,6 +382,58 @@ export interface FigureChipSnapshot {
   source?: string;
 }
 
+/**
+ * The statement template a flow's lines come from.
+ *
+ * - `non_bank`: The income statement of a company that is not a bank.
+ */
+export type StatementTemplate = "non_bank";
+
+/** A statement line in a flow. */
+export interface StatementFlowNode {
+  /** Unique among the lines; links name it. */
+  id: string;
+  /** The line's name, as the tool wrote it. */
+  label: string;
+  /** How the line stands out; neutral when absent. */
+  tone?: FlowTone;
+}
+
+/** An amount running from one line into another. */
+export interface StatementFlowLink {
+  /** The line it leaves. */
+  source: string;
+  /** The line it enters. */
+  target: string;
+  /** The amount, in `unit`; zero or more. */
+  value: number;
+}
+
+/** Statement sankey snapshot: one period's flows between the lines of a statement. */
+export interface StatementSankeySnapshot {
+  /** ISO date of the snapshot. */
+  asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
+  /** Three-letter currency code. */
+  currency: string;
+  /** Unit of the amounts. */
+  unit: Unit;
+  /** The template the lines come from. */
+  template: StatementTemplate;
+  /** The period the amounts are for. */
+  period: Period;
+  /** The lines. */
+  nodes: StatementFlowNode[];
+  /**
+   * The flows between them: no line flows into itself or back into a line it came from, and no line sends out
+   * more than it takes in, except a line nothing flows into.
+   */
+  links: StatementFlowLink[];
+  /** Who published the data, such as `HKEX filings`; drawn beside the as-of line. */
+  source?: string;
+}
+
 /** A settled funding. */
 export interface FundingPoint {
   /** UTC timestamp of the settlement, `YYYY-MM-DDTHH:MM:SSZ`. */
@@ -651,6 +703,9 @@ export type ValuationSensitivityProps = FinanceProps;
 
 /** Display options for a security summary. */
 export type SecuritySummaryProps = FinanceProps;
+
+/** Display options for a statement sankey. */
+export type StatementSankeyProps = FinanceProps;
 
 /** Display options for a figure chip. */
 export type FigureChipProps = FramelessProps;
@@ -1270,8 +1325,16 @@ export interface ValuationSensitivitySnapshot {
  */
 export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 
+/**
+ * How a node stands out.
+ *
+ * - `neutral`: Gray: costs, the ordinary stages.
+ * - `accent`: The app's accent: what the reader should follow, such as profit.
+ */
+export type FlowTone = "neutral" | "accent";
+
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary" | "statement_sankey";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1290,6 +1353,7 @@ export interface FinanceSnapshotMap {
   valuation_sensitivity: ValuationSensitivitySnapshot;
   figure_chip: FigureChipSnapshot;
   security_summary: SecuritySummarySnapshot;
+  statement_sankey: StatementSankeySnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1309,6 +1373,7 @@ export interface FinancePropsMap {
   valuation_sensitivity: ValuationSensitivityProps;
   figure_chip: FigureChipProps;
   security_summary: SecuritySummaryProps;
+  statement_sankey: StatementSankeyProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1339,6 +1404,7 @@ export interface FinanceTypeMap {
   FinancialPeriod: FinancialPeriod;
   FinancialTrendProps: FinancialTrendProps;
   FinancialTrendSnapshot: FinancialTrendSnapshot;
+  FlowTone: FlowTone;
   FramelessProps: FramelessProps;
   FundingMatrixRow: FundingMatrixRow;
   FundingMatrixSnapshot: FundingMatrixSnapshot;
@@ -1408,8 +1474,13 @@ export interface FinanceTypeMap {
   SignalSnapshot: SignalSnapshot;
   StatementChartProps: StatementChartProps;
   StatementChartSnapshot: StatementChartSnapshot;
+  StatementFlowLink: StatementFlowLink;
+  StatementFlowNode: StatementFlowNode;
   StatementPeriod: StatementPeriod;
   StatementReportKind: StatementReportKind;
+  StatementSankeyProps: StatementSankeyProps;
+  StatementSankeySnapshot: StatementSankeySnapshot;
+  StatementTemplate: StatementTemplate;
   Subject: Subject;
   TokenSupplySnapshot: TokenSupplySnapshot;
   TokenUnlockEntry: TokenUnlockEntry;

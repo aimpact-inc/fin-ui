@@ -47,6 +47,8 @@ pub enum FinanceItem<'a> {
     FigureChip(&'a FigureChipProps, &'a FigureChipSnapshot),
     /// A security's profile.
     SecuritySummary(&'a SecuritySummaryProps, &'a SecuritySummarySnapshot),
+    /// One period's flows between the lines of a statement.
+    StatementSankey(&'a StatementSankeyProps, &'a StatementSankeySnapshot),
 }
 
 impl FinanceItem<'_> {
@@ -69,6 +71,7 @@ impl FinanceItem<'_> {
             Self::ValuationSensitivity(_, s) => s.source.as_deref(),
             Self::FigureChip(_, s) => s.source.as_deref(),
             Self::SecuritySummary(_, s) => s.source.as_deref(),
+            Self::StatementSankey(_, s) => s.source.as_deref(),
         }
     }
 }
@@ -620,6 +623,36 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
                     figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
                     text(change.map_or_else(String::new, |change| change.text)),
                 ]],
+            )]
+        }
+        FinanceItem::StatementSankey(props, snapshot) => {
+            // One row per link, named by its lines' labels.
+            let line = |id: &str| {
+                snapshot
+                    .nodes
+                    .iter()
+                    .find(|n| n.id == id)
+                    .map_or(id, |n| n.label.as_str())
+                    .to_owned()
+            };
+            vec![table(
+                [
+                    title(&props.title, components.statement_sankey),
+                    &period_text(&snapshot.period, locale),
+                    &snapshot.currency,
+                ]
+                .join(" · "),
+                vec![wide(columns.item), numeric(columns.value)],
+                snapshot
+                    .links
+                    .iter()
+                    .map(|l| {
+                        vec![
+                            text(format!("{} → {}", line(&l.source), line(&l.target))),
+                            metric_cell(MetricKind::Amount, Some(snapshot.unit), Some(l.value)),
+                        ]
+                    })
+                    .collect(),
             )]
         }
         FinanceItem::SecuritySummary(props, snapshot) => {

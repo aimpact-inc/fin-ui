@@ -30,6 +30,7 @@ const kindOf = (metrics, id) => metrics.find(metric => metric.id === id)?.kind;
 const MEASURES = {
   metric_compare: (s, [, id]) => kindOf(s.metrics, id),
   statement_chart: () => 'amount',
+  statement_sankey: () => 'amount',
   price_chart: () => 'plain',
   price_trend: () => 'plain',
   relative_trend: () => 'plain',

@@ -1,17 +1,17 @@
 //! Projects the Rust snapshot contract into `packages/fin-ui-spec`.
 //!
 //! The shape comes from the source of the types themselves, read as NSH's `JsObject` and `PropEnum` derives read
-//! it: every public `JsObject` struct, `PropEnum` enum and type alias in `src/cards/spec`, `Locale`, and the widget
-//! components of `FinanceComponent` / `OwnedFinanceItem` in `src/exports.rs`. The value bounds and cross-field rules
-//! come from `fin_ui::cards::spec::contract::CONTRACTS` and the limits from `fin_ui::cards::spec::LIMITS`. Anything
-//! this reader does not recognize fails the test rather than guessing.
+//! it: every public `JsObject` struct, `PropEnum` enum and type alias in `src/cards/spec`, `Locale`, the Sankey's
+//! `FlowTone`, and the widget components of `FinanceComponent` / `OwnedFinanceItem` in `src/exports.rs`. The value
+//! bounds and cross-field rules come from `fin_ui::cards::spec::contract::CONTRACTS` and the limits from
+//! `fin_ui::cards::spec::LIMITS`. Anything this reader does not recognize fails the test rather than guessing.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::path::Path;
 
 use fin_ui::cards::spec::LIMITS;
-use fin_ui::cards::spec::contract::{CONTRACTS, Check, Format, Order, Rule};
+use fin_ui::cards::spec::contract::{CONTRACTS, Check, FLOW_TOLERANCE, Format, Order, Rule};
 use serde_json::{Map, Value, json};
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, Fields, GenericArgument, Item, LitStr, PathArguments, Token, Type};
@@ -105,6 +105,10 @@ impl Spec {
         }
         let locale = parse(&root.join("src/base/locale.rs"));
         defs.push(def_of(named_item(&locale, "Locale")).expect("`Locale` is a public `PropEnum`"));
+        let sankey = parse(&root.join("src/charts/sankey.rs"));
+        defs.push(
+            def_of(named_item(&sankey, "FlowTone")).expect("`FlowTone` is a public `PropEnum`"),
+        );
 
         let exports = parse(&root.join("src/exports.rs"));
         let component = def_of(named_item(&exports, "FinanceComponent"))
@@ -470,6 +474,12 @@ impl Spec {
             Rule::NullPointers { record } => {
                 path(record);
                 json!({ "rule": "nullPointers", "record": record })
+            }
+            Rule::Flow { links } => {
+                for member in ["source", "target", "value"] {
+                    under(links, member);
+                }
+                json!({ "rule": "flow", "links": links, "tolerance": FLOW_TOLERANCE })
             }
         }
     }

@@ -9,6 +9,7 @@ use std::path::Path;
 
 use fin_ui::base::Locale;
 use fin_ui::cards::spec::*;
+use fin_ui::charts::sankey::FlowTone;
 use fin_ui::exports::FinanceComponent;
 use nsh_core::element::{JsValue, from_json};
 use serde_json::{Map, Value, json};
@@ -211,6 +212,7 @@ fn decoders() -> BTreeMap<&'static str, Decode> {
         FinancialPeriod,
         FinancialTrendProps,
         FinancialTrendSnapshot,
+        FlowTone,
         FramelessProps,
         FundingMatrixRow,
         FundingMatrixSnapshot,
@@ -280,8 +282,13 @@ fn decoders() -> BTreeMap<&'static str, Decode> {
         SignalSnapshot,
         StatementChartProps,
         StatementChartSnapshot,
+        StatementFlowLink,
+        StatementFlowNode,
         StatementPeriod,
         StatementReportKind,
+        StatementSankeyProps,
+        StatementSankeySnapshot,
+        StatementTemplate,
         Subject,
         TokenSupplySnapshot,
         TokenUnlockEntry,

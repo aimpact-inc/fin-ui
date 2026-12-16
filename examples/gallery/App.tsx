@@ -4,7 +4,7 @@ import type {
   SankeyLinkSpec, SankeyNodeSpec, SignalSnapshot,
 } from "fin-ui";
 import {
-  AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
+  AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart, StatementSankeyChart,
   ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   SecuritySummaryCard, SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
@@ -340,6 +340,9 @@ function App() {
         </Frame>
         <Frame title="报表" asOf={fx("w02").snapshot.asOf}>
           <StatementChart snapshot={fx("w02").snapshot} locale={locale} />
+        </Frame>
+        <Frame title="利润结构" asOf={fx("statement sankey").snapshot.asOf} source={fx("statement sankey").snapshot.source}>
+          <StatementSankeyChart snapshot={fx("statement sankey").snapshot} locale={locale} />
         </Frame>
         <Frame title="同行对比" asOf={fx("w08").snapshot.asOf}>
           <PeerComparisonChart snapshot={fx("w08").snapshot} locale={locale} />

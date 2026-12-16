@@ -191,7 +191,18 @@ pub enum Rule {
         /// The record.
         record: &'static str,
     },
+    /// The links at `links` (`source`, `target`, `value`) flow forward: none from a node into itself, none closing a
+    /// cycle, and none leaving a node with more than flows into it, except a node nothing flows into. Sums compare
+    /// within [`FLOW_TOLERANCE`] of the inflow, so `0.1 + 0.2` may leave a node that takes in `0.3`.
+    Flow {
+        /// The array of links.
+        links: &'static str,
+    },
 }
+
+/// How far, relative to its inflow, a node's outflow may exceed it before [`Rule::Flow`] rejects it: a sum of decimal
+/// amounts is not exact in binary.
+pub const FLOW_TOLERANCE: f64 = 1e-9;
 
 const ID: Check = Check::Chars {
     min: 1,
@@ -589,6 +600,41 @@ pub const CONTRACTS: &[TypeContract] = &[
             ("source", NAMED),
         ],
         rules: &[],
+    },
+    TypeContract {
+        name: "StatementFlowNode",
+        checks: &[("id", ID), ("label", NAMED)],
+        rules: &[],
+    },
+    TypeContract {
+        name: "StatementFlowLink",
+        checks: &[("source", ID), ("target", ID), ("value", NOT_NEGATIVE)],
+        rules: &[],
+    },
+    TypeContract {
+        name: "StatementSankeySnapshot",
+        checks: &[
+            ("asOf", DATE),
+            ("currency", CURRENCY),
+            ("nodes", items(1, SNAPSHOT_ROWS)),
+            ("links", items(1, SNAPSHOT_ROWS)),
+            ("source", NAMED),
+        ],
+        rules: &[
+            Rule::Unique {
+                items: "nodes",
+                key: &["id"],
+            },
+            Rule::MemberOf {
+                value: "links/*/source",
+                of: "nodes/*/id",
+            },
+            Rule::MemberOf {
+                value: "links/*/target",
+                of: "nodes/*/id",
+            },
+            Rule::Flow { links: "links" },
+        ],
     },
     TypeContract {
         name: "SensitivityMetric",

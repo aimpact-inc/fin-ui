@@ -563,7 +563,8 @@ export const schema = {
         "kpi_strip",
         "valuation_sensitivity",
         "figure_chip",
-        "security_summary"
+        "security_summary",
+        "statement_sankey"
       ],
       "type": "string"
     },
@@ -718,6 +719,14 @@ export const schema = {
           "rule": "ordered"
         }
       ]
+    },
+    "FlowTone": {
+      "description": "How a node stands out.\n\n- `neutral`: Gray: costs, the ordinary stages.\n- `accent`: The app's accent: what the reader should follow, such as profit.",
+      "enum": [
+        "neutral",
+        "accent"
+      ],
+      "type": "string"
     },
     "FramelessProps": {
       "additionalProperties": false,
@@ -2950,6 +2959,62 @@ export const schema = {
         }
       ]
     },
+    "StatementFlowLink": {
+      "additionalProperties": false,
+      "description": "An amount running from one line into another.",
+      "properties": {
+        "source": {
+          "description": "The line it leaves.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "description": "The line it enters.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "description": "The amount, in `unit`; zero or more.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "value"
+      ],
+      "type": "object"
+    },
+    "StatementFlowNode": {
+      "additionalProperties": false,
+      "description": "A statement line in a flow.",
+      "properties": {
+        "id": {
+          "description": "Unique among the lines; links name it.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "The line's name, as the tool wrote it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tone": {
+          "$ref": "#/$defs/FlowTone",
+          "description": "How the line stands out; neutral when absent."
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
     "StatementPeriod": {
       "additionalProperties": false,
       "description": "The amount metrics for one fiscal period.",
@@ -2996,6 +3061,109 @@ export const schema = {
         "income_statement",
         "balance_sheet",
         "cash_flow"
+      ],
+      "type": "string"
+    },
+    "StatementSankeyProps": {
+      "$ref": "#/$defs/FinanceProps",
+      "description": "Display options for a statement sankey."
+    },
+    "StatementSankeySnapshot": {
+      "additionalProperties": false,
+      "description": "Statement sankey snapshot: one period's flows between the lines of a statement.",
+      "properties": {
+        "asOf": {
+          "description": "ISO date of the snapshot.",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "currency": {
+          "description": "Three-letter currency code.",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "links": {
+          "description": "The flows between them: no line flows into itself or back into a line it came from, and no line sends out\nmore than it takes in, except a line nothing flows into.",
+          "items": {
+            "$ref": "#/$defs/StatementFlowLink"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "nodes": {
+          "description": "The lines.",
+          "items": {
+            "$ref": "#/$defs/StatementFlowNode"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "period": {
+          "$ref": "#/$defs/Period",
+          "description": "The period the amounts are for."
+        },
+        "source": {
+          "description": "Who published the data, such as `HKEX filings`; drawn beside the as-of line.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject",
+          "description": "The security the snapshot is about, as the data tool returned it."
+        },
+        "template": {
+          "$ref": "#/$defs/StatementTemplate",
+          "description": "The template the lines come from."
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "Unit of the amounts."
+        }
+      },
+      "required": [
+        "asOf",
+        "subject",
+        "currency",
+        "unit",
+        "template",
+        "period",
+        "nodes",
+        "links"
+      ],
+      "type": "object",
+      "x-fin-ui-rules": [
+        {
+          "items": "nodes",
+          "key": [
+            "id"
+          ],
+          "rule": "unique"
+        },
+        {
+          "of": "nodes/*/id",
+          "rule": "memberOf",
+          "value": "links/*/source"
+        },
+        {
+          "of": "nodes/*/id",
+          "rule": "memberOf",
+          "value": "links/*/target"
+        },
+        {
+          "links": "links",
+          "rule": "flow",
+          "tolerance": 1e-9
+        }
+      ]
+    },
+    "StatementTemplate": {
+      "description": "The statement template a flow's lines come from.\n\n- `non_bank`: The income statement of a company that is not a bank.",
+      "enum": [
+        "non_bank"
       ],
       "type": "string"
     },
@@ -3342,6 +3510,10 @@ export const schema = {
       "props": "StatementChartProps",
       "snapshot": "StatementChartSnapshot"
     },
+    "statement_sankey": {
+      "props": "StatementSankeyProps",
+      "snapshot": "StatementSankeySnapshot"
+    },
     "valuation_sensitivity": {
       "props": "ValuationSensitivityProps",
       "snapshot": "ValuationSensitivitySnapshot"
@@ -3350,7 +3522,7 @@ export const schema = {
 };
 
 /** The finance widget components, in fin-ui's order. */
-export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip", "security_summary"]);
+export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip", "security_summary", "statement_sankey"]);
 
 /** fin-ui's finance data and rendering bounds. */
 export const FIN_UI_LIMITS = Object.freeze({

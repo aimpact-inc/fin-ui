@@ -464,6 +464,8 @@ pub enum FinanceComponent {
     FigureChip,
     #[prop(rename = "security_summary")]
     SecuritySummary,
+    #[prop(rename = "statement_sankey")]
+    StatementSankey,
 }
 
 /// Owned finance widget item decoded from JS (`{ component, props, snapshot }`, ignoring Host envelope fields).
@@ -484,6 +486,7 @@ pub enum OwnedFinanceItem {
     ValuationSensitivity(ValuationSensitivityProps, ValuationSensitivitySnapshot),
     FigureChip(FigureChipProps, FigureChipSnapshot),
     SecuritySummary(SecuritySummaryProps, SecuritySummarySnapshot),
+    StatementSankey(StatementSankeyProps, StatementSankeySnapshot),
 }
 
 impl OwnedFinanceItem {
@@ -506,6 +509,7 @@ impl OwnedFinanceItem {
             Self::ValuationSensitivity(p, s) => FinanceItem::ValuationSensitivity(p, s),
             Self::FigureChip(p, s) => FinanceItem::FigureChip(p, s),
             Self::SecuritySummary(p, s) => FinanceItem::SecuritySummary(p, s),
+            Self::StatementSankey(p, s) => FinanceItem::StatementSankey(p, s),
         }
     }
 }
@@ -589,6 +593,11 @@ impl JsValue for OwnedFinanceItem {
                     SecuritySummaryProps::ts_type(types),
                     SecuritySummarySnapshot::ts_type(types),
                 ),
+                (
+                    FinanceComponent::StatementSankey,
+                    StatementSankeyProps::ts_type(types),
+                    StatementSankeySnapshot::ts_type(types),
+                ),
             ];
             let body = branches
                 .into_iter()
@@ -653,6 +662,9 @@ impl JsValue for OwnedFinanceItem {
             }
             FinanceComponent::SecuritySummary => {
                 Self::SecuritySummary(read_field(value, "props")?, read_field(value, "snapshot")?)
+            }
+            FinanceComponent::StatementSankey => {
+                Self::StatementSankey(read_field(value, "props")?, read_field(value, "snapshot")?)
             }
         })
     }
@@ -724,6 +736,11 @@ impl JsValue for OwnedFinanceItem {
                 p.to_js(host)?,
                 s.to_js(host)?,
             ),
+            Self::StatementSankey(p, s) => (
+                FinanceComponent::StatementSankey,
+                p.to_js(host)?,
+                s.to_js(host)?,
+            ),
         };
         host.set_field(obj, "component", host.new_string(component.js_name())?)?;
         host.set_field(obj, "props", props.into_raw())?;
@@ -768,6 +785,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
             valuation_sensitivity,
             figure_chip,
             security_summary,
+            statement_sankey,
         } = self.components;
         let components = string_object(
             host,
@@ -792,6 +810,10 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
                 (
                     FinanceComponent::SecuritySummary.js_name(),
                     security_summary,
+                ),
+                (
+                    FinanceComponent::StatementSankey.js_name(),
+                    statement_sankey,
                 ),
             ],
         )?;
@@ -1128,7 +1150,7 @@ impl FinanceExports {
     }
 
     /// Draws an item's view as a self-contained SVG document, for print and any surface that does not run NSH: the
-    /// six charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
+    /// seven charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
     /// `valuation_sensitivity`, `security_summary`) and `figure_chip`. Throws for `metric_table` (its projection is its
     /// `financeTables`), an out-of-range width or a snapshot the view cannot draw.
     pub fn render_chart_svg(

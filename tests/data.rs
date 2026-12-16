@@ -162,6 +162,10 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(props),
             &decode(snapshot),
         )),
+        "statement_sankey" => run(FinanceItem::StatementSankey(
+            &decode(props),
+            &decode(snapshot),
+        )),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1820,7 +1824,7 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 15, "{drawn:?}");
+    assert_eq!(drawn.len(), 16, "{drawn:?}");
 }
 
 #[test]
@@ -1869,6 +1873,32 @@ fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
         figure_text(&quiet, Locale::En).spoken,
         "Last close 41.85 HKD, as of 2026-11-27"
     );
+}
+
+#[test]
+fn print_statement_sankey_labels_each_line_beside_its_node_or_above_it_when_narrow() {
+    let item = fixture_item("statement_sankey");
+    let chart1 = fin_ui::base::ChartPaletteName::default().colors().light[0];
+    for width in [712.0, 320.0] {
+        let svg = chart_svg_at(item.clone(), json!({ "locale": "en", "width": width })).unwrap();
+        assert_well_formed(&svg);
+        assert!(svg.contains(">FY 2025-12-31 · HKD</text>"), "{svg}");
+        for part in ["Revenue", "48.21B", "Gross profit", "Net profit", "9.63B"] {
+            assert!(
+                svg.contains(&format!(">{part}</text>")),
+                "{part} at {width}: {svg}"
+            );
+        }
+        // Six ribbons, those into an accent line in the first chart color.
+        assert_eq!(svg.matches("<path d=\"M").count(), 6, "{svg}");
+        assert!(
+            svg.contains(&format!(r#"fill="{chart1}" fill-opacity="0.3""#)),
+            "{svg}"
+        );
+        // Beside: a line's name and value start right of its node; above: the first column's start at its node.
+        let anchored = svg.contains(r#"text-anchor="end""#);
+        assert_eq!(anchored, width < 400.0, "{width}: {svg}");
+    }
 }
 
 #[test]

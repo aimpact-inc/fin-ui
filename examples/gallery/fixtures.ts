@@ -3107,5 +3107,89 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
       "currency": "HKD",
       "source": "HKEX filings"
     }
+  },
+  "statement sankey": {
+    "component": "statement_sankey",
+    "props": {},
+    "snapshot": {
+      "asOf": "2026-03-27",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
+      "currency": "HKD",
+      "unit": "million",
+      "template": "non_bank",
+      "period": {
+        "periodEnd": "2025-12-31",
+        "periodType": "FY"
+      },
+      "nodes": [
+        {
+          "id": "revenue",
+          "label": "Revenue"
+        },
+        {
+          "id": "cost_of_sales",
+          "label": "Cost of sales"
+        },
+        {
+          "id": "gross_profit",
+          "label": "Gross profit",
+          "tone": "accent"
+        },
+        {
+          "id": "operating_expenses",
+          "label": "Operating expenses"
+        },
+        {
+          "id": "operating_profit",
+          "label": "Operating profit",
+          "tone": "accent"
+        },
+        {
+          "id": "income_tax",
+          "label": "Income tax"
+        },
+        {
+          "id": "net_profit",
+          "label": "Net profit",
+          "tone": "accent"
+        }
+      ],
+      "links": [
+        {
+          "source": "revenue",
+          "target": "cost_of_sales",
+          "value": 27480.1
+        },
+        {
+          "source": "revenue",
+          "target": "gross_profit",
+          "value": 20730.2
+        },
+        {
+          "source": "gross_profit",
+          "target": "operating_expenses",
+          "value": 9120.1
+        },
+        {
+          "source": "gross_profit",
+          "target": "operating_profit",
+          "value": 11610.1
+        },
+        {
+          "source": "operating_profit",
+          "target": "income_tax",
+          "value": 1980.4
+        },
+        {
+          "source": "operating_profit",
+          "target": "net_profit",
+          "value": 9629.7
+        }
+      ],
+      "source": "HKEX filings"
+    }
   }
 };

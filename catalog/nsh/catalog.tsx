@@ -4,7 +4,8 @@
 import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FigureChip, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
-  PriceChart, PriceTrendChart, RelativeTrendChart, SecuritySummaryCard, ShareholdingCard, SourceLine, StatementChart, ValuationSensitivityCard,
+  PriceChart, PriceTrendChart, RelativeTrendChart, SecuritySummaryCard, ShareholdingCard, SourceLine, StatementChart, StatementSankeyChart,
+  ValuationSensitivityCard,
   financeMissingValues, securityName, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator,
   type PriceOverlay, type SecuritySummarySnapshot,
 } from "fin-ui";
@@ -157,6 +158,7 @@ const BODIES: Readonly<Record<string, Body>> = {
   ValuationSensitivity: (_ctx, s, o) => <ValuationSensitivityCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   FigureChip: (_ctx, s, o) => <FigureChip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   SecuritySummary: (_ctx, s, o) => <SecuritySummaryCard snapshot={s as any} locale={o.locale} />,
+  StatementSankey: (_ctx, s, o) => <StatementSankeyChart snapshot={s as any} locale={o.locale} />,
 };
 
 /** fin-ui's finance catalog for gen-ui's `HybridCatalogRegistry.registerLeafCatalog`. */
