@@ -98,8 +98,8 @@ pub fn finance_tables(item: &Value, locale: &Value) -> Result<Value, String> {
     ))
 }
 
-/// A Data table as JSON, with the members fin-ui's NSH export sets: `numeric`, `wide`, `value` and `note` only when
-/// present, so `cell.value === undefined` holds as it does there.
+/// A Data table as JSON, with the members fin-ui's NSH export sets: `numeric`, `wide`, `value`, `note` and the table's
+/// `source` only when present, so `cell.value === undefined` holds as it does there.
 fn table_json(table: &DataTableModel) -> Value {
     let cell = |c: &fin_ui::cards::data::DataCell| {
         let mut o = Map::new();
@@ -118,11 +118,15 @@ fn table_json(table: &DataTableModel) -> Value {
         }
         Value::Object(o)
     };
-    json!({
+    let mut o = json!({
         "title": table.title,
         "header": table.header.iter().map(cell).collect::<Vec<_>>(),
         "rows": table.rows.iter().map(|r| r.iter().map(cell).collect::<Vec<_>>()).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(source) = &table.source {
+        o["source"] = json!(source);
+    }
+    o
 }
 
 /// [`render_chart_svg`] over the byte ABI: the item's JSON at `(item, item_len)`, the options' at

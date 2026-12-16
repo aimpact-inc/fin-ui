@@ -15,23 +15,25 @@
 //! // gen_ui_surface().catalog_registry_id(Some(registry.id()))
 //! ```
 //!
-//! Each component draws its bound snapshot with fin-ui's own card: the title is model text, the subject and
-//! "Data as of" come from the snapshot. The surface supplies the strings and the card's class.
+//! Each component draws its bound snapshot with fin-ui's own card: the title is model text, the subject, "Data as of"
+//! and the source line come from the snapshot. The surface supplies the strings and the card's class.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
+use fin_ui::base::source_text;
 pub use fin_ui::base::{Locale, PriceConvention};
 use fin_ui::cards::spec::{
-    ChangeListSnapshot, EventTimelineSnapshot, FinanceProps, FinancialTrendSnapshot, KpiSnapshot,
-    MetricCompareProps, MetricCompareSnapshot, MetricTableSnapshot, PeerComparisonSnapshot,
-    PriceChartSnapshot, PriceTrendSnapshot, RelativeTrendSnapshot, ShareholdingSnapshot,
-    StatementChartSnapshot, Subject, ValuationSensitivitySnapshot,
+    ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, FinanceProps,
+    FinancialTrendSnapshot, KpiSnapshot, MetricCompareProps, MetricCompareSnapshot,
+    MetricTableSnapshot, PeerComparisonSnapshot, PriceChartSnapshot, PriceTrendSnapshot,
+    RelativeTrendSnapshot, ShareholdingSnapshot, StatementChartSnapshot, Subject,
+    ValuationSensitivitySnapshot,
 };
 use fin_ui::cards::{
-    change_list::change_list_card, event_timeline::event_timeline_card, kpi_strip::kpi_strip,
-    metric_compare::metric_compare_card, metric_table::metric_table_card,
+    change_list::change_list_card, event_timeline::event_timeline_card, figure_chip::figure_chip,
+    kpi_strip::kpi_strip, metric_compare::metric_compare_card, metric_table::metric_table_card,
     shareholding::shareholding_card, valuation_sensitivity::valuation_sensitivity_card,
 };
 use fin_ui::charts::finance::{
@@ -85,19 +87,38 @@ pub fn finance_catalog(
         .collect()
 }
 
-/// What a component draws of its snapshot: whom the snapshot is about, and fin-ui's card.
+/// What a component draws of its snapshot: whom the snapshot is about, where its data is from, and fin-ui's card.
 type Body = fn(&NativeRenderContext<'_>, &FinanceCatalogOptions) -> Result<Drawn, PropError>;
 
 struct Drawn {
     subject: Option<Subject>,
+    source: Option<SharedString>,
     card: AnyElement,
+    /// Whether the block draws the card frame (title, subject and as-of lines) around it.
+    framed: bool,
 }
 
 impl Drawn {
-    fn new(subject: impl Into<Option<Subject>>, card: impl IntoElement) -> Result<Self, PropError> {
+    fn new(
+        subject: impl Into<Option<Subject>>,
+        source: Option<SharedString>,
+        card: impl IntoElement,
+    ) -> Result<Self, PropError> {
         Ok(Self {
             subject: subject.into(),
+            source,
             card: card.into_element(),
+            framed: true,
+        })
+    }
+
+    /// A one-line view that carries its own as-of: no card frame, only the source line under it.
+    fn frameless(source: Option<SharedString>, view: impl IntoElement) -> Result<Self, PropError> {
+        Ok(Self {
+            subject: None,
+            source,
+            card: view.into_element(),
+            framed: false,
         })
     }
 }
@@ -112,7 +133,7 @@ fn chosen<T: JsValue>(ctx: &NativeRenderContext<'_>, name: &str) -> Result<Optio
     ctx.props.get(name).map(from_json).transpose()
 }
 
-const BODIES: [(&str, Body); 13] = [
+const BODIES: [(&str, Body); 14] = [
     ("MetricCompare", |ctx, o| {
         let s: MetricCompareSnapshot = snapshot(ctx)?;
         let props = MetricCompareProps {
@@ -123,6 +144,7 @@ const BODIES: [(&str, Body); 13] = [
         };
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             metric_compare_card()
                 .snapshot(s)
                 .props(props)
@@ -134,6 +156,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: StatementChartSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             statement_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -144,6 +167,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: PriceChartSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             price_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -154,6 +178,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: PriceTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             price_trend_chart()
                 .snapshot(s)
                 .overlay(chosen(ctx, "overlay")?)
@@ -166,6 +191,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: RelativeTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             None,
+            s.source.clone(),
             relative_trend_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -176,6 +202,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: FinancialTrendSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             financial_trend_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -186,6 +213,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: ShareholdingSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             shareholding_card().snapshot(s).locale(o.locale),
         )
     }),
@@ -197,6 +225,7 @@ const BODIES: [(&str, Body); 13] = [
                 code: c.code.clone(),
                 name: c.name.clone(),
             }),
+            s.source.clone(),
             peer_comparison_chart()
                 .snapshot(s)
                 .locale(o.locale)
@@ -212,6 +241,7 @@ const BODIES: [(&str, Body); 13] = [
         };
         Drawn::new(
             None,
+            s.source.clone(),
             metric_table_card()
                 .snapshot(s)
                 .props(props)
@@ -220,14 +250,15 @@ const BODIES: [(&str, Body); 13] = [
     }),
     ("EventTimeline", |ctx, o| {
         let s: EventTimelineSnapshot = snapshot(ctx)?;
-        let subject = s.subject.clone();
+        let (subject, source) = (s.subject.clone(), s.source.clone());
         let card = event_timeline_card().snapshot(s).locale(o.locale);
         if o.allowed_origins.is_empty() {
-            Drawn::new(subject, card)
+            Drawn::new(subject, source, card)
         } else {
             let open_link = Rc::clone(&ctx.open_link);
             Drawn::new(
                 subject,
+                source,
                 card.allowed_origins(o.allowed_origins.clone())
                     .on_open_link(move |url: &SharedString| open_link(url)),
             )
@@ -237,6 +268,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: ChangeListSnapshot = snapshot(ctx)?;
         Drawn::new(
             None,
+            s.source.clone(),
             change_list_card()
                 .snapshot(s)
                 .locale(o.locale)
@@ -247,6 +279,7 @@ const BODIES: [(&str, Body); 13] = [
         let s: KpiSnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             kpi_strip()
                 .snapshot(s)
                 .locale(o.locale)
@@ -257,7 +290,18 @@ const BODIES: [(&str, Body); 13] = [
         let s: ValuationSensitivitySnapshot = snapshot(ctx)?;
         Drawn::new(
             s.subject.clone(),
+            s.source.clone(),
             valuation_sensitivity_card()
+                .snapshot(s)
+                .locale(o.locale)
+                .convention(o.convention),
+        )
+    }),
+    ("FigureChip", |ctx, o| {
+        let s: FigureChipSnapshot = snapshot(ctx)?;
+        Drawn::frameless(
+            s.source.clone(),
+            figure_chip()
                 .snapshot(s)
                 .locale(o.locale)
                 .convention(o.convention),
@@ -274,7 +318,8 @@ fn line(ctx: &NativeRenderContext<'_>, name: &str, content: String, class: &'sta
         .app_class(Some(SharedString::new_static(class)))
 }
 
-/// The card of one block. The app's `cardClass`, else its recipe's, replaces fin-ui's own surface.
+/// The card of one block. The app's `cardClass`, else its recipe's, replaces fin-ui's own surface. A frameless view
+/// (the figure chip) draws without the card: it already writes its own as-of, and a title would make it a card.
 /// A snapshot or prop that does not decode returns `Err` so `gen-ui-nsh` draws the surface's component fallback
 /// (`render_fallback` or the default failed block) and emits a `COMPONENT_ERROR` diagnostic.
 fn block(
@@ -283,6 +328,17 @@ fn block(
     options: &FinanceCatalogOptions,
 ) -> Result<AnyElement, String> {
     let drawn = body(ctx, options).map_err(|error| error.0)?;
+    let source = drawn
+        .source
+        .map(|name| source_text(&name, options.locale).test_id(&format!("{}-source", ctx.test_id)));
+    if !drawn.framed {
+        let chip = view()
+            .test_id(ctx.test_id)
+            .app_class(Some(SharedString::new_static("items-start gap-1")))
+            .child(drawn.card)
+            .children(source);
+        return Ok(apply_accessibility(chip, ctx.accessibility, None).into_element());
+    }
     let (card_class, recipe) = (ctx.card_class, ctx.design_recipe);
     let frame = view()
         .test_id(ctx.test_id)
@@ -314,5 +370,6 @@ fn block(
         .children(subject)
         .child(drawn.card)
         .children(as_of)
+        .children(source)
         .into_element())
 }

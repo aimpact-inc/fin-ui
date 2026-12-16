@@ -32,6 +32,9 @@ pub struct MetricCompareSnapshot {
     /// Why some null figures are missing, when the tool says.
     #[prop(skip_none)]
     pub missing_reasons: Option<MissingReasons>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// The pair of figures compared for a metric.
@@ -122,6 +125,9 @@ pub struct StatementChartSnapshot {
     pub metrics: Vec<AmountMetric>,
     /// Periods and their figures.
     pub periods: Vec<StatementPeriod>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// A shareholder and their disclosed holding.
@@ -160,6 +166,9 @@ pub struct ShareholdingSnapshot {
     /// Percentage held by everyone outside `holders` ("Other / Public"), when the data tool reports it.
     #[prop(skip_none)]
     pub other_percent: Option<f64>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// A category of corporate action or announcement.
@@ -233,6 +242,9 @@ pub struct EventTimelineSnapshot {
     pub subject: Subject,
     /// Events from newest to oldest.
     pub events: Vec<FinanceEvent>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// One watchlist entry with a precomputed change.
@@ -259,6 +271,9 @@ pub struct ChangeListSnapshot {
     pub as_of: SharedString,
     /// Watchlist entries, in tool order.
     pub items: Vec<ChangeListEntry>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// The security a single-subject snapshot is about. Cards show it, and the Host exempts its code from the number

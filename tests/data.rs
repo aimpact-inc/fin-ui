@@ -108,11 +108,15 @@ fn table(model: DataTableModel) -> Value {
         }
         output
     };
-    json!({
+    let mut output = json!({
         "title": model.title,
         "header": model.header.into_iter().map(cell).collect::<Vec<_>>(),
         "rows": model.rows.into_iter().map(|row| row.into_iter().map(cell).collect::<Vec<_>>()).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(source) = model.source {
+        output["source"] = json!(source);
+    }
+    output
 }
 
 fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Value {
@@ -153,6 +157,7 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(props),
             &decode(snapshot),
         )),
+        "figure_chip" => run(FinanceItem::FigureChip(&decode(props), &decode(snapshot))),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1530,9 +1535,37 @@ fn assert_well_formed(svg: &str) {
 }
 
 fn chart_svg(item: Value, locale: &str) -> Result<String, String> {
+    chart_svg_at(item, json!({ "locale": locale }))
+}
+
+fn chart_svg_at(item: Value, options: Value) -> Result<String, String> {
     use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports};
-    let options: ChartSvgOptionsInput = decode(&json!({ "locale": locale }));
+    let options: ChartSvgOptionsInput = decode(&options);
     FinanceExports::render_chart_svg(decode(&item), options).map_err(|e| format!("{e:?}"))
+}
+
+/// The width of the clip box a print text is cut at, or `None` when the text is not drawn.
+fn clip_width(svg: &str, text: &str) -> Option<f64> {
+    let at = svg.find(&format!(">{text}</text>"))?;
+    let open = svg[..at].rfind("<svg x=")?;
+    let width = svg[open..].split("width=\"").nth(1)?.split('"').next()?;
+    Some(width.parse().unwrap())
+}
+
+/// Where the clip box a print text is cut at ends, or `None` when the text is not drawn.
+fn clip_end(svg: &str, text: &str) -> Option<f64> {
+    let at = svg.find(&format!(">{text}</text>"))?;
+    let open = svg[..at].rfind("<svg x=")?;
+    let attr = |name: &str| -> Option<f64> {
+        svg[open..]
+            .split(&format!("{name}=\""))
+            .nth(1)?
+            .split('"')
+            .next()?
+            .parse()
+            .ok()
+    };
+    Some(attr("x")? + attr("width")?)
 }
 
 /// The labels of fin-ui's core nice ticks over `[lo, hi]`, as the print value axis writes them.
@@ -1782,7 +1815,108 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 13, "{drawn:?}");
+    assert_eq!(drawn.len(), 14, "{drawn:?}");
+}
+
+#[test]
+fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
+    let rise: FigureChipSnapshot = decode(&fixture_item("figure_chip")["snapshot"]);
+    let text = figure_text(&rise, Locale::En);
+    assert_eq!(text.value, "41.85 HKD");
+    assert_eq!(
+        text.change.as_ref().map(|c| c.text.as_str()),
+        Some("▲ +1.23%")
+    );
+    assert_eq!(
+        text.spoken,
+        "Last close 41.85 HKD, up 1.23%, as of 2026-11-27"
+    );
+    assert_eq!(
+        figure_text(&rise, Locale::ZhHant).spoken,
+        "Last close 41.85 HKD，上升 1.23%，截至 2026-11-27"
+    );
+
+    // A fall is spoken by its size; an instant reads to the minute; a ratio takes no currency.
+    let mut fall = rise.clone();
+    fall.as_of = "2026-12-04T08:00:00Z".into();
+    fall.change = Some(FigureChange {
+        value: -0.42,
+        kind: ChangeKind::Abs,
+    });
+    assert_eq!(
+        figure_text(&fall, Locale::ZhHans).spoken,
+        "Last close 41.85 HKD，下跌 0.42，截至 2026-12-04 08:00 UTC"
+    );
+    let mut flat = rise.clone();
+    flat.kind = MetricKind::Ratio;
+    flat.change = Some(FigureChange {
+        value: 0.0,
+        kind: ChangeKind::Percent,
+    });
+    let text = figure_text(&flat, Locale::En);
+    assert_eq!(
+        text.spoken,
+        "Last close 41.85×, unchanged, as of 2026-11-27"
+    );
+    let mut quiet = rise;
+    quiet.change = None;
+    assert_eq!(
+        figure_text(&quiet, Locale::En).spoken,
+        "Last close 41.85 HKD, as of 2026-11-27"
+    );
+}
+
+#[test]
+fn print_figure_chip_writes_one_line_in_the_convention_and_its_source() {
+    let item = fixture_item("figure_chip");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in ["Last close", "41.85 HKD", "2026-11-27"] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part} in {svg}");
+    }
+    // English is green-up, Chinese red-up: the rise takes `price-up`, then `price-down`.
+    assert!(
+        svg.contains(r##"fill="#008932" font-weight="500">▲ +1.23%</text>"##),
+        "{svg}"
+    );
+    let zh = chart_svg(item.clone(), "zh-Hans").unwrap();
+    assert!(
+        zh.contains(r##"fill="#d70015" font-weight="500">▲ +1.23%</text>"##),
+        "{zh}"
+    );
+    assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
+
+    // On the narrowest paper a long label gives way: a cut figure reads as another number, so the figure, its move
+    // and its date are boxed to the row's inner edge (12 inside the paper), and only the label is cut.
+    let label = "Closing price on the Main Board HK";
+    let mut long = item.clone();
+    long["snapshot"]["label"] = json!(label);
+    let whole = chart_svg_at(long.clone(), json!({ "locale": "en", "width": 640 })).unwrap();
+    let narrow = chart_svg_at(long, json!({ "locale": "en", "width": 240 })).unwrap();
+    assert_well_formed(&narrow);
+    for (svg, width) in [(&whole, 640.0), (&narrow, 240.0)] {
+        for part in ["41.85 HKD", "▲ +1.23%", "2026-11-27"] {
+            let end = clip_end(svg, part).unwrap_or_else(|| panic!("{part} drawn: {svg}"));
+            assert!((end - (width - 12.0)).abs() < 0.01, "{part}: {svg}");
+        }
+    }
+    let (narrow_label, whole_label) = (clip_width(&narrow, label), clip_width(&whole, label));
+    assert!(narrow_label.unwrap() < whole_label.unwrap(), "{narrow}");
+
+    // A figure too wide for one row with its move and date wraps them, whole, onto the next.
+    let mut wide = item.clone();
+    wide["snapshot"]["kind"] = json!("amount");
+    wide["snapshot"]["unit"] = json!("hundred_million");
+    wide["snapshot"]["value"] = json!(1245.6);
+    wide["snapshot"]["asOf"] = json!("2026-12-04T08:00:00Z");
+    let whole = chart_svg_at(wide.clone(), json!({ "locale": "zh-Hans", "width": 640 })).unwrap();
+    let narrow = chart_svg_at(wide, json!({ "locale": "zh-Hans", "width": 240 })).unwrap();
+    for (svg, width) in [(&whole, 640.0), (&narrow, 240.0)] {
+        for part in ["1,245.6亿 HKD", "▲ +1.23%", "2026-12-04 08:00 UTC"] {
+            let end = clip_end(svg, part).unwrap_or_else(|| panic!("{part} drawn: {svg}"));
+            assert!((end - (width - 12.0)).abs() < 0.01, "{part}: {svg}");
+        }
+    }
 }
 
 #[test]
@@ -1819,6 +1953,9 @@ fn print_kpi_strip_colors_each_change_and_says_why_a_figure_is_blank() {
         r##"fill="#d70015" font-weight="500">{}</text>"##,
         rise.text
     )));
+    // The snapshot names its source: the view ends with the line the screen draws beside its as-of line.
+    assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
+    assert!(zh.contains(">数据来源：HKEX filings</text>"), "{zh}");
 }
 
 #[test]

@@ -143,9 +143,9 @@ jobs:
       - name: Catalog render checks through gen-ui's renderer, light and dark (nsh test)
         working-directory: catalog/test
         run: nsh test
-      - name: Gallery (nsh test)
+      - name: Gallery (nsh check, nsh test)
         working-directory: examples/gallery
-        run: nsh test
+        run: nsh check && nsh test
       - name: Gallery with the nsh-design feature (nsh test)
         working-directory: examples/gallery
         run: nsh add --path ../.. --features nsh-design && nsh test

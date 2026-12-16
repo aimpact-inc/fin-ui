@@ -82,7 +82,7 @@ gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = "0.7"
+fin-ui-catalog = "0.8"
 gen-ui-nsh = "0.5.1"
 ```
 
@@ -113,6 +113,8 @@ const registry = new HybridCatalogRegistry().registerLeafCatalog(financeCatalog(
 选项写成读取 signal 的 getter（`get locale() { return locale(); }`）时，屏幕上的卡片会跟着切换。snapshot 解码失败的 block 显示
 surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allowedOrigins` 里的来源。
 
+每个 snapshot 都可以写上数据来源 `source`（"HKEX filings"），两种注册方式都会在数据日期旁边画一行“数据来源：…”（`SourceLine`）。`FigureChip` 用一行写出一个核验过的数值：它是什么、数值、带 ▲/▼ 和正负号并按读者涨跌色着色的变动、时间，没有卡片外框和标题；读屏只读一句话。直接使用时，`<FigureChip pressable onPress={…} />` 是一个按钮，按下后打开什么由应用决定。
+
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
 ## 图表配色
@@ -141,7 +143,7 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 ## 静态投影
 
-`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 13 个 catalog 组件中的 12 个：六种图表和六种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`）。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。
+`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 14 个 catalog 组件中的 13 个：六种图表、六种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。
 
 卡片画全：`event_timeline` 写出所有事件，而不是屏幕上的前三条；工具留空的数值保持留空，并在下方写出原因，因为纸面上没有可以点开的提示。在 `palette` 里传入应用的 token（`foreground`、`mutedForeground`、`border`、`muted`、`chart`、`priceUp`、`priceDown`）；SVG 内嵌在定义了 CSS 变量的页面里时，也可以直接传 CSS 变量。空列表（没有事件、没有异动）会抛错：这时只打印数据表的空状态文案。
 

@@ -64,7 +64,7 @@ function call(name, ...args) {
   return reply;
 }
 
-/** The item's view as one self-contained SVG document: the six charts and the six cards. Throws for `metric_table`. */
+/** The item's view as one self-contained SVG: the charts, the cards and the figure chip. Throws for `metric_table`. */
 export function renderChartSvg(item, options) {
   return call('fin_ui_render_chart_svg', item, options);
 }

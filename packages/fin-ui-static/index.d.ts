@@ -60,6 +60,8 @@ export interface DataTableModel {
   title: string;
   header: DataCell[];
   rows: DataCell[][];
+  /** The line naming where the data is from ("Source: HKEX filings"), when the snapshot names its source. */
+  source?: string;
 }
 
 /** What `init` loads: the package's own module when left out. */
@@ -76,8 +78,8 @@ export declare function init(source?: ModuleSource): Promise<void>;
 
 /**
  * The item's view as one self-contained SVG document: literal colors, no classes or `id`s, every text escaped. Draws
- * the six charts and the six cards. Throws a `TypeError` for `metric_table` (its projection is its `financeTables`),
- * a width out of range or a snapshot the view cannot draw.
+ * the six charts, the six cards and the figure chip. Throws a `TypeError` for `metric_table` (its projection is its
+ * `financeTables`), a width out of range or a snapshot the view cannot draw.
  */
 export declare function renderChartSvg(item: FinanceItem, options: ChartSvgOptions): string;
 

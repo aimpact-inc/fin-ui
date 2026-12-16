@@ -13,13 +13,15 @@ use nsh_core::prelude::*;
 
 pub use crate::base::{
     AsOf, AsOfProps, DeltaBadge, DeltaBadgeProps, RangeBar, RangeBarProps, SentimentTag,
-    SentimentTagProps, Sparkline, SparklineProps, WeightBar, WeightBarProps,
+    SentimentTagProps, SourceLine, SourceLineProps, Sparkline, SparklineProps, WeightBar,
+    WeightBarProps,
 };
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
 pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
     EventTimelineCard, EventTimelineCardProps, EventTimelineEvent,
 };
+pub use crate::cards::figure_chip::{FigureChip, FigureChipEvent, FigureChipProps};
 pub use crate::cards::kpi_strip::{KpiStrip, KpiStripProps};
 pub use crate::cards::metric_compare::{MetricCompareCard, MetricCompareCardProps};
 pub use crate::cards::metric_table::{MetricTableCard, MetricTableCardProps};
@@ -121,8 +123,10 @@ pub use crate::charts::bonds::{
 fn native(registry: &mut Registry) {
     registry.register::<AsOf>();
     registry.register::<FrozenQuoteTable>();
+    registry.register::<SourceLine>();
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
+    registry.register::<FigureChip>();
     registry.register::<MetricCompareCard>();
     registry.register::<ShareholdingCard>();
     registry.register::<MetricTableCard>();

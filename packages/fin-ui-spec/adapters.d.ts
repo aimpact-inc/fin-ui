@@ -21,6 +21,7 @@ export declare const CATALOG_COMPONENTS: {
   readonly ChangeList: 'change_list';
   readonly KpiStrip: 'kpi_strip';
   readonly ValuationSensitivity: 'valuation_sensitivity';
+  readonly FigureChip: 'figure_chip';
 };
 
 /** The catalog component that draws a finance widget component. */

@@ -1,12 +1,12 @@
-import { mount, Scroll, Text, View, type JSX } from "nsh";
+import { mount, Scroll, signal, Text, View, type JSX } from "nsh";
 import type {
   CryptoQuoteSnapshot, KLinePaneSpec, Locale, MarginSummarySnapshot, PerformanceSnapshot, PositionSnapshot, RegimeSnapshot,
   SankeyLinkSpec, SankeyNodeSpec, SignalSnapshot,
 } from "fin-ui";
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
-  ChangeListCard, CryptoQuote, EventTimelineCard, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
-  ValuationSensitivityCard,
+  ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
+  SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
@@ -24,13 +24,14 @@ import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
 const locale = "zh-Hans" as Locale;
 
-/** The frame an app puts around a widget body: its title and the data's date. */
-function Frame(props: { title: string; asOf?: string; children?: JSX.Element }) {
+/** The frame an app puts around a widget body: its title, the data's date and, when the snapshot names one, its source. */
+function Frame(props: { title: string; asOf?: string; source?: string; children?: JSX.Element }) {
   return (
     <View class="gap-3 rounded-xl border border-border bg-card p-4">
       <Text class="text-sm font-semibold text-card-foreground">{props.title}</Text>
       {props.children}
       {props.asOf ? <AsOf date={props.asOf} locale={locale} /> : null}
+      {props.source ? <SourceLine source={props.source} locale={locale} /> : null}
     </View>
   );
 }
@@ -310,6 +311,8 @@ const CHIPS: ChipDistributionSnapshot = {
 function App() {
   const compare = fx("w01");
   const kpis = fx("key figures");
+  const figure = fx("figure");
+  const figurePresses = signal(0);
   const grid = fx("valuation sensitivity");
   const holders = fx("w07");
   const table = fx("w09");
@@ -346,8 +349,12 @@ function App() {
         <Frame title="指标对比" asOf={compare.snapshot.asOf}>
           <MetricCompareCard snapshot={compare.snapshot} props={compare.props} locale={locale} />
         </Frame>
-        <Frame title="核心指标" asOf={kpis.snapshot.asOf}>
+        <Frame title="核心指标" asOf={kpis.snapshot.asOf} source={kpis.snapshot.source}>
           <KpiStrip snapshot={{ ...kpis.snapshot, missingReasons: { "/items/4/value": "pending" } }} locale={locale} />
+        </Frame>
+        <Frame title="单个数值" source={figure.snapshot.source}>
+          <FigureChip snapshot={figure.snapshot} locale={locale} pressable onPress={() => figurePresses.set(figurePresses() + 1)} />
+          <Text class="text-xs text-muted-foreground">{`来源已打开 ${figurePresses()} 次`}</Text>
         </Frame>
         <Frame title="估值敏感性" asOf={grid.snapshot.asOf}>
           <ValuationSensitivityCard snapshot={grid.snapshot} locale={locale} />

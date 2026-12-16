@@ -31,6 +31,9 @@ pub struct PriceChartSnapshot {
     pub adjustment_basis: Option<AdjustmentBasis>,
     /// Dated closing prices.
     pub points: Vec<PricePoint>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// One daily bar and its traded volume.
@@ -66,6 +69,9 @@ pub struct PriceTrendSnapshot {
     pub adjustment_basis: Option<AdjustmentBasis>,
     /// Dated bars. Indicators derive from these bars.
     pub bars: Vec<PriceBar>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// How a series participates in a relative comparison.
@@ -103,6 +109,9 @@ pub struct RelativeTrendSnapshot {
     pub dates: Vec<SharedString>,
     /// Series to compare.
     pub series: Vec<RelativeSeries>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// Financial figures for a reporting period, in ones of the currency.
@@ -129,4 +138,7 @@ pub struct FinancialTrendSnapshot {
     pub currency: SharedString,
     /// Financial reporting periods.
     pub periods: Vec<FinancialPeriod>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
