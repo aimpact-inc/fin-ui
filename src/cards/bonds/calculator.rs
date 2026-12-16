@@ -140,7 +140,11 @@ pub fn compute_calculator(
     CalculatorResult {
         settlement: Some(settle),
         maturity: Some(mat),
-        remaining_years: Some(terms.years_to_maturity),
+        remaining_years: Some(BondDate::year_fraction(
+            settle,
+            mat,
+            inputs.day_count.core(),
+        )),
         valuation,
     }
 }

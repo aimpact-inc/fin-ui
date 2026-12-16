@@ -8,7 +8,9 @@
 //! Pricing follows standard street convention with discrete periodic coupon discounting under
 //! [`BondTerms::compounding`]: for `n = years_to_maturity * m` periods (`m = periods_per_year`),
 //! remaining cash flows occur at `(w + k) / m` years (`k = 0..K`, `w ∈ (0, 1]`), accrued interest
-//! is `(coupon / m) * (1 - w)`, and `clean_price = dirty_price - accrued_interest`. Both
+//! is `(coupon / m) * (1 - w)`, and `clean_price = dirty_price - accrued_interest`.
+//! [`BondTerms::from_dates`] takes `K` and `w` from the calendar coupon dates rather than from a
+//! day-count year fraction, so a settlement on a coupon date always has zero accrued interest. Both
 //! [`price_from_yield`] and [`yield_from_price`] honor `terms.compounding` identically, so they
 //! are exact forward/inverse counterparts.
 
@@ -59,6 +61,14 @@ impl Compounding {
             Self::Annual => 1.0,
             Self::SemiAnnual => 2.0,
             Self::Quarterly => 4.0,
+        }
+    }
+
+    const fn months_per_period(self) -> i64 {
+        match self {
+            Self::Annual => 12,
+            Self::SemiAnnual => 6,
+            Self::Quarterly => 3,
         }
     }
 }
@@ -245,6 +255,21 @@ pub fn year_fraction(start: BondDate, end: BondDate, day_count: DayCount) -> f64
     BondDate::year_fraction(start, end, day_count)
 }
 
+/// Coupon date `months_back` months before `maturity`. Computed from `maturity` directly, not by
+/// chaining, so a day clamped in a short month (Aug 31 -> Feb 28) does not carry into later dates.
+fn coupon_date(maturity: BondDate, months_back: i64) -> BondDate {
+    let month_index = i64::from(maturity.year) * 12 + i64::from(maturity.month) - 1 - months_back;
+    let year = month_index.div_euclid(12) as i32;
+    let month = (month_index.rem_euclid(12) + 1) as u8;
+    let month_len = BondDate::days_in_month(year, month);
+    let day = if maturity.day == BondDate::days_in_month(maturity.year, maturity.month) {
+        month_len
+    } else {
+        maturity.day.min(month_len)
+    };
+    BondDate { year, month, day }
+}
+
 fn year_basis(year: i32) -> f64 {
     if BondDate::is_leap_year(year) {
         366.0
@@ -324,7 +349,10 @@ pub struct BondTerms {
     pub face_value: f64,
     /// Annual coupon rate in percent (e.g. `5.25` for `5.25%`; `0.0` for a zero-coupon bond).
     pub coupon_rate_percent: f64,
-    /// Remaining time to maturity in years (`> 0.0`).
+    /// Remaining time to maturity in coupon periods divided by periods per year (`> 0.0`): the
+    /// whole part counts coupons after the next one and the fraction is the share of the current
+    /// period still to run. [`BondTerms::from_dates`] derives it from calendar coupon dates, so
+    /// it can differ from the day-count year fraction between settlement and maturity.
     pub years_to_maturity: f64,
     /// Coupon and yield compounding frequency.
     pub compounding: Compounding,
@@ -333,13 +361,20 @@ pub struct BondTerms {
 }
 
 impl BondTerms {
-    /// Builds [`BondTerms`] from `settlement` and `maturity` dates using `day_count`.
+    /// Builds [`BondTerms`] for a regular bond whose coupons fall every `12 / m` months back from
+    /// `maturity`.
+    ///
+    /// Each coupon date keeps the maturity's day of month, clamped to shorter months, or its
+    /// month-end position when `maturity` is the last day of its month. `K` counts the coupon dates
+    /// after `settlement`; `w` is `year_fraction(settlement, next)` over
+    /// `year_fraction(previous, next)` under `day_count`, with `previous <= settlement < next`.
     ///
     /// # Errors
     ///
     /// - [`BondError::InvalidTerms`] when `face_value <= 0`, `coupon_rate_percent < 0`, inputs are
     ///   non-finite, or either date is not a valid calendar date.
-    /// - [`BondError::NonPositiveTime`] when `year_fraction(settlement, maturity, day_count) <= 0`.
+    /// - [`BondError::NonPositiveTime`] when `settlement` is not before `maturity`, or when 30/360
+    ///   counts no time left (settlement on the 30th for a coupon on the 31st of the last period).
     pub fn from_dates(
         face_value: f64,
         coupon_rate_percent: f64,
@@ -357,7 +392,27 @@ impl BondTerms {
         {
             return Err(BondError::InvalidTerms);
         }
-        let years_to_maturity = BondDate::year_fraction(settlement, maturity, day_count);
+        if settlement >= maturity {
+            return Err(BondError::NonPositiveTime);
+        }
+        let months = compounding.months_per_period();
+        let elapsed_months = (i64::from(maturity.year) - i64::from(settlement.year)) * 12
+            + i64::from(maturity.month)
+            - i64::from(settlement.month);
+        let mut coupons_after = (elapsed_months / months).max(0);
+        while coupon_date(maturity, coupons_after * months) > settlement {
+            coupons_after += 1;
+        }
+        while coupons_after > 0 && coupon_date(maturity, (coupons_after - 1) * months) <= settlement
+        {
+            coupons_after -= 1;
+        }
+        let previous = coupon_date(maturity, coupons_after * months);
+        let next = coupon_date(maturity, (coupons_after - 1) * months);
+        let remaining_share = BondDate::year_fraction(settlement, next, day_count)
+            / BondDate::year_fraction(previous, next, day_count);
+        let years_to_maturity =
+            ((coupons_after - 1) as f64 + remaining_share) / compounding.periods_per_year();
         if !years_to_maturity.is_finite() {
             return Err(BondError::InvalidTerms);
         }

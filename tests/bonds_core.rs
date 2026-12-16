@@ -595,6 +595,43 @@ fn modified_duration_convexity_and_dv01_match_finite_differences() {
 }
 
 #[test]
+fn dated_terms_follow_calendar_coupon_dates() {
+    let dated = |settle: &str, maturity: &str| {
+        BondTerms::from_dates(
+            100_000.0,
+            6.0,
+            BondDate::parse(settle).unwrap(),
+            BondDate::parse(maturity).unwrap(),
+            Compounding::SemiAnnual,
+            DayCount::Act365,
+        )
+        .unwrap()
+    };
+
+    // Settling on a Jan/Jul coupon date: one coupon left and nothing accrued, although
+    // Act/365 counts the 184-day period as more than half a year.
+    let on_coupon = valuate_from_yield(&dated("2026-07-01", "2027-01-01"), 0.0).unwrap();
+    assert_abs_close(on_coupon.accrued_interest, 0.0, 1e-12, "on-coupon accrued");
+    assert_abs_close(on_coupon.dirty_price, 103.0, 1e-12, "on-coupon dirty");
+
+    // Mid-period: accrual is 92 of the 184 days between the bracketing coupon dates.
+    let mid = valuate_from_yield(&dated("2026-10-01", "2027-01-01"), 0.0).unwrap();
+    assert_abs_close(mid.accrued_interest, 1.5, 1e-12, "mid-period accrued");
+    assert_abs_close(mid.dirty_price, 103.0, 1e-12, "mid-period dirty");
+
+    // Each coupon date steps back from maturity, so an Aug 31 bond pays on 2026-08-31,
+    // not on the 28th carried over from February: one day of a 181-day period.
+    let month_end = valuate_from_yield(&dated("2026-09-01", "2027-08-31"), 0.0).unwrap();
+    assert_abs_close(
+        month_end.accrued_interest,
+        3.0 / 181.0,
+        1e-12,
+        "month-end accrued",
+    );
+    assert_abs_close(month_end.dirty_price, 106.0, 1e-12, "month-end dirty");
+}
+
+#[test]
 fn accrued_interest_g_spread_and_estimated_principal() {
     // Exact coupon dates have zero accrued interest.
     assert_abs_close(
