@@ -26,6 +26,10 @@ export interface ChartPalette {
   priceUp?: string;
   /** The `price-down` token. */
   priceDown?: string;
+  /** The `heat-low` token: a heatmap's fill below its center. */
+  heatLow?: string;
+  /** The `heat-high` token: a heatmap's fill above its center. */
+  heatHigh?: string;
 }
 
 /** How `renderChartSvg` draws. */
@@ -78,7 +82,7 @@ export declare function init(source?: ModuleSource): Promise<void>;
 
 /**
  * The item's view as one self-contained SVG document: literal colors, no classes or `id`s, every text escaped. Draws
- * the six charts, the six cards and the figure chip. Throws a `TypeError` for `metric_table` (its projection is its
+ * the eight charts, the seven cards and the figure chip. Throws a `TypeError` for `metric_table` (its projection is its
  * `financeTables`), a width out of range or a snapshot the view cannot draw.
  */
 export declare function renderChartSvg(item: FinanceItem, options: ChartSvgOptions): string;

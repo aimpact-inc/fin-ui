@@ -39,6 +39,7 @@ pub use crate::cards::research::news::{NewsFeed, NewsFeedProps};
 pub use crate::cards::research::peers::{PeerTable, PeerTableProps};
 pub use crate::cards::research::quote::{QuoteHeader, QuoteHeaderProps};
 pub use crate::cards::research::treemap::{Treemap, TreemapProps};
+pub use crate::cards::security_summary::{SecuritySummaryCard, SecuritySummaryCardProps};
 pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
@@ -64,6 +65,8 @@ pub use crate::charts::options::{
 };
 pub use crate::charts::portfolio::{NavChart, NavChartProps, YieldCurve, YieldCurveProps};
 pub use crate::charts::sankey::{FlowTone, Sankey, SankeyProps};
+pub use crate::charts::sector_map::{SectorMapChart, SectorMapChartProps};
+pub use crate::charts::statement_sankey::{StatementSankeyChart, StatementSankeyChartProps};
 pub use crate::charts::warrants::{
     CalledCbbc, CalledCbbcProps, CbbcPayoff, CbbcPayoffProps, GearingScatter, GearingScatterProps,
     IssuerVol, IssuerVolProps,
@@ -127,6 +130,9 @@ fn native(registry: &mut Registry) {
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
     registry.register::<FigureChip>();
+    registry.register::<SecuritySummaryCard>();
+    registry.register::<StatementSankeyChart>();
+    registry.register::<SectorMapChart>();
     registry.register::<MetricCompareCard>();
     registry.register::<ShareholdingCard>();
     registry.register::<MetricTableCard>();

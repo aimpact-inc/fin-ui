@@ -30,6 +30,8 @@ const kindOf = (metrics, id) => metrics.find(metric => metric.id === id)?.kind;
 const MEASURES = {
   metric_compare: (s, [, id]) => kindOf(s.metrics, id),
   statement_chart: () => 'amount',
+  statement_sankey: () => 'amount',
+  sector_map: (_s, path) => (path.at(-1) === 'changePercent' ? 'percent' : 'amount'),
   price_chart: () => 'plain',
   price_trend: () => 'plain',
   relative_trend: () => 'plain',
@@ -71,6 +73,8 @@ const SUBJECT_CODES = {
   change_list: s => s.items.map(entry => entry.code),
   relative_trend: () => [],
   figure_chip: s => (s.subject === undefined ? [] : [s.subject.code]),
+  security_summary: s => [s.symbol],
+  sector_map: () => [],
 };
 
 /** The unescaped tokens of each value an evidence pointer (`*` for every item or member) selects, with the value. */

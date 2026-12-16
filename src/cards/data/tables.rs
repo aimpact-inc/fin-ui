@@ -1,6 +1,7 @@
 use super::{
     cell_text, figure_currency, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure,
-    metric_figure, period_label, period_text, reference_change, relative_change,
+    metric_figure, period_label, period_text, reference_change, relative_change, security_fields,
+    security_name,
 };
 use crate::base::Locale;
 use crate::cards::{labels::labels, spec::*};
@@ -44,6 +45,12 @@ pub enum FinanceItem<'a> {
     ),
     /// One verified figure.
     FigureChip(&'a FigureChipProps, &'a FigureChipSnapshot),
+    /// A security's profile.
+    SecuritySummary(&'a SecuritySummaryProps, &'a SecuritySummarySnapshot),
+    /// One period's flows between the lines of a statement.
+    StatementSankey(&'a StatementSankeyProps, &'a StatementSankeySnapshot),
+    /// Sectors' moves and net inflows.
+    SectorMap(&'a SectorMapProps, &'a SectorMapSnapshot),
 }
 
 impl FinanceItem<'_> {
@@ -65,6 +72,9 @@ impl FinanceItem<'_> {
             Self::KpiStrip(_, s) => s.source.as_deref(),
             Self::ValuationSensitivity(_, s) => s.source.as_deref(),
             Self::FigureChip(_, s) => s.source.as_deref(),
+            Self::SecuritySummary(_, s) => s.source.as_deref(),
+            Self::StatementSankey(_, s) => s.source.as_deref(),
+            Self::SectorMap(_, s) => s.source.as_deref(),
         }
     }
 }
@@ -616,6 +626,74 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
                     figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
                     text(change.map_or_else(String::new, |change| change.text)),
                 ]],
+            )]
+        }
+        FinanceItem::SectorMap(props, snapshot) => {
+            let words = crate::cards::labels::sectors(locale);
+            vec![table(
+                [
+                    title(&props.title, components.sector_map),
+                    &snapshot.currency,
+                ]
+                .join(" · "),
+                vec![
+                    wide(words.sector),
+                    numeric(columns.change),
+                    numeric(words.net_inflow),
+                ],
+                snapshot
+                    .sectors
+                    .iter()
+                    .map(|sector| {
+                        vec![
+                            text(sector.name.as_str()),
+                            metric_cell(MetricKind::Percent, None, sector.change_percent),
+                            metric_cell(MetricKind::Amount, Some(snapshot.unit), sector.net_inflow),
+                        ]
+                    })
+                    .collect(),
+            )]
+        }
+        FinanceItem::StatementSankey(props, snapshot) => {
+            // One row per link, named by its lines' labels.
+            let line = |id: &str| {
+                snapshot
+                    .nodes
+                    .iter()
+                    .find(|n| n.id == id)
+                    .map_or(id, |n| n.label.as_str())
+                    .to_owned()
+            };
+            vec![table(
+                [
+                    title(&props.title, components.statement_sankey),
+                    &period_text(&snapshot.period, locale),
+                    &snapshot.currency,
+                ]
+                .join(" · "),
+                vec![wide(columns.item), numeric(columns.value)],
+                snapshot
+                    .links
+                    .iter()
+                    .map(|l| {
+                        vec![
+                            text(format!("{} → {}", line(&l.source), line(&l.target))),
+                            metric_cell(MetricKind::Amount, Some(snapshot.unit), Some(l.value)),
+                        ]
+                    })
+                    .collect(),
+            )]
+        }
+        FinanceItem::SecuritySummary(props, snapshot) => {
+            let name = security_name(&snapshot.names, locale);
+            let fields = security_fields(snapshot, locale);
+            vec![table(
+                title(&props.title, components.security_summary).to_owned(),
+                vec![wide(columns.item), text(columns.value)],
+                std::iter::once((crate::cards::labels::securities(locale).name, name))
+                    .chain(fields)
+                    .map(|(label, value)| vec![text(label), text(value)])
+                    .collect(),
             )]
         }
         FinanceItem::ValuationSensitivity(props, snapshot) => sensitivity_tables(

@@ -2,9 +2,9 @@
 //! documents, shared pages and any surface that does not run NSH. NSH cannot capture what a canvas paints, so an app
 //! puts these in its HTML instead.
 //!
-//! Thirteen of the fourteen catalog components draw here: the six charts, the six cards (`kpi_strip`,
-//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`) and the one-line
-//! `figure_chip`. `metric_table` is a table on screen too, so its projection is its Data table
+//! Sixteen of the seventeen catalog components draw here: the eight charts, the seven cards (`kpi_strip`,
+//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`, `security_summary`)
+//! and the one-line `figure_chip`. `metric_table` is a table on screen too, so its projection is its Data table
 //! ([`crate::cards::data::finance_tables`]), which every component also has: an app prints the SVG for what the reader
 //! sees and the table for the figures underneath.
 //!
@@ -41,7 +41,7 @@ use crate::core::layout::LayoutError;
 
 /// Literal colors for a print chart: SVG cannot read the app's theme tokens.
 ///
-/// The defaults are the gallery theme's light tokens, its series colors those of the default [`ChartPaletteName`]. Any CSS color string works, `var(--chart-1)` included when the
+/// The defaults are the gallery theme's light tokens, its series and heat colors those of the default [`ChartPaletteName`]. Any CSS color string works, `var(--chart-1)` included when the
 /// SVG is inlined in a page that defines it; values are escaped, never parsed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChartPalette {
@@ -61,6 +61,10 @@ pub struct ChartPalette {
     pub price_up: String,
     /// The `price-down` token: a fall under the green-up convention.
     pub price_down: String,
+    /// The `heat-low` token: a heatmap's fill below its center.
+    pub heat_low: String,
+    /// The `heat-high` token: a heatmap's fill above its center.
+    pub heat_high: String,
 }
 
 impl Default for ChartPalette {
@@ -77,6 +81,8 @@ impl Default for ChartPalette {
             },
             price_up: "#008932".into(),
             price_down: "#d70015".into(),
+            heat_low: ChartPaletteName::default().colors().light[5].to_owned(),
+            heat_high: ChartPaletteName::default().colors().light[6].to_owned(),
         }
     }
 }
@@ -160,6 +166,8 @@ pub(crate) struct Ink {
     series: [String; 6],
     price_up: String,
     price_down: String,
+    heat_low: String,
+    heat_high: String,
     font_family: String,
     convention: PriceConvention,
     /// The localized source line every view ends with, when the snapshot names its source: the line the screen draws
@@ -187,6 +195,8 @@ impl Ink {
             ],
             price_up: e(&p.price_up),
             price_down: e(&p.price_down),
+            heat_low: e(&p.heat_low),
+            heat_high: e(&p.heat_high),
             font_family: e(&options.font_family),
             convention: PriceConvention::resolve(options.convention, options.locale),
             source: source.map(|name| options.locale.source(name)),
@@ -273,6 +283,15 @@ pub fn render_chart_svg(
         ),
         FinanceItem::FigureChip(_, s) => {
             cards::figure_chip(s, locale, &ink, width, &label(words.figure_chip))
+        }
+        FinanceItem::SectorMap(_, s) => {
+            charts::sector_map(s, locale, &ink, width, &label(words.sector_map))
+        }
+        FinanceItem::StatementSankey(_, s) => {
+            charts::statement_sankey(s, locale, &ink, width, &label(words.statement_sankey))
+        }
+        FinanceItem::SecuritySummary(_, s) => {
+            cards::security_summary(s, locale, &ink, width, &label(words.security_summary))
         }
         FinanceItem::MetricTable(..) => Err(ChartSvgError::new(
             "metric_table is a table: print its finance_tables",

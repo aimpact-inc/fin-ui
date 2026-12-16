@@ -349,7 +349,48 @@ const RULES = {
       if (!pointsToNull(value, pointer)) issue(issues, [...at, record, pointer], 'pointer', 'Must point to a null figure');
     }
   },
+
+  flow({ links, tolerance }, value, at, issues) {
+    for (const { value: list, path } of select(value, links, at)) {
+      const [inflow, outflow, next] = [new Map(), new Map(), new Map()];
+      list.forEach(({ source, target, value: amount }, index) => {
+        if (source === target) {
+          issue(issues, [...path, index, 'target'], 'self-link', 'Must not flow into its own source');
+          return;
+        }
+        inflow.set(target, (inflow.get(target) ?? 0) + amount);
+        outflow.set(source, (outflow.get(source) ?? 0) + amount);
+        next.set(source, [...(next.get(source) ?? []), target]);
+      });
+      if (hasCycle(next)) issue(issues, path, 'cycle', 'Links must not form a cycle');
+      for (const [node, out] of outflow) {
+        // A node nothing flows into is where the flow starts.
+        if (!inflow.has(node)) continue;
+        const into = inflow.get(node);
+        if (out - into > tolerance * into) issue(issues, path, 'outflow', `${node} must not send out more than flows into it`);
+      }
+    }
+  },
 };
+
+/** Whether the edges `next` (node to the nodes it flows into) close a cycle: Kahn's sort leaves a node unvisited. */
+function hasCycle(next) {
+  const indegree = new Map();
+  for (const [node, targets] of next) {
+    indegree.set(node, indegree.get(node) ?? 0);
+    for (const target of targets) indegree.set(target, (indegree.get(target) ?? 0) + 1);
+  }
+  const ready = [...indegree].filter(([, degree]) => degree === 0).map(([node]) => node);
+  let visited = 0;
+  while (ready.length > 0) {
+    visited += 1;
+    for (const target of next.get(ready.pop()) ?? []) {
+      indegree.set(target, indegree.get(target) - 1);
+      if (indegree.get(target) === 0) ready.push(target);
+    }
+  }
+  return visited < indegree.size;
+}
 
 /** Whether the RFC 6901 `pointer` from `value` reaches a null. */
 function pointsToNull(value, pointer) {

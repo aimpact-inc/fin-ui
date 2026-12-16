@@ -44,3 +44,23 @@ test('counts a label length in code points', () => {
     { path: ['label'], keyword: 'maxLength', message: 'Expected at most 120 characters' },
   ]);
 });
+
+test('a statement flow runs forward and sends out no more than flows in, within float error', () => {
+  const flows = (links) => {
+    const snapshot = structuredClone(FIXTURES['statement sankey'].snapshot);
+    snapshot.nodes = ['a', 'b', 'c'].map(id => ({ id, label: id.toUpperCase() }));
+    snapshot.links = links.map(([source, target, value]) => ({ source, target, value }));
+    return validateSnapshot('statement_sankey', snapshot);
+  };
+  // 0.1 + 0.2 is 0.30000000000000004 in binary: still no more than the 0.3 that flows in.
+  assert.equal(flows([['a', 'b', 0.3], ['b', 'c', 0.1], ['b', 'c', 0.2]]).ok, true);
+  assert.deepEqual(flows([['a', 'b', 1], ['b', 'b', 1]]).issues, [
+    { path: ['links', 1, 'target'], keyword: 'self-link', message: 'Must not flow into its own source' },
+  ]);
+  assert.deepEqual(flows([['a', 'b', 1], ['b', 'c', 1], ['c', 'b', 1]]).issues, [
+    { path: ['links'], keyword: 'cycle', message: 'Links must not form a cycle' },
+  ]);
+  assert.deepEqual(flows([['a', 'b', 1], ['b', 'c', 1.5]]).issues, [
+    { path: ['links'], keyword: 'outflow', message: 'b must not send out more than flows into it' },
+  ]);
+});

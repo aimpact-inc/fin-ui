@@ -4,8 +4,10 @@
 import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FigureChip, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
-  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, SourceLine, StatementChart, ValuationSensitivityCard,
-  financeMissingValues, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
+  PriceChart, PriceTrendChart, RelativeTrendChart, SecuritySummaryCard, ShareholdingCard, SourceLine, StatementChart, StatementSankeyChart,
+  SectorMapChart, ValuationSensitivityCard,
+  financeMissingValues, securityName, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator,
+  type PriceOverlay, type SecuritySummarySnapshot,
 } from "fin-ui";
 import type { CatalogDefinition, TsxLeafCatalogImplementation, TsxLeafComponentContext, TsxLeafRenderer } from "nsh-gen-ui";
 import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStringsInput } from "nsh-gen-ui/standard";
@@ -60,11 +62,18 @@ const displayProps = (ctx: TsxLeafComponentContext) => {
   };
 };
 
-/** The subject of a single-subject snapshot, or a peer comparison's subject among its companies. */
-function subjectOf(name: string, snapshot: Snapshot): Subject | undefined {
+/**
+ * The subject of a single-subject snapshot, a peer comparison's subject among its companies, or the security a
+ * profile is of, named in the catalog's language.
+ */
+function subjectOf(name: string, snapshot: Snapshot, locale: Locale): Subject | undefined {
   if (name === "PeerComparison") {
     const peers = snapshot as PeerComparisonSnapshot;
     return peers.companies.find((company) => company.code === peers.subject);
+  }
+  if (name === "SecuritySummary") {
+    const profile = snapshot as SecuritySummarySnapshot;
+    return { code: profile.symbol, name: securityName(profile.names, locale) };
   }
   return snapshot.subject as Subject | undefined;
 }
@@ -72,14 +81,15 @@ function subjectOf(name: string, snapshot: Snapshot): Subject | undefined {
 function Block(props: { name: string; ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
   const { ctx, name, options } = props;
   const snapshot = snapshotOf(name, ctx);
-  const subject = subjectOf(name, snapshot);
+  // Read while drawing: a security profile's name follows the catalog's language.
+  const subject = () => subjectOf(name, snapshot, options.locale);
   return (
     <View testID={ctx.testID} class={options.cardClass ?? "gap-2 rounded-xl border border-border bg-card p-4"}>
       <If when={text(ctx, "title") !== undefined}>
         <Text testID={`${ctx.testID}-title`} class={`text-sm font-semibold ${MODEL_TEXT}`}>{text(ctx, "title") ?? ""}</Text>
       </If>
-      <If when={subject !== undefined}>
-        <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject?.name ?? ""} · ${subject?.code ?? ""}`}</Text>
+      <If when={subject() !== undefined}>
+        <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject()?.name ?? ""} · ${subject()?.code ?? ""}`}</Text>
       </If>
       {props.body(snapshot)}
       <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={snapshot} asOf={declaration(name).asOf} strings={options.strings} />
@@ -147,6 +157,9 @@ const BODIES: Readonly<Record<string, Body>> = {
   KpiStrip: (_ctx, s, o) => <KpiStrip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   ValuationSensitivity: (_ctx, s, o) => <ValuationSensitivityCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   FigureChip: (_ctx, s, o) => <FigureChip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  SecuritySummary: (_ctx, s, o) => <SecuritySummaryCard snapshot={s as any} locale={o.locale} />,
+  StatementSankey: (_ctx, s, o) => <StatementSankeyChart snapshot={s as any} locale={o.locale} />,
+  SectorMap: (_ctx, s, o) => <SectorMapChart snapshot={s as any} locale={o.locale} />,
 };
 
 /** fin-ui's finance catalog for gen-ui's `HybridCatalogRegistry.registerLeafCatalog`. */

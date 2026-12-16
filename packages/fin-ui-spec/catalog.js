@@ -806,6 +806,170 @@ export const FINANCE_CATALOG = {
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "SecuritySummary": {
+      "type": "object",
+      "description": "A security's profile: its name in the reader's language, symbol, exchange, market and currency, from a verified snapshot. It carries no price or other figure.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "SecuritySummary"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
+    },
+    "StatementSankey": {
+      "type": "object",
+      "description": "One period's flows between the lines of a statement, such as revenue into costs and profit, from a verified snapshot.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [
+              "/links/*/value"
+            ],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "StatementSankey"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
+    },
+    "SectorMap": {
+      "type": "object",
+      "description": "Sectors in rank order, each shaded by its price change and labelled with its net inflow, from a verified snapshot.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [
+              "/sectors/*/changePercent",
+              "/sectors/*/netInflow"
+            ],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "SectorMap"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
@@ -853,6 +1017,15 @@ export const FINANCE_CATALOG = {
         },
         {
           "$ref": "#/components/FigureChip"
+        },
+        {
+          "$ref": "#/components/SecuritySummary"
+        },
+        {
+          "$ref": "#/components/StatementSankey"
+        },
+        {
+          "$ref": "#/components/SectorMap"
         }
       ],
       "discriminator": {

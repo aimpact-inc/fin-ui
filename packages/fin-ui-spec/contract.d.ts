@@ -382,6 +382,58 @@ export interface FigureChipSnapshot {
   source?: string;
 }
 
+/**
+ * The statement template a flow's lines come from.
+ *
+ * - `non_bank`: The income statement of a company that is not a bank.
+ */
+export type StatementTemplate = "non_bank";
+
+/** A statement line in a flow. */
+export interface StatementFlowNode {
+  /** Unique among the lines; links name it. */
+  id: string;
+  /** The line's name, as the tool wrote it. */
+  label: string;
+  /** How the line stands out; neutral when absent. */
+  tone?: FlowTone;
+}
+
+/** An amount running from one line into another. */
+export interface StatementFlowLink {
+  /** The line it leaves. */
+  source: string;
+  /** The line it enters. */
+  target: string;
+  /** The amount, in `unit`; zero or more. */
+  value: number;
+}
+
+/** Statement sankey snapshot: one period's flows between the lines of a statement. */
+export interface StatementSankeySnapshot {
+  /** ISO date of the snapshot. */
+  asOf: string;
+  /** The security the snapshot is about, as the data tool returned it. */
+  subject: Subject;
+  /** Three-letter currency code. */
+  currency: string;
+  /** Unit of the amounts. */
+  unit: Unit;
+  /** The template the lines come from. */
+  template: StatementTemplate;
+  /** The period the amounts are for. */
+  period: Period;
+  /** The lines. */
+  nodes: StatementFlowNode[];
+  /**
+   * The flows between them: no line flows into itself or back into a line it came from, and no line sends out
+   * more than it takes in, except a line no link enters.
+   */
+  links: StatementFlowLink[];
+  /** Who published the data, such as `HKEX filings`; drawn beside the as-of line. */
+  source?: string;
+}
+
 /** A settled funding. */
 export interface FundingPoint {
   /** UTC timestamp of the settlement, `YYYY-MM-DDTHH:MM:SSZ`. */
@@ -649,8 +701,71 @@ export type KpiStripProps = FinanceProps;
 /** Display options for a valuation sensitivity grid. */
 export type ValuationSensitivityProps = FinanceProps;
 
+/** Display options for a security summary. */
+export type SecuritySummaryProps = FinanceProps;
+
+/** Display options for a statement sankey. */
+export type StatementSankeyProps = FinanceProps;
+
+/** Display options for a sector map. */
+export type SectorMapProps = FinanceProps;
+
 /** Display options for a figure chip. */
 export type FigureChipProps = FramelessProps;
+
+/** A sector's move and its money flow. */
+export interface Sector {
+  /** The sector's name, unique in the map. */
+  name: string;
+  /** Its price change, in percent (`1.23` is 1.23%); null when the tool has none. */
+  changePercent: number | null;
+  /** Its net money inflow in `unit` of `currency`, negative for an outflow; null when the tool has none. */
+  netInflow: number | null;
+}
+
+/** Sector map snapshot: sectors in the tool's rank order, each with its move and net inflow. */
+export interface SectorMapSnapshot {
+  /** ISO date, or UTC date-time for an intraday map. */
+  asOf: string;
+  /** Three-letter currency code of the inflows. */
+  currency: string;
+  /** Unit of the inflows. */
+  unit: Unit;
+  /** The sectors, in the tool's rank order. */
+  sectors: Sector[];
+  /** Why some null figures are missing, keyed by pointer (`/sectors/2/netInflow`). */
+  missingReasons?: MissingReasons;
+  /** Who published the data, such as `HKEX filings`; drawn beside the as-of line. */
+  source?: string;
+}
+
+/** A security's display name in each language fin-ui writes: zh-HK reads the Traditional Chinese name. */
+export interface SecurityNames {
+  /** English name. */
+  en: string;
+  /** Simplified Chinese name. */
+  zhHans: string;
+  /** Traditional Chinese name. */
+  zhHant: string;
+}
+
+/** A security's profile as the data tool returned it: its names, symbol and listing. It carries no price. */
+export interface SecuritySummarySnapshot {
+  /** ISO date or UTC timestamp of the profile. */
+  asOf: string;
+  /** Security code, such as `0700.HK`. */
+  symbol: string;
+  /** Display names, one per language. */
+  names: SecurityNames;
+  /** The exchange it lists on, as the data tool names it. */
+  exchange: string;
+  /** The market or board it trades in, as the data tool names it. */
+  market: string;
+  /** Three-letter code of its trading currency. */
+  currency: string;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
+}
 
 /**
  * Which side a signal points to.
@@ -1239,8 +1354,16 @@ export interface ValuationSensitivitySnapshot {
  */
 export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 
+/**
+ * How a node stands out.
+ *
+ * - `neutral`: Gray: costs, the ordinary stages.
+ * - `accent`: The app's accent: what the reader should follow, such as profit.
+ */
+export type FlowTone = "neutral" | "accent";
+
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary" | "statement_sankey" | "sector_map";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1258,6 +1381,9 @@ export interface FinanceSnapshotMap {
   kpi_strip: KpiSnapshot;
   valuation_sensitivity: ValuationSensitivitySnapshot;
   figure_chip: FigureChipSnapshot;
+  security_summary: SecuritySummarySnapshot;
+  statement_sankey: StatementSankeySnapshot;
+  sector_map: SectorMapSnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1276,6 +1402,9 @@ export interface FinancePropsMap {
   kpi_strip: KpiStripProps;
   valuation_sensitivity: ValuationSensitivityProps;
   figure_chip: FigureChipProps;
+  security_summary: SecuritySummaryProps;
+  statement_sankey: StatementSankeyProps;
+  sector_map: SectorMapProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1306,6 +1435,7 @@ export interface FinanceTypeMap {
   FinancialPeriod: FinancialPeriod;
   FinancialTrendProps: FinancialTrendProps;
   FinancialTrendSnapshot: FinancialTrendSnapshot;
+  FlowTone: FlowTone;
   FramelessProps: FramelessProps;
   FundingMatrixRow: FundingMatrixRow;
   FundingMatrixSnapshot: FundingMatrixSnapshot;
@@ -1358,6 +1488,12 @@ export interface FinanceTypeMap {
   RelativeTrendProps: RelativeTrendProps;
   RelativeTrendSnapshot: RelativeTrendSnapshot;
   ReportKind: ReportKind;
+  Sector: Sector;
+  SectorMapProps: SectorMapProps;
+  SectorMapSnapshot: SectorMapSnapshot;
+  SecurityNames: SecurityNames;
+  SecuritySummaryProps: SecuritySummaryProps;
+  SecuritySummarySnapshot: SecuritySummarySnapshot;
   SensitivityAxis: SensitivityAxis;
   SensitivityAxisKind: SensitivityAxisKind;
   SensitivityBase: SensitivityBase;
@@ -1372,8 +1508,13 @@ export interface FinanceTypeMap {
   SignalSnapshot: SignalSnapshot;
   StatementChartProps: StatementChartProps;
   StatementChartSnapshot: StatementChartSnapshot;
+  StatementFlowLink: StatementFlowLink;
+  StatementFlowNode: StatementFlowNode;
   StatementPeriod: StatementPeriod;
   StatementReportKind: StatementReportKind;
+  StatementSankeyProps: StatementSankeyProps;
+  StatementSankeySnapshot: StatementSankeySnapshot;
+  StatementTemplate: StatementTemplate;
   Subject: Subject;
   TokenSupplySnapshot: TokenSupplySnapshot;
   TokenUnlockEntry: TokenUnlockEntry;

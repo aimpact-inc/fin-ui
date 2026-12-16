@@ -7,14 +7,14 @@ use super::{ChartSvgError, Ink, finite, non_empty};
 use crate::base::Locale;
 use crate::cards::data::{
     axis_text, cell_text, count_text, figure_text, is_base_cell, metric_figure, percent_text,
-    period_text, reference_change,
+    period_text, reference_change, security_fields, security_name,
 };
 use crate::cards::kpi_strip::rows;
 use crate::cards::labels::{disclosures, labels};
 use crate::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, KpiSnapshot, MetricCompareProps,
-    MetricCompareSnapshot, MissingReason, ShareholdingSnapshot, ValuationSensitivitySnapshot,
-    missing_reason,
+    MetricCompareSnapshot, MissingReason, SecuritySummarySnapshot, ShareholdingSnapshot,
+    ValuationSensitivitySnapshot, missing_reason,
 };
 use crate::core::format::{
     Comparison, Figure, NO_VALUE, format_change, format_difference, format_figure,
@@ -841,4 +841,46 @@ pub(super) fn figure_chip(
         }
     }
     Ok(doc.finish(height, label))
+}
+
+/// A security's profile: its name in the reader's language, wrapped and never cut, over tiles of its symbol, exchange,
+/// market and currency, four to a row where each keeps the screen's `min-w-32`, else two.
+pub(super) fn security_summary(
+    s: &SecuritySummarySnapshot,
+    locale: Locale,
+    ink: &Ink,
+    width: f64,
+    label: &str,
+) -> Result<String, ChartSvgError> {
+    let mut doc = Doc::new(ink, width);
+    let foreground = ink.foreground.clone();
+    let mut top = 0.0;
+    for line in wrap(security_name(&s.names, locale), width, Style::FIGURE.size) {
+        doc.styled_text(
+            0.0,
+            Style::FIGURE.baseline(top),
+            &line,
+            Anchor::Start,
+            &foreground,
+            Style::FIGURE,
+        );
+        top += Style::FIGURE.line();
+    }
+    let tiles: Vec<Tile> = security_fields(s, locale)
+        .into_iter()
+        .map(|(name, value)| {
+            Tile(vec![
+                Line::new(name, Style::CHROME, &ink.muted),
+                Line::new(value, Style::BODY_MEDIUM, &ink.foreground),
+            ])
+        })
+        .collect();
+    let chunks = if width >= MIN_TILE * 4.0 + GAP * 3.0 {
+        vec![(0, 4)]
+    } else {
+        vec![(0, 2), (2, 4)]
+    };
+    top += GAP;
+    top += tile_rows(&mut doc, top, &tiles, &chunks);
+    Ok(doc.finish(top, label))
 }

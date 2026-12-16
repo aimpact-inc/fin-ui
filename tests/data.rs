@@ -158,6 +158,15 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(snapshot),
         )),
         "figure_chip" => run(FinanceItem::FigureChip(&decode(props), &decode(snapshot))),
+        "security_summary" => run(FinanceItem::SecuritySummary(
+            &decode(props),
+            &decode(snapshot),
+        )),
+        "statement_sankey" => run(FinanceItem::StatementSankey(
+            &decode(props),
+            &decode(snapshot),
+        )),
+        "sector_map" => run(FinanceItem::SectorMap(&decode(props), &decode(snapshot))),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1173,6 +1182,7 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "relativeChange",
             "financeTables",
             "financeMissingValues",
+            "securityName",
             "financeLabels",
             "qualifiedLabel",
             "chartPalette",
@@ -1815,7 +1825,7 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 14, "{drawn:?}");
+    assert_eq!(drawn.len(), 17, "{drawn:?}");
 }
 
 #[test]
@@ -1864,6 +1874,102 @@ fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
         figure_text(&quiet, Locale::En).spoken,
         "Last close 41.85 HKD, as of 2026-11-27"
     );
+}
+
+#[test]
+fn print_sector_map_signs_each_inflow_and_shades_each_change_around_zero() {
+    let mut item = fixture_item("sector_map");
+    let colors = fin_ui::base::ChartPaletteName::default().colors().light;
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in [
+        "Net inflow · HKD",
+        "Technology · +3.06B",
+        "Insurance · −450M",
+        "Utilities · +110M",
+        "2.85%",
+        "−1.96%",
+        "No value: Pending announcement",
+    ] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part}: {svg}");
+    }
+    // The farthest change from zero takes its side's full shade; a fall of two thirds as much, three of four steps.
+    let swatch = |color: &str, opacity: &str| {
+        format!(r#"width="56" height="18" fill="{color}" fill-opacity="{opacity}""#)
+    };
+    assert!(svg.contains(&swatch(colors[6], "0.8")), "{svg}");
+    assert!(svg.contains(&swatch(colors[5], "0.6")), "{svg}");
+    // With no change to scale, no swatch or legend is drawn.
+    for sector in item["snapshot"]["sectors"].as_array_mut().unwrap() {
+        sector["changePercent"] = Value::Null;
+    }
+    item["snapshot"]["missingReasons"] = json!({});
+    let blank = chart_svg(item, "en").unwrap();
+    assert!(!blank.contains("fill-opacity"), "{blank}");
+}
+
+#[test]
+fn print_statement_sankey_labels_each_line_beside_its_node_or_above_it_when_narrow() {
+    let item = fixture_item("statement_sankey");
+    let chart1 = fin_ui::base::ChartPaletteName::default().colors().light[0];
+    for width in [712.0, 320.0] {
+        let svg = chart_svg_at(item.clone(), json!({ "locale": "en", "width": width })).unwrap();
+        assert_well_formed(&svg);
+        assert!(svg.contains(">FY 2025-12-31 · HKD</text>"), "{svg}");
+        for part in ["Revenue", "48.21B", "Gross profit", "Net profit", "9.63B"] {
+            assert!(
+                svg.contains(&format!(">{part}</text>")),
+                "{part} at {width}: {svg}"
+            );
+        }
+        // Six ribbons, those into an accent line in the first chart color.
+        assert_eq!(svg.matches("<path d=\"M").count(), 6, "{svg}");
+        assert!(
+            svg.contains(&format!(r#"fill="{chart1}" fill-opacity="0.3""#)),
+            "{svg}"
+        );
+        // Beside: a line's name and value start right of its node; above: the first column's start at its node.
+        let anchored = svg.contains(r#"text-anchor="end""#);
+        assert_eq!(anchored, width < 400.0, "{width}: {svg}");
+    }
+
+    // A last-column name too long for the room beside its node takes the line above it, so its value stays on paper.
+    let mut long = item.clone();
+    for node in long["snapshot"]["nodes"].as_array_mut().unwrap() {
+        if node["label"] == "Net profit" {
+            node["label"] = json!("归属于母公司股东的净利润");
+        }
+    }
+    let svg = chart_svg_at(long, json!({ "locale": "zh-Hans", "width": 712 })).unwrap();
+    assert!(svg.contains(">96.3亿</text>"), "{svg}");
+    for start in svg.split("<text x=\"").skip(1) {
+        let x: f64 = start.split('"').next().unwrap().parse().unwrap();
+        assert!(x <= 712.0, "a text starts off the paper at {x}: {svg}");
+    }
+}
+
+#[test]
+fn print_security_summary_names_the_security_in_the_reader_language() {
+    let item = fixture_item("security_summary");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in [
+        "Harbour Lighthouse Holdings",
+        "Symbol",
+        "HBLH",
+        "Exchange",
+        "HKEX",
+        "Market",
+        "Main Board",
+        "Currency",
+        "HKD",
+        "Source: HKEX filings",
+    ] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part} in {svg}");
+    }
+    let zh = chart_svg(item, "zh-Hans").unwrap();
+    assert!(zh.contains(">港湾灯塔控股</text>"), "{zh}");
+    assert!(!zh.contains(">Harbour Lighthouse Holdings</text>"), "{zh}");
 }
 
 #[test]

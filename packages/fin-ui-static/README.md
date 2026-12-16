@@ -6,10 +6,11 @@ colors, no classes or `id`s, every text escaped), drawn by fin-ui's own Rust cod
 it writes the same figures, labels and price colors as the NSH views. The module has no imports and runs anywhere
 WebAssembly does.
 
-- `renderChartSvg(item, options)`: thirteen of the fourteen catalog components, the six charts (`price_chart`,
-  `price_trend`, `relative_trend`, `financial_trend`, `statement_chart`, `peer_comparison`), the six cards
-  (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`) and the
-  one-line `figure_chip`. A snapshot that names its `source` ends with its "Source: …" line.
+- `renderChartSvg(item, options)`: sixteen of the seventeen catalog components, the eight charts (`price_chart`,
+  `price_trend`, `relative_trend`, `financial_trend`, `statement_chart`, `statement_sankey`, `peer_comparison`,
+  `sector_map`), the seven cards
+  (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`,
+  `security_summary`) and the one-line `figure_chip`. A snapshot that names its `source` ends with its "Source: …" line.
 - `financeTables(item, locale)`: every component's Data tables. They are `metric_table`'s projection, since it is a
   table on screen too, and the figures under any other view. Each carries the snapshot's `source` line when it names
   one.
@@ -56,7 +57,7 @@ instance, so later calls are not affected.
 
 `locale` (`en`, `zh-Hans`, `zh-Hant`, `zh-HK`) sets the language and the default price convention (`red_up` for
 zh-Hans, `green_up` otherwise); `convention` overrides it. `palette` takes the app's tokens: `background`, `foreground`,
-`mutedForeground`, `border`, `muted`, `chart` (five colors), `priceUp` and `priceDown`. Any CSS color works,
+`mutedForeground`, `border`, `muted`, `chart` (five colors), `priceUp`, `priceDown`, `heatLow` and `heatHigh`. Any CSS color works,
 `var(--…)` included when the SVG is inlined in a page that defines it. `fontFamily` and `label` (what screen readers
 say) are optional too.
 

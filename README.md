@@ -121,6 +121,15 @@ Every snapshot may name its data `source` ("HKEX filings"): both registrations d
 (`SourceLine`) beside the as-of line. `FigureChip` is one verified figure on one line (what it is of, its value, its
 move with ▲/▼ and sign in the reader's price colors, its time) with no card frame or title; screen readers hear one
 sentence. Used directly, `<FigureChip pressable onPress={…} />` is a button that opens what the app decides.
+`StatementSankey` draws one period's flows between the lines of a statement as a Sankey, such as revenue into costs
+and profit: the snapshot names its lines, their tones and the links, so the card names none itself. A link may not
+flow back into a line it came from, and no line sends out more than flows into it, except the line the flow starts
+at. `SectorMap` lists sectors in the tool's rank order as a one-column heatmap: each row is shaded by its price change
+around zero in the theme's `heat-low` / `heat-high` tokens and labelled with its signed net inflow (`Banks ·
++12.3亿`); a blank figure stays blank, and the reasons the tool gave follow the map. `SecuritySummary` is a security's
+profile, no price: its name in the catalog's language (a snapshot carries `en`,
+`zhHans` and `zhHant`; zh-HK reads `zhHant`), symbol, exchange, market and currency. Its frame's subject line uses the
+same name; `securityName(names, locale)` gives it to an app.
 
 The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-spec` on npm, below.
 
@@ -184,16 +193,18 @@ Reset clears the pin and returns to the latest sessions. The embedding view owns
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
 self-contained SVG: literal colors, no classes, no `id`s, every text escaped. Use it where NSH does not run or cannot
-capture what a canvas paints: print documents, shared report pages, email. It covers thirteen of the fourteen catalog
-components: the six charts, the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`,
-`event_timeline`, `valuation_sensitivity`) and the one-line `figure_chip`. `metric_table` is a table on screen too, so
-its projection is its `financeTables`, the Data table every component has. A snapshot that names its `source` ends its
-SVG, and gives each of its Data tables, the same "Source: …" line the catalog draws beside the as-of line on screen.
+capture what a canvas paints: print documents, shared report pages, email. It covers sixteen of the seventeen catalog
+components: the eight charts (`statement_sankey` and `sector_map` among them), the seven cards (`kpi_strip`, `metric_compare`,
+`shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`, `security_summary`) and the one-line
+`figure_chip`. `metric_table` is a table on screen too, so its projection is its `financeTables`, the Data table every
+component has. A snapshot that names its `source` ends its SVG, and gives each of its Data tables, the same "Source: …"
+line the catalog draws beside the as-of line on screen.
 
 A card is drawn whole: `event_timeline` writes every event, not the screen's first three, and a figure the tool left
 blank stays blank with its reason written under it, since paper has no cue to press. Pass the app's tokens in
-`palette` (`foreground`, `mutedForeground`, `border`, `muted`, `chart`, `priceUp`, `priceDown`); CSS variables work
-when the SVG is inlined in a page that defines them. An empty list (no events, no movers) throws: print the Data
+`palette` (`foreground`, `mutedForeground`, `border`, `muted`, `chart`, `priceUp`, `priceDown`, `heatLow`,
+`heatHigh`); CSS variables work when the SVG is inlined in a page that defines them. A printed `sector_map` writes each
+change beside its swatch, not on it, since the SVG cannot know the page behind a translucent fill. An empty list (no events, no movers) throws: print the Data
 table's empty message instead.
 
 `packages/fin-ui-static` (`@aimpact-inc/fin-ui-static`) ships the same projection to apps that do not run NSH: this

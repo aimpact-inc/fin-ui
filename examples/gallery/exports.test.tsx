@@ -127,7 +127,49 @@ test("renderChartSvg draws the charts and cards as self-contained SVG and throws
     snapshot: { asOf: "2026-11-27", label: "Last close", value: 41.85, kind: "per_share", currency: "HKD" },
   };
   expect(renderChartSvg(figure, { locale: "en" }).includes(">41.85 HKD</text>")).toBe(true);
-  for (const id of ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure"]) {
+  const profile: FinanceItem = {
+    component: "security_summary",
+    props: {},
+    snapshot: {
+      asOf: "2026-11-27",
+      symbol: "HBLH",
+      names: { en: "Harbour Lighthouse Holdings", zhHans: "港湾灯塔控股", zhHant: "港灣燈塔控股" },
+      exchange: "HKEX",
+      market: "Main Board",
+      currency: "HKD",
+    },
+  };
+  expect(renderChartSvg(profile, { locale: "zh-Hant" }).includes(">港灣燈塔控股</text>")).toBe(true);
+  const flows: FinanceItem = {
+    component: "statement_sankey",
+    props: {},
+    snapshot: {
+      asOf: "2026-03-27",
+      subject: { code: "HBLH", name: "Harbour Lighthouse Holdings" },
+      currency: "HKD",
+      unit: "million",
+      template: "non_bank",
+      period: { periodEnd: "2025-12-31", periodType: "FY" },
+      nodes: [{ id: "revenue", label: "Revenue" }, { id: "profit", label: "Profit", tone: "accent" }],
+      links: [{ source: "revenue", target: "profit", value: 120 }],
+    },
+  };
+  expect(renderChartSvg(flows, { locale: "en" }).includes(">Profit</text>")).toBe(true);
+  const sectors: FinanceItem = {
+    component: "sector_map",
+    props: {},
+    snapshot: {
+      asOf: "2026-11-27",
+      currency: "HKD",
+      unit: "hundred_million",
+      sectors: [{ name: "Banks", changePercent: 1.23, netInflow: null }],
+      missingReasons: { "/sectors/0/netInflow": "not_disclosed" },
+    },
+  };
+  expect(renderChartSvg(sectors, { locale: "en", palette: { heatHigh: "#123456" } }).includes('fill="#123456"')).toBe(true);
+  for (const id of [
+    "w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w11", "w14", "figure", "security summary", "statement sankey", "sector map",
+  ]) {
     const svg = renderChartSvg(FIXTURES[id]! as FinanceItem, { locale: "en" });
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg.endsWith("</svg>")).toBe(true);

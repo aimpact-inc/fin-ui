@@ -130,6 +130,15 @@ impl<'a> Doc<'a> {
         self.body.push_str("/>");
     }
 
+    /// A shape filled along the path data `d`, at `opacity`.
+    pub(super) fn path(&mut self, d: &str, fill: &str, opacity: f64) {
+        let _ = write!(self.body, r#"<path d="{d}" fill="{fill}""#);
+        if opacity < 1.0 {
+            let _ = write!(self.body, r#" fill-opacity="{}""#, n(opacity));
+        }
+        self.body.push_str("/>");
+    }
+
     /// A polyline through `points`; one point is a dot, as the screen's gapped line draws it.
     pub(super) fn polyline(
         &mut self,

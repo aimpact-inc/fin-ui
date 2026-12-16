@@ -228,6 +228,9 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
         }
     }
     assert_eq!(*harness.diagnostics.lock().expect("diagnostics"), []);
+    // A security profile's frame names the security as its card does, in the catalog's language.
+    let profile = |text: &str| format!("{} >> text:{text}", block("SecuritySummary"));
+    assert!(shows(&app, profile("Harbour Lighthouse Holdings · HBLH")));
 
     app.press("text:Announcement on HKEXnews")
         .expect("press an event's link");
@@ -248,6 +251,7 @@ fn draws_every_component_of_the_catalog_and_follows_locale_and_card_class() {
     app.press("id:chinese").expect("switch the catalog");
     app.wait_for(&event("派息")).expect("the cards are Chinese");
     assert!(!shows(&app, event("Dividend")));
+    assert!(shows(&app, profile("港湾灯塔控股 · HBLH")));
 
     let inset = |app: &Headless| {
         let left = |selector: &str| {
