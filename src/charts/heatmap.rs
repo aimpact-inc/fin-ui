@@ -18,7 +18,7 @@ use nsh_core::prelude::*;
 use crate::base::Locale;
 use crate::cards::labels::labels;
 use crate::cards::spec::{MetricKind, Unit};
-use crate::core::format::{Figure, Measure, format_figure};
+use crate::core::format::{Figure, Measure, NO_VALUE, format_figure};
 use crate::core::layout::heatmap::{
     HeatGrid, HeatInk, HeatScale, HeatShade, HeatSide, Rgb, RowExtremes, blend, ink_on,
     row_extremes, row_spread,
@@ -455,6 +455,11 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
                         let label = text(c.shown.clone())
                             .number_of_lines(1)
                             .label(c.said.clone());
+                        let label = if c.shown == NO_VALUE {
+                            crate::base::missing_value(label, locale.no_value())
+                        } else {
+                            label
+                        };
                         match c.painted {
                             Some((fill, on)) => cell
                                 .bg(fill)
