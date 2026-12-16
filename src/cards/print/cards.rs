@@ -735,17 +735,21 @@ pub(super) fn valuation_sensitivity(
     Ok(doc.finish(top, label))
 }
 
-/// A figure chip's height and padding across: the screen's `h-9 px-3`.
-const CHIP_HEIGHT: f64 = 36.0;
+/// A figure chip's padding across and down, with one row between: the screen's `h-9 px-3`.
 const CHIP_X: f64 = 12.0;
+const CHIP_Y: f64 = 10.0;
 /// `text-sm font-semibold`: the chip's figure.
 const CHIP_VALUE: Style = Style {
     size: 13.0,
     weight: 600,
 };
+/// The least room the label keeps beside the figure before it takes a row of its own.
+const CHIP_LABEL: f64 = 48.0;
 
-/// One figure on one line, in its outlined chip: what it is of, its value, its move and its time, each cut at the
-/// chip's edge as the screen's `max-w-full`.
+/// One figure in its outlined chip: what it is of, its value, its move and its time, on one row when the paper is
+/// wide enough. The value, the move and the date are never cut, since a cut figure reads as another number: they
+/// wrap whole onto a next row. The label takes the room they leave, cut at its edge as the screen's `shrink`, or a row
+/// of its own above them when that room is too narrow to read.
 pub(super) fn figure_chip(
     s: &FigureChipSnapshot,
     locale: Locale,
@@ -758,46 +762,81 @@ pub(super) fn figure_chip(
         finite(Some(change.value), "a change")?;
     }
     let figure = figure_text(s, locale);
-    let mut parts = vec![
-        Line::new(&*s.label, Style::BODY, &ink.muted),
-        Line::new(&figure.value, CHIP_VALUE, &ink.foreground),
-    ];
+    let mut parts = vec![Line::new(&figure.value, CHIP_VALUE, &ink.foreground)];
     if let Some(delta) = &figure.change {
-        parts.push(Line::new(
-            &delta.text,
-            Style::CHROME_MEDIUM,
-            ink.direction(delta.direction),
-        ));
+        let fill = ink.direction(delta.direction);
+        parts.push(Line::new(&delta.text, Style::CHROME_MEDIUM, fill));
     }
     parts.push(Line::new(&figure.as_of, Style::CHROME, &ink.muted));
-    let words: f64 = parts
+    let inner = width - CHIP_X * 2.0;
+    let wide = |part: &Line| text_width(&part.text, part.style.size);
+    // Rows of whole parts, each part where the last row still has room for it.
+    let mut lines: Vec<(f64, Vec<Line>)> = Vec::new();
+    for part in parts {
+        let w = wide(&part);
+        match lines.last_mut() {
+            Some((used, row)) if *used + GAP + w <= inner => {
+                *used += GAP + w;
+                row.push(part);
+            }
+            _ => lines.push((w, vec![part])),
+        }
+    }
+    let name = Line::new(&*s.label, Style::BODY, &ink.muted);
+    let room = inner - lines[0].0 - GAP;
+    let beside = room >= CHIP_LABEL.min(wide(&name));
+    let name_width = if beside {
+        wide(&name).min(room)
+    } else {
+        wide(&name).min(inner)
+    };
+    let (lead, first) = if beside {
+        (name_width + GAP, 0)
+    } else {
+        (0.0, 1)
+    };
+    let across = lines
         .iter()
-        .map(|p| text_width(&p.text, p.style.size))
-        .sum();
-    let gaps = (parts.len() - 1) as f64 * GAP;
-    let chip = (words + gaps + CHIP_X * 2.0).min(width);
+        .skip(1)
+        .map(|l| l.0)
+        .fold(lines[0].0 + lead, f64::max);
+    let across = if beside {
+        across
+    } else {
+        across.max(name_width)
+    };
+    let (chip, height) = (
+        across + CHIP_X * 2.0,
+        CHIP_Y * 2.0 + (lines.len() + first) as f64 * ROW,
+    );
     let mut doc = Doc::new(ink, width);
     let border = ink.border.clone();
     doc.rounded(
-        (0.5, 0.5, chip - 1.0, CHIP_HEIGHT - 1.0),
+        (0.5, 0.5, chip - 1.0, height - 1.0),
         8.0,
         None,
         Some(&border),
     );
-    let mut x = CHIP_X;
-    for part in &parts {
-        let room = chip - CHIP_X - x;
+    let draw = |doc: &mut Doc, x: f64, row: usize, w: f64, part: &Line| {
+        let top = CHIP_Y + row as f64 * ROW;
         doc.clipped_styled(
             x,
-            0.0,
-            room,
-            CHIP_HEIGHT,
+            top,
+            w,
+            ROW,
             &part.text,
             Anchor::Start,
             &part.fill,
             part.style,
         );
-        x += text_width(&part.text, part.style.size) + GAP;
+    };
+    draw(&mut doc, CHIP_X, 0, name_width, &name);
+    for (i, (_, row)) in lines.iter().enumerate() {
+        let mut x = CHIP_X + if i == 0 { lead } else { 0.0 };
+        for part in row {
+            draw(&mut doc, x, i + first, wide(part), part);
+            x += wide(part) + GAP;
+        }
     }
-    Ok(doc.finish(CHIP_HEIGHT, label))
+    Ok(doc.finish(height, label))
 }

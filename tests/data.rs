@@ -1534,9 +1534,21 @@ fn assert_well_formed(svg: &str) {
 }
 
 fn chart_svg(item: Value, locale: &str) -> Result<String, String> {
+    chart_svg_at(item, json!({ "locale": locale }))
+}
+
+fn chart_svg_at(item: Value, options: Value) -> Result<String, String> {
     use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports};
-    let options: ChartSvgOptionsInput = decode(&json!({ "locale": locale }));
+    let options: ChartSvgOptionsInput = decode(&options);
     FinanceExports::render_chart_svg(decode(&item), options).map_err(|e| format!("{e:?}"))
+}
+
+/// The width of the clip box a print text is cut at, or `None` when the text is not drawn.
+fn clip_width(svg: &str, text: &str) -> Option<f64> {
+    let at = svg.find(&format!(">{text}</text>"))?;
+    let open = svg[..at].rfind("<svg x=")?;
+    let width = svg[open..].split("width=\"").nth(1)?.split('"').next()?;
+    Some(width.parse().unwrap())
 }
 
 /// The labels of fin-ui's core nice ticks over `[lo, hi]`, as the print value axis writes them.
@@ -1850,12 +1862,48 @@ fn print_figure_chip_writes_one_line_in_the_convention_and_its_source() {
         svg.contains(r##"fill="#008932" font-weight="500">▲ +1.23%</text>"##),
         "{svg}"
     );
-    let zh = chart_svg(item, "zh-Hans").unwrap();
+    let zh = chart_svg(item.clone(), "zh-Hans").unwrap();
     assert!(
         zh.contains(r##"fill="#d70015" font-weight="500">▲ +1.23%</text>"##),
         "{zh}"
     );
     assert!(svg.contains(">Source: HKEX filings</text>"), "{svg}");
+
+    // On the narrowest paper a long label gives way: the figure, its move and its date keep the room they have on
+    // wide paper, since a cut figure reads as another number, and the label is cut at the room left.
+    let label = "Closing price on the Main Board HK";
+    let mut long = item.clone();
+    long["snapshot"]["label"] = json!(label);
+    let whole = chart_svg_at(long.clone(), json!({ "locale": "en", "width": 640 })).unwrap();
+    let narrow = chart_svg_at(long, json!({ "locale": "en", "width": 240 })).unwrap();
+    assert_well_formed(&narrow);
+    for part in ["41.85 HKD", "▲ +1.23%", "2026-11-27"] {
+        assert_eq!(
+            clip_width(&narrow, part),
+            clip_width(&whole, part),
+            "{part}: {narrow}"
+        );
+    }
+    assert!(
+        clip_width(&narrow, label) < clip_width(&whole, label),
+        "{narrow}"
+    );
+
+    // A figure too wide for one row with its move and date wraps them, whole, onto the next.
+    let mut wide = item.clone();
+    wide["snapshot"]["kind"] = json!("amount");
+    wide["snapshot"]["unit"] = json!("hundred_million");
+    wide["snapshot"]["value"] = json!(1245.6);
+    wide["snapshot"]["asOf"] = json!("2026-12-04T08:00:00Z");
+    let whole = chart_svg_at(wide.clone(), json!({ "locale": "zh-Hans", "width": 640 })).unwrap();
+    let narrow = chart_svg_at(wide, json!({ "locale": "zh-Hans", "width": 240 })).unwrap();
+    for part in ["1,245.6亿 HKD", "▲ +1.23%", "2026-12-04 08:00 UTC"] {
+        let room = clip_width(&narrow, part);
+        assert!(
+            room.is_some() && room == clip_width(&whole, part),
+            "{part}: {narrow}"
+        );
+    }
 }
 
 #[test]
