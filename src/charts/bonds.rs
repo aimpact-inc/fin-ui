@@ -260,6 +260,19 @@ fn latest_quote(snapshot: &BondPriceYieldSnapshot, price: bool) -> Option<f64> {
         .find_map(|p| if price { p.price } else { p.yield_percent }.filter(|v| v.is_finite()))
 }
 
+/// Intraday plot domain: the sampled series plus the latest quote, which the sample can miss,
+/// and the average and previous-close reference lines.
+fn intraday_range(
+    sampled: &[Option<f64>],
+    latest: f64,
+    references: [Option<f64>; 2],
+) -> Option<AxisRange> {
+    let mut values = sampled.to_vec();
+    values.push(Some(latest));
+    values.extend(references);
+    padded_range(&values, 0.08)
+}
+
 fn signed_text_direction(text: &str) -> Direction {
     if text.starts_with('+') {
         Direction::Up
@@ -662,14 +675,7 @@ pub fn BondPriceYieldChart(
                 let avg_price = s.avg_price.filter(|v| show_price && v.is_finite());
                 let prev_close = s.prev_close.filter(|v| show_price && v.is_finite());
 
-                let mut domain_values = active.to_vec();
-                if let Some(avg) = avg_price {
-                    domain_values.push(Some(avg));
-                }
-                if let Some(prev) = prev_close {
-                    domain_values.push(Some(prev));
-                }
-                let Some(range) = padded_range(&domain_values, 0.08) else {
+                let Some(range) = intraday_range(active, last, [avg_price, prev_close]) else {
                     return empty_state(locale).into_element();
                 };
 
@@ -1979,6 +1985,30 @@ mod tests {
         };
         assert_eq!(latest_quote(&snapshot, true), Some(101.0));
         assert_eq!(latest_quote(&snapshot, false), Some(3.9));
+
+        // With no other price, every sampled value is missing; the domain still spans the quote.
+        let only_latest = BondPriceYieldSnapshot {
+            prev_close: None,
+            points: snapshot
+                .points
+                .iter()
+                .enumerate()
+                .map(|(i, p)| BondPriceYieldPoint {
+                    price: p.price.filter(|_| i == 998),
+                    ..p.clone()
+                })
+                .collect(),
+            ..snapshot
+        };
+        let sampled: Vec<Option<f64>> =
+            downsample_indices(only_latest.points.len(), MAX_PLOT_POINTS)
+                .into_iter()
+                .map(|i| only_latest.points[i].price)
+                .collect();
+        assert!(sampled.iter().all(Option::is_none));
+        let latest = latest_quote(&only_latest, true).unwrap();
+        let range = intraday_range(&sampled, latest, [None, None]).unwrap();
+        assert!(range.min < 101.0 && 101.0 < range.max);
     }
 
     #[test]
