@@ -629,6 +629,20 @@ fn dated_terms_follow_calendar_coupon_dates() {
         "month-end accrued",
     );
     assert_abs_close(month_end.dirty_price, 106.0, 1e-12, "month-end dirty");
+
+    // 30/360 does not add up across settlement when the next coupon falls on the 31st, so
+    // accrual counts from the previous coupon date: 75 of 180 days since 2026-09-30.
+    let thirty_360 = BondTerms::from_dates(
+        100_000.0,
+        6.0,
+        BondDate::parse("2026-12-15").unwrap(),
+        BondDate::parse("2027-03-31").unwrap(),
+        Compounding::SemiAnnual,
+        DayCount::Thirty360,
+    )
+    .unwrap();
+    let thirty_360 = valuate_from_yield(&thirty_360, 0.0).unwrap();
+    assert_abs_close(thirty_360.accrued_interest, 1.25, 1e-12, "30/360 accrued");
 }
 
 #[test]

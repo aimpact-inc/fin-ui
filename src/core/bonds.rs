@@ -366,8 +366,10 @@ impl BondTerms {
     ///
     /// Each coupon date keeps the maturity's day of month, clamped to shorter months, or its
     /// month-end position when `maturity` is the last day of its month. `K` counts the coupon dates
-    /// after `settlement`; `w` is `year_fraction(settlement, next)` over
+    /// after `settlement`; `1 - w` is the accrued share `year_fraction(previous, settlement)` over
     /// `year_fraction(previous, next)` under `day_count`, with `previous <= settlement < next`.
+    /// Accrual counts from `previous` because 30/360 does not add up across `settlement` when
+    /// `next` falls on the 31st.
     ///
     /// # Errors
     ///
@@ -409,8 +411,9 @@ impl BondTerms {
         }
         let previous = coupon_date(maturity, coupons_after * months);
         let next = coupon_date(maturity, (coupons_after - 1) * months);
-        let remaining_share = BondDate::year_fraction(settlement, next, day_count)
+        let accrued_share = BondDate::year_fraction(previous, settlement, day_count)
             / BondDate::year_fraction(previous, next, day_count);
+        let remaining_share = 1.0 - accrued_share;
         let years_to_maturity =
             ((coupons_after - 1) as f64 + remaining_share) / compounding.periods_per_year();
         if !years_to_maturity.is_finite() {
