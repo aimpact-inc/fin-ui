@@ -41,7 +41,29 @@ test("formatter exports match fin-ui rules", () => {
     text: "▼ −2 个百分点",
   });
 
+  expect(formatFigure({ kind: "bps", value: 25 }, "en")).toBe("25 bp");
+  expect(formatFigure({ kind: "bps", value: -5.5 }, "zh-Hans")).toBe("−5.5 bp");
+  expect(formatFigure({ kind: "bps", value: null }, "en")).toBe("");
+
+  expect(formatDifference({ kind: "bps", current: 185, previous: 172.5 }, "en")).toEqual({
+    direction: "up",
+    text: "▲ +12.5 bp",
+  });
+  expect(formatDifference({ kind: "bps", current: 168.5, previous: 172.5 }, "zh-Hans")).toEqual({
+    direction: "down",
+    text: "▼ −4 bp",
+  });
+  expect(formatDifference({ kind: "bps", current: 180, previous: 180 }, "zh-HK")).toEqual({
+    direction: "flat",
+    text: "• ±0 bp",
+  });
+  expect(formatChange({ kind: "bps" }, -7.5, "abs", "en")).toEqual({
+    direction: "down",
+    text: "▼ −7.5 bp",
+  });
+
   expect(figureValue({ kind: "amount", unit: "hundred_million", value: 1.5 })).toBe(150_000_000);
+  expect(figureValue({ kind: "bps", value: 25.5 })).toBe(25.5);
   expect(figureValue({ kind: "percent", value: null })).toBeNull();
   expect(() => formatFigure({ kind: "unknown", value: null } as never, "en")).toThrow();
 });

@@ -59,24 +59,29 @@ pub struct FormatLabels {
     pub days: &'static str,
     /// Suffix appended to percentage-point changes (`pp`).
     pub points: &'static str,
+    /// Suffix appended to [`Measure::Bps`] basis-point figures (` bp`).
+    pub bps: &'static str,
 }
 
 const EN_LABELS: FormatLabels = FormatLabels {
     scales: &[(1e3, "K"), (1e6, "M"), (1e9, "B"), (1e12, "T")],
     days: " d",
     points: " pp",
+    bps: " bp",
 };
 
 const ZH_HANS_LABELS: FormatLabels = FormatLabels {
     scales: &[(1e4, "万"), (1e8, "亿"), (1e12, "万亿")],
     days: " 天",
     points: " 个百分点",
+    bps: " bp",
 };
 
 const ZH_HANT_LABELS: FormatLabels = FormatLabels {
     scales: &[(1e4, "萬"), (1e8, "億"), (1e12, "萬億")],
     days: " 天",
     points: " 個百分點",
+    bps: " bp",
 };
 
 /// Returns the formatting labels for `locale`.
@@ -151,6 +156,8 @@ pub enum Measure {
     /// A difference between two percentages, in percentage points (`2` -> `2 pp` / `2 个百分点` / `2 個百分點`),
     /// keeping all significant digits.
     Points,
+    /// Basis points (`25` -> `25 bp`, `-5.5` -> `−5.5 bp`, `0` -> `0 bp`), keeping all significant digits.
+    Bps,
 }
 
 impl Measure {
@@ -385,6 +392,7 @@ fn format_magnitude(measure: Measure, magnitude: f64, locale: Locale) -> String 
             format_number(magnitude, locale),
             labels(locale).points
         ),
+        Measure::Bps => format!("{}{}", format_number(magnitude, locale), labels(locale).bps),
     }
 }
 
@@ -426,7 +434,8 @@ pub fn figure_value(figure: Figure) -> Option<f64> {
         | Measure::Price { .. }
         | Measure::Quantity { .. }
         | Measure::Rate { .. }
-        | Measure::Points => value,
+        | Measure::Points
+        | Measure::Bps => value,
     })
 }
 
@@ -515,6 +524,36 @@ pub fn format_signed_number(value: Option<f64>, places: u8, locale: Locale) -> S
         || NO_VALUE.to_owned(),
         |value| fixed(value, usize::from(places), true, locale),
     )
+}
+
+/// Formats a signed basis-point value at `places` decimal places (`0..=100`) with its semantic
+/// [`Direction`] and no directional triangle mark: `12.5` at 1 place is `+12.5 bp`
+/// ([`Direction::Up`]), `-4.0` is `−4.0 bp` ([`Direction::Down`]), and a value that rounds to zero
+/// is `0.0 bp` ([`Direction::Flat`]). Missing or non-finite values return `direction: None` and
+/// [`NO_VALUE`].
+#[must_use]
+pub fn format_signed_bps(value: Option<f64>, places: u8, locale: Locale) -> Delta {
+    assert!(places <= 100, "Bps places must be in 0..=100, got {places}");
+    let Some(v) = value.filter(|v| v.is_finite()) else {
+        return Delta {
+            direction: None,
+            text: NO_VALUE.to_owned(),
+        };
+    };
+    let places = usize::from(places);
+    let rounded = to_fixed_number(v.abs(), places);
+    let direction = if rounded == 0.0 {
+        Direction::Flat
+    } else if v > 0.0 {
+        Direction::Up
+    } else {
+        Direction::Down
+    };
+    let text = format!("{}{}", fixed(v, places, true, locale), labels(locale).bps);
+    Delta {
+        direction: Some(direction),
+        text,
+    }
 }
 
 /// Formats the difference `current - previous` of two figures of the same [`Measure`]
