@@ -413,8 +413,8 @@ impl<'a> Doc<'a> {
         }
     }
 
-    /// The finished, self-contained document `height` tall.
-    /// The document of the body drawn down to `height`, the snapshot's source line under it when it names one.
+    /// The finished, self-contained document: the body drawn down to `height`, then the snapshot's source line when
+    /// it names one.
     pub(super) fn finish(mut self, mut height: f64, label: &str) -> String {
         if let Some(source) = self.ink.source.as_deref() {
             let (top, width, muted) = (height + GAP, self.width, self.ink.muted.clone());
