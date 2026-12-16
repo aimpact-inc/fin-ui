@@ -250,6 +250,16 @@ fn format_volume_with_unit(value: f64, unit_label: &str, locale: Locale) -> Stri
     }
 }
 
+/// Latest finite price (or yield) across every observation. The plotted series is downsampled,
+/// so reading it could drop a recent quote that sits between two sampled indices.
+fn latest_quote(snapshot: &BondPriceYieldSnapshot, price: bool) -> Option<f64> {
+    snapshot
+        .points
+        .iter()
+        .rev()
+        .find_map(|p| if price { p.price } else { p.yield_percent }.filter(|v| v.is_finite()))
+}
+
 fn signed_text_direction(text: &str) -> Direction {
     if text.starts_with('+') {
         Direction::Up
@@ -703,7 +713,7 @@ pub fn BondPriceYieldChart(
                     });
                 }
 
-                let latest = active.iter().rev().flatten().next().copied();
+                let latest = latest_quote(s, show_price);
                 let latest_readout = latest.map(|last| {
                     if show_price {
                         let price_str = bond_price_text(Some(last), locale);
@@ -1781,6 +1791,7 @@ pub fn YieldTenorScatter(props: YieldTenorScatterProps, _cx: Scope<NoEvent>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cards::bonds::spec::BondPriceYieldPoint;
 
     #[test]
     fn unproject_is_inverse_of_project_right_to_left() {
@@ -1949,6 +1960,30 @@ mod tests {
         assert_eq!(stats.max_yield, 7.2);
         assert_eq!(stats.min_tenor, 2.0);
         assert_eq!(stats.max_tenor, 10.0);
+    }
+
+    #[test]
+    fn latest_quote_reads_observations_the_plot_downsamples_away() {
+        let mut points: Vec<BondPriceYieldPoint> = (0..1_000)
+            .map(|_| BondPriceYieldPoint {
+                price: Some(100.0),
+                yield_percent: Some(4.0),
+                ..BondPriceYieldPoint::default()
+            })
+            .collect();
+        points[998].price = Some(101.0);
+        points[998].yield_percent = Some(3.9);
+        points[999].price = None;
+        points[999].yield_percent = Some(f64::NAN);
+        assert!(!downsample_indices(points.len(), MAX_PLOT_POINTS).contains(&998));
+        let snapshot = BondPriceYieldSnapshot {
+            intraday: true,
+            prev_close: Some(100.0),
+            points,
+            ..BondPriceYieldSnapshot::default()
+        };
+        assert_eq!(latest_quote(&snapshot, true), Some(101.0));
+        assert_eq!(latest_quote(&snapshot, false), Some(3.9));
     }
 
     #[test]
