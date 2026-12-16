@@ -1,4 +1,5 @@
-import { mount, Scroll, Text, View, type JSX } from "nsh";
+import { mount, Scroll, setTheme, signal, Text, View, type JSX } from "nsh";
+import { Button } from "nsh/base";
 import type {
   CryptoQuoteSnapshot, KLinePaneSpec, Locale, MarginSummarySnapshot, PerformanceSnapshot, PositionSnapshot, RegimeSnapshot,
   SankeyLinkSpec, SankeyNodeSpec, SignalSnapshot,
@@ -16,12 +17,45 @@ import { FundingDistribution, FundingMatrix, FundingRate } from "fin-ui";
 import type { LiquidationLevels, OrderBookSnapshot } from "fin-ui";
 import { DepthChart } from "fin-ui";
 import type { ChipDistributionSnapshot, KLineMarker } from "fin-ui";
-import { ChipDistribution, OrderBook, countText } from "fin-ui";
+import { ChipDistribution, OrderBook, chartPalette, countText, type ChartPaletteName } from "fin-ui";
+import manifest from "./nsh.json";
 import { FIXTURES } from "./fixtures";
 import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
 const locale = "zh-Hans" as Locale;
+
+// fin-ui's chart palettes laid over the gallery's own theme, which keeps its primary, surfaces and price colors.
+const PALETTES: [ChartPaletteName, string][] = [
+  ["starlight", "星光黄"],
+  ["violet_teal", "紫青"],
+  ["violet_blue", "紫蓝"],
+  ["slate", "石板"],
+];
+const palette = signal<ChartPaletteName>("starlight");
+function applyPalette(name: ChartPaletteName) {
+  const { theme, light, dark } = manifest.theme.cssVars;
+  const colors = chartPalette(name);
+  setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
+  palette.set(name);
+}
+applyPalette("starlight");
+
+function PalettePicker() {
+  return (
+    <View class="flex-row flex-wrap gap-2">
+      {PALETTES.map(([name, label]) => (
+        <Button
+          class="rounded-md border border-border px-3 py-1.5 selected:border-primary selected:bg-primary/10"
+          selected={palette() === name}
+          onPress={() => applyPalette(name)}
+        >
+          <Text class="text-sm text-foreground">{label}</Text>
+        </Button>
+      ))}
+    </View>
+  );
+}
 
 /** The frame an app puts around a widget body: its title and the data's date. */
 function Frame(props: { title: string; asOf?: string; children?: JSX.Element }) {
@@ -319,6 +353,7 @@ function App() {
     <Scroll class="flex-1 bg-background">
       <View class="gap-4 p-6">
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
+        <PalettePicker />
         <Frame title="股价" asOf={fx("w05").snapshot.asOf}>
           <PriceChart snapshot={{ ...fx("w05").snapshot, adjustmentBasis: "forward" }} locale={locale} />
         </Frame>

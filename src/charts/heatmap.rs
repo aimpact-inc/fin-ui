@@ -1,10 +1,11 @@
 //! `<Heatmap rows={…} columns={…} values={…} />`: a matrix read by color, such as return correlation between assets
 //! or funding rate by asset and venue. The math is [`crate::core::layout::heatmap`]; this view paints it.
 //!
-//! A diverging scale (the default) shades values below its center in `chart-3` and above it in `chart-4`; a
-//! sequential scale shades in `chart-3` alone. Both are data colors read from the app's tokens: an interactive color
-//! such as `primary` does not belong on a chart, and neither do the price colors, since a cell is not a rise or a
-//! fall. Each fill is the token blended over the `card` surface in steps, so the legend's swatches are exactly the
+//! A diverging scale (the default) shades values below its center in `heat-low` and above it in `heat-high`; a
+//! sequential scale shades in `heat-low` alone. Both are data colors read from the app's tokens, kept apart from the
+//! `chart-*` series colors so a palette can pick fills that would be too pale for a line: an interactive color such as
+//! `primary` does not belong on a chart, and neither do the price colors, since a cell is not a rise or a fall. A theme
+//! without them gets a notice that names them in place of the grid. Each fill is the token blended over the `card` surface in steps, so the legend's swatches are exactly the
 //! cells' colors, and each cell's text is black or white, whichever contrasts more with its fill, in light and dark
 //! alike. The value stays printed in every cell, so color is never the only cue.
 //!
@@ -24,9 +25,9 @@ use crate::core::layout::heatmap::{
 };
 
 /// The token a diverging scale shades values below its center with, and a sequential scale every value.
-const LOW_TOKEN: &str = "chart-3";
+const LOW_TOKEN: &str = "heat-low";
 /// The token a diverging scale shades values above its center with.
-const HIGH_TOKEN: &str = "chart-4";
+const HIGH_TOKEN: &str = "heat-high";
 /// The surface the fills are blended over.
 const SURFACE_TOKEN: &str = "card";
 
@@ -133,26 +134,43 @@ fn ink(ink: HeatInk) -> Hsla {
 /// The colors the shades are made of, from the app's tokens.
 #[derive(Clone, Copy)]
 struct Palette {
-    low: Option<AdaptiveColor>,
-    high: Option<AdaptiveColor>,
-    surface: Option<AdaptiveColor>,
+    low: AdaptiveColor,
+    high: AdaptiveColor,
+    surface: AdaptiveColor,
 }
 
 impl Palette {
-    fn read(kind: HeatScaleKind) -> Self {
+    /// The scale's colors, or the names of the tokens the app's theme lacks.
+    fn read(kind: HeatScaleKind) -> Result<Self, Vec<&'static str>> {
         let t = tokens();
-        Self {
-            low: t.color(LOW_TOKEN),
-            high: t.color(match kind {
-                HeatScaleKind::Diverging => HIGH_TOKEN,
-                HeatScaleKind::Sequential => LOW_TOKEN,
-            }),
-            surface: t.color(SURFACE_TOKEN),
+        let high_token = match kind {
+            HeatScaleKind::Diverging => HIGH_TOKEN,
+            HeatScaleKind::Sequential => LOW_TOKEN,
+        };
+        match (
+            t.color(LOW_TOKEN),
+            t.color(high_token),
+            t.color(SURFACE_TOKEN),
+        ) {
+            (Some(low), Some(high), Some(surface)) => Ok(Self { low, high, surface }),
+            (low, high, surface) => {
+                let mut missing = Vec::new();
+                for (token, found) in [
+                    (LOW_TOKEN, low),
+                    (high_token, high),
+                    (SURFACE_TOKEN, surface),
+                ] {
+                    if found.is_none() && !missing.contains(&token) {
+                        missing.push(token);
+                    }
+                }
+                Err(missing)
+            }
         }
     }
 
-    /// A shade's opaque fill and the ink on it, per appearance; `None` for no fill (level 0, or a token the app does
-    /// not define), where the text keeps the foreground color.
+    /// A shade's opaque fill and the ink on it, per appearance; `None` for level 0, which has no fill and keeps the
+    /// foreground color.
     fn paint(self, shade: HeatShade) -> Option<(AdaptiveColor, AdaptiveColor)> {
         if shade.level == 0 {
             return None;
@@ -160,8 +178,8 @@ impl Palette {
         let hue = match shade.side {
             HeatSide::Low => self.low,
             HeatSide::High => self.high,
-        }?;
-        let surface = self.surface?;
+        };
+        let surface = self.surface;
         let alpha = shade.alpha();
         let one = |hue: Hsla, surface: Hsla| {
             let fill = blend(rgb(hue), rgb(surface), alpha);
@@ -286,7 +304,18 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
         HeatScaleKind::Sequential => HeatScale::sequential(grid),
     }
     .ok();
-    let palette = Palette::read(kind);
+    let palette = match Palette::read(kind) {
+        Ok(palette) => palette,
+        Err(missing) => {
+            return view().child(
+                text(format!(
+                    "Heatmap needs the theme tokens {}",
+                    missing.join(", ")
+                ))
+                .app_class(cls("text-xs text-destructive")),
+            );
+        }
+    };
     let words = labels(locale);
     let spoken = |shown: &str| {
         locale

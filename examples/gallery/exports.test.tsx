@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
 import {
+  chartPalette,
   countText,
   currencyText,
   figureValue,
@@ -129,4 +130,12 @@ test("renderChartSvg draws the charts and cards as self-contained SVG and throws
   expect(() =>
     renderChartSvg(FIXTURES["w05"]! as FinanceItem, { locale: "en", palette: { chart: ["#111"] } }),
   ).toThrow();
+});
+
+test("chart palettes are token maps for setTheme", () => {
+  const starlight = chartPalette("starlight");
+  expect(Object.keys(starlight.light)).toEqual(["chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "heat-low", "heat-high"]);
+  expect(Object.keys(starlight.dark)).toEqual(Object.keys(starlight.light));
+  expect(starlight.light["heat-high"]).toBe("#f2b705");
+  expect(chartPalette("slate").dark["chart-1"]).toBe("#8fb0ff");
 });

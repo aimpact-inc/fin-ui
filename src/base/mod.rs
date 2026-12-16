@@ -2,7 +2,8 @@
 //!
 //! They style with the app's own theme, by name: shadcn's tokens (`bg-card`, `text-muted-foreground`, `border-border`)
 //! and the finance pair `price-up` / `price-down` (rise green, fall red; [`PriceConvention::RedUp`] swaps them). The
-//! classes resolve against the app's `nsh.json` at run time, so fin-ui ships no colors of its own.
+//! classes resolve against the app's `nsh.json` at run time. Data colors are `chart-1` to `chart-5` and `heat-low` /
+//! `heat-high`; fin-ui offers palettes of them in [`ChartPaletteName`] for an app to lay over its theme.
 //!
 //! The generic looks (card, badge, segmented) come from one place, `look`: fin-ui's own classes, or nsh-design's
 //! recipes with the `nsh-design` feature. Everything that carries a financial meaning stays here either way.
@@ -16,6 +17,7 @@ mod delta;
 mod locale;
 mod look;
 mod missing;
+mod palette;
 mod segmented;
 mod table;
 mod weight_bar;
@@ -32,6 +34,7 @@ pub use cue::info_cue;
 pub use delta::{delta, direction_class};
 pub use locale::{Locale, PriceConvention};
 pub use missing::{MISSING_VALUE_TEST_ID, missing_value};
+pub use palette::{CHART_TOKENS, ChartColors, ChartPaletteName, PaletteColors};
 pub use segmented::segmented;
 pub use table::{Align, Cell, Column, table};
 pub use weight_bar::{share_bar, stacked_bar};

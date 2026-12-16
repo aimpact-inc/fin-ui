@@ -138,10 +138,29 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+## Chart palettes
+
+Charts read their colors from the app's theme by name: `chart-1` to `chart-5` for series and lines, and `heat-low` /
+`heat-high` for heatmap fills. A `Heatmap` in a theme without the two heat tokens shows a notice that names them
+instead of its grid. `chartPalette(name)` returns a built-in set of all seven as a `{ light, dark }` token map:
+`starlight` (blue series, blue to starlight-yellow heatmaps; the default), `violet_teal`, `violet_blue` and `slate`.
+In each palette, every series color reaches 4.5:1 on a white or `#222221` card. Lay a palette over the app's own
+tokens and pass the result to `setTheme`; the app keeps its primary, surfaces and price colors.
+
+```tsx
+import { setTheme } from "nsh";
+import { chartPalette } from "fin-ui";
+import manifest from "./nsh.json";
+
+const { theme, light, dark } = manifest.theme.cssVars;
+const colors = chartPalette("starlight");
+setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
+```
+
 ## Gallery
 
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
-names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
+names plus `price-up` / `price-down`), with a picker for the chart palettes. Run it with `nsh run examples/gallery`.
 
 Run `nsh run examples/gallery/KLine.tsx` for a full-window chart. On iOS and Android, `KLine` shows
 crosshair, zoom and reset controls below the plot or beside it in a wide landscape layout. The controls
