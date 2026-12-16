@@ -268,7 +268,7 @@ fn act_act_year_fraction(start: BondDate, end: BondDate) -> f64 {
         day: 1,
     };
     let start_part = BondDate::days_between(start, next_jan1) as f64 / year_basis(start.year);
-    let full_years = f64::from(end.year - start.year - 1);
+    let full_years = (i64::from(end.year) - i64::from(start.year) - 1) as f64;
     let end_part = BondDate::days_between(end_jan1, end) as f64 / year_basis(end.year);
     start_part + full_years + end_part
 }

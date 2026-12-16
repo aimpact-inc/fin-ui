@@ -73,8 +73,8 @@ pub fn is_cell_populated(cell: &CreditHeatmapCell) -> bool {
 /// Tightening (`bps < 0`) is favorable for bond prices and widening (`bps > 0`) is adverse:
 /// - Under [`PriceConvention::GreenUp`], tightening shades in green (`price-up`) and severe
 ///   widening in red (`price-down`), with amber (`warning`) for mild widening and muted for flat.
-/// - Under [`PriceConvention::RedUp`], tightening shades in cool blue (`chart-3`) while widening
-///   progresses from amber (`warning`) to red (`price-down`).
+/// - Under [`PriceConvention::RedUp`], the directional tokens swap so tightening shades in red
+///   (`price-down`) and severe widening in green (`price-up`), matching `direction_class`.
 /// - Missing cells (`None`) receive a dimmed muted surface and muted ink.
 #[must_use]
 pub const fn band_classes(
@@ -84,11 +84,16 @@ pub const fn band_classes(
     match (band, convention) {
         (Some(BpsBand::DeepTight), PriceConvention::GreenUp) => ("bg-price-up/20", "text-price-up"),
         (Some(BpsBand::Tight), PriceConvention::GreenUp) => ("bg-price-up/10", "text-price-up"),
-        (Some(BpsBand::DeepTight), PriceConvention::RedUp) => ("bg-chart-3/25", "text-chart-3"),
-        (Some(BpsBand::Tight), PriceConvention::RedUp) => ("bg-chart-3/10", "text-chart-3"),
+        (Some(BpsBand::DeepWide), PriceConvention::GreenUp) => {
+            ("bg-price-down/20", "text-price-down")
+        }
+        (Some(BpsBand::DeepTight), PriceConvention::RedUp) => {
+            ("bg-price-down/20", "text-price-down")
+        }
+        (Some(BpsBand::Tight), PriceConvention::RedUp) => ("bg-price-down/10", "text-price-down"),
+        (Some(BpsBand::DeepWide), PriceConvention::RedUp) => ("bg-price-up/20", "text-price-up"),
         (Some(BpsBand::Flat), _) => ("bg-muted", "text-foreground"),
         (Some(BpsBand::Wide), _) => ("bg-warning/20", "text-warning"),
-        (Some(BpsBand::DeepWide), _) => ("bg-price-down/20", "text-price-down"),
         (None, _) => ("bg-muted/40", "text-muted-foreground"),
     }
 }
@@ -480,14 +485,14 @@ mod tests {
             assert!(pairs.iter().all(|p| p.0 != empty.0));
         }
 
-        // Tightening palette respects price convention.
+        // Tightening and severe widening swap cleanly under GreenUp vs RedUp.
         assert_eq!(
             band_classes(Some(BpsBand::DeepTight), PriceConvention::GreenUp),
             ("bg-price-up/20", "text-price-up")
         );
         assert_eq!(
             band_classes(Some(BpsBand::DeepTight), PriceConvention::RedUp),
-            ("bg-chart-3/25", "text-chart-3")
+            ("bg-price-down/20", "text-price-down")
         );
         assert_eq!(
             band_classes(Some(BpsBand::DeepWide), PriceConvention::GreenUp),
@@ -495,7 +500,7 @@ mod tests {
         );
         assert_eq!(
             band_classes(Some(BpsBand::DeepWide), PriceConvention::RedUp),
-            ("bg-price-down/20", "text-price-down")
+            ("bg-price-up/20", "text-price-up")
         );
     }
 

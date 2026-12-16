@@ -707,8 +707,11 @@ pub fn BondPriceYieldChart(
                 let latest_readout = latest.map(|last| {
                     if show_price {
                         let price_str = bond_price_text(Some(last), locale);
-                        let delta_view = prev_close.map(|prev| {
+                        let delta_view = prev_close.and_then(|prev| {
                             let diff = last - prev;
+                            if !diff.is_finite() {
+                                return None;
+                            }
                             let diff_str = format_fixed(Some(diff), 3, true, locale.format());
                             let dir = signed_text_direction(&diff_str);
                             let ink = direction_class(Some(dir), convention);
@@ -724,7 +727,10 @@ pub fn BondPriceYieldChart(
                                 }
                                 None => diff_str,
                             };
-                            text(summary).app_class(owned(format!("text-xs tabular-nums {ink}")))
+                            Some(
+                                text(summary)
+                                    .app_class(owned(format!("text-xs tabular-nums {ink}"))),
+                            )
                         });
                         view()
                             .app_class(cls("flex-row items-baseline gap-2"))

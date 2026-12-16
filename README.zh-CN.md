@@ -2,11 +2,12 @@
 
 [English](README.md) | 简体中文
 
-面向 [Native Shell (NSH)](https://github.com/huacnlee) 应用的金融组件，在桌面和移动端由 Rust 绘制和驱动。fin-ui 覆盖三类金融工作：
+面向 [Native Shell (NSH)](https://github.com/huacnlee) 应用的金融组件，在桌面和移动端由 Rust 绘制和驱动。fin-ui 覆盖四类金融工作：
 
 - **投研**：K 线图、财务报表、估值带，数字按分析师的阅读习惯格式化。
 - **资产管理**：资产配置、持仓、收益、回撤和归因。
 - **量化**：收益统计、风险指标、因子暴露、相关性和分布视图。
+- **固定收益**：债券行情、报价簿、信用利差热力图、到期分布、收益率曲线、信用事件，以及基于纯 Rust `core::bonds` 计算的价格/收益率计算器。
 
 `src/core` 是不依赖 NSH 的纯 Rust，所有计算都用 `cargo test` 测试。`base`、`charts` 和 `cards` 是建在它之上的 NSH 组件。
 
@@ -117,6 +118,8 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 ## Gallery
 
 `examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件。用 `nsh run examples/gallery` 运行。
+
+运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
 
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 

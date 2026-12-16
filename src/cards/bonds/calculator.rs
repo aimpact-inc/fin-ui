@@ -757,7 +757,7 @@ pub fn BondCalculator(props: BondCalculatorProps, _cx: Scope<NoEvent>) -> impl I
                                     .filter(|base| base.is_finite())
                                     .and_then(|base| {
                                         let diff = val.clean_price - base;
-                                        (diff.abs() >= 0.0005).then(|| {
+                                        (diff.is_finite() && diff.abs() >= 0.0005).then(|| {
                                             let dir = if diff > 0.0 {
                                                 Direction::Up
                                             } else {
