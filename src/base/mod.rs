@@ -13,6 +13,7 @@ mod badge;
 mod card;
 mod cue;
 mod delta;
+mod frozen_table;
 mod locale;
 mod look;
 mod missing;
@@ -30,6 +31,10 @@ pub use badge::{Tone, badge};
 pub use card::{card, footnote};
 pub use cue::info_cue;
 pub use delta::{delta, direction_class};
+pub use frozen_table::{
+    FrozenCell, FrozenCellTone, FrozenColumn, FrozenQuoteTable, FrozenQuoteTableProps, FrozenRow,
+    FrozenSortDirection, FrozenTableSnapshot, next_frozen_sort, order_frozen_rows,
+};
 pub use locale::{Locale, PriceConvention};
 pub use missing::{MISSING_VALUE_TEST_ID, missing_value};
 pub use segmented::segmented;

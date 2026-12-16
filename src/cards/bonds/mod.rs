@@ -2,8 +2,20 @@
 //! terms, OTC quote book, calculator, analytical matrices/charts, credit events, primary-market
 //! pipelines, league tables, rankings, newsflash, and unusual-move monitors.
 
+pub mod calculator;
+pub mod credit_events;
+pub mod credit_heatmap;
+pub mod dealer_quotes;
 pub mod labels;
+pub mod newsflash;
+pub mod peer_rank;
+pub mod pricing_matrix;
+pub mod quote;
+pub mod quote_book;
+pub mod rating_changes;
+pub mod risk;
 pub mod spec;
+pub mod terms;
 
 use nsh_core::prelude::*;
 

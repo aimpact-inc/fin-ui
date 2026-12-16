@@ -88,11 +88,39 @@ pub use crate::charts::depth::{DepthChart, DepthChartProps};
 // Order book ladder, chip distribution (#25).
 pub use crate::cards::order_book::{OrderBook, OrderBookProps};
 pub use crate::charts::chips::{ChipDistribution, ChipDistributionProps};
+// Frozen-column sortable quote table & fixed-income / bonds vertical.
+pub use crate::base::{FrozenQuoteTable, FrozenQuoteTableProps};
+pub use crate::cards::bonds::calculator::{BondCalculator, BondCalculatorProps};
+pub use crate::cards::bonds::credit_events::{
+    BondOfferCard, BondOfferCardProps, DefaultBondCard, DefaultBondCardProps, LeagueTable,
+    LeagueTableProps, NewIssueCard, NewIssueCardProps,
+};
+pub use crate::cards::bonds::credit_heatmap::{CreditHeatmap, CreditHeatmapProps};
+pub use crate::cards::bonds::dealer_quotes::{DealerQuoteCard, DealerQuoteCardProps};
+pub use crate::cards::bonds::newsflash::{
+    MarketTickerStrip, MarketTickerStripProps, NewsflashTimeline, NewsflashTimelineProps,
+    UnusualMoveFeed, UnusualMoveFeedProps,
+};
+pub use crate::cards::bonds::peer_rank::{
+    PeerRankBars, PeerRankBarsProps, RatingDistributionBar, RatingDistributionBarProps,
+};
+pub use crate::cards::bonds::pricing_matrix::{NewIssuePricingMatrix, NewIssuePricingMatrixProps};
+pub use crate::cards::bonds::quote::{BondQuoteHeader, BondQuoteHeaderProps};
+pub use crate::cards::bonds::quote_book::{BondQuoteBook, BondQuoteBookProps};
+pub use crate::cards::bonds::rating_changes::{RatingChangesTable, RatingChangesTableProps};
+pub use crate::cards::bonds::risk::{BondRiskPanel, BondRiskPanelProps};
+pub use crate::cards::bonds::terms::{BondTermsCard, BondTermsCardProps};
+pub use crate::charts::bonds::{
+    BondCurveCompare, BondCurveCompareProps, BondPriceYieldChart, BondPriceYieldChartProps,
+    MaturityWall, MaturityWallProps, StackedBarLineChart, StackedBarLineChartProps,
+    YieldTenorScatter, YieldTenorScatterProps,
+};
 
 /// The crate's set: what TSX imports from `fin-ui`.
 #[native_module("fin-ui")]
 fn native(registry: &mut Registry) {
     registry.register::<AsOf>();
+    registry.register::<FrozenQuoteTable>();
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
     registry.register::<MetricCompareCard>();
@@ -176,4 +204,29 @@ fn native(registry: &mut Registry) {
     // Order book ladder, chip distribution (#25).
     registry.register::<OrderBook>();
     registry.register::<ChipDistribution>();
+
+    // Fixed income / bonds.
+    registry.register::<BondQuoteHeader>();
+    registry.register::<DealerQuoteCard>();
+    registry.register::<BondRiskPanel>();
+    registry.register::<BondTermsCard>();
+    registry.register::<BondQuoteBook>();
+    registry.register::<BondCalculator>();
+    registry.register::<CreditHeatmap>();
+    registry.register::<NewIssuePricingMatrix>();
+    registry.register::<BondPriceYieldChart>();
+    registry.register::<MaturityWall>();
+    registry.register::<StackedBarLineChart>();
+    registry.register::<BondCurveCompare>();
+    registry.register::<YieldTenorScatter>();
+    registry.register::<RatingChangesTable>();
+    registry.register::<DefaultBondCard>();
+    registry.register::<NewIssueCard>();
+    registry.register::<BondOfferCard>();
+    registry.register::<LeagueTable>();
+    registry.register::<PeerRankBars>();
+    registry.register::<RatingDistributionBar>();
+    registry.register::<NewsflashTimeline>();
+    registry.register::<UnusualMoveFeed>();
+    registry.register::<MarketTickerStrip>();
 }
