@@ -403,7 +403,8 @@ impl BondTerms {
     /// # Errors
     ///
     /// - [`BondError::InvalidTerms`] when `face_value <= 0`, `coupon_rate_percent < 0`, inputs are
-    ///   non-finite, or either date is not a valid calendar date.
+    ///   non-finite, either date is not a valid calendar date, or `end_of_month` is set while
+    ///   `maturity` is not the last day of its month.
     /// - [`BondError::NonPositiveTime`] when `settlement` is not before `maturity`, or when 30/360
     ///   counts no time left (settlement on the 30th for a coupon on the 31st of the last period).
     pub fn from_dates(
@@ -421,6 +422,8 @@ impl BondTerms {
             || coupon_rate_percent < 0.0
             || !settlement.is_valid()
             || !maturity.is_valid()
+            || (end_of_month
+                && maturity.day != BondDate::days_in_month(maturity.year, maturity.month))
         {
             return Err(BondError::InvalidTerms);
         }

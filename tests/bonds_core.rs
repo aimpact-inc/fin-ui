@@ -648,6 +648,20 @@ fn dated_terms_follow_calendar_coupon_dates() {
         1e-12,
         "end-of-month accrued",
     );
+    // The flag needs a month-end maturity: 2027-06-15 would otherwise pay its last coupon on
+    // 2027-06-30.
+    assert_eq!(
+        BondTerms::from_dates(
+            100_000.0,
+            6.0,
+            BondDate::parse("2027-01-10").unwrap(),
+            BondDate::parse("2027-06-15").unwrap(),
+            Compounding::SemiAnnual,
+            DayCount::ActAct,
+            true,
+        ),
+        Err(BondError::InvalidTerms)
+    );
     // Paying on the 30th, 2026-12-30 is a coupon date.
     let on_30th = at_zero_yield("2026-12-30", "2027-06-30", DayCount::ActAct, false);
     assert_abs_close(on_30th.accrued_interest, 0.0, 1e-12, "30th accrued");

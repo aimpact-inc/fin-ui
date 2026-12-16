@@ -247,11 +247,17 @@ const fn error_detail(err: BondError, locale: Locale) -> &'static str {
         (BondError::ConvergenceFailed, Locale::ZhHk) => "當前淨價無法求解孳息率",
 
         (BondError::InvalidTerms, Locale::En) => {
-            "Check date format (YYYY-MM-DD), coupon, or face value"
+            "Check date format (YYYY-MM-DD), coupon, or face value; an end-of-month bond must mature on a month's last day"
         }
-        (BondError::InvalidTerms, Locale::ZhHans) => "请检查日期格式（YYYY-MM-DD）、息票率或面值",
-        (BondError::InvalidTerms, Locale::ZhHant) => "請檢查日期格式（YYYY-MM-DD）、票面利率或面額",
-        (BondError::InvalidTerms, Locale::ZhHk) => "請檢查日期格式（YYYY-MM-DD）、票息率或面值",
+        (BondError::InvalidTerms, Locale::ZhHans) => {
+            "请检查日期格式（YYYY-MM-DD）、息票率或面值；月末付息债券的到期日须为月末"
+        }
+        (BondError::InvalidTerms, Locale::ZhHant) => {
+            "請檢查日期格式（YYYY-MM-DD）、票面利率或面額；月底付息債券的到期日須為月底"
+        }
+        (BondError::InvalidTerms, Locale::ZhHk) => {
+            "請檢查日期格式（YYYY-MM-DD）、票息率或面值；月底付息債券的到期日須為月底"
+        }
     }
 }
 
@@ -999,6 +1005,23 @@ mod tests {
             },
         );
         assert_eq!(at_maturity.valuation, Err(BondError::NonPositiveTime));
+
+        // An end-of-month bond cannot mature mid-month (2031-06-15).
+        let mut mid_month = sample_snapshot();
+        mid_month.end_of_month = Some(true);
+        let mid_month = compute_calculator(
+            &mid_month,
+            CalculatorInputs {
+                mode: CalculatorMode::ByYield,
+                price: 100.0,
+                yield_percent: 4.5,
+                face_value: 200_000.0,
+                day_offset: 0,
+                day_count: BondDayCount::Act365,
+                compounding: BondCompounding::SemiAnnual,
+            },
+        );
+        assert_eq!(mid_month.valuation, Err(BondError::InvalidTerms));
 
         let mut bad_date = sample_snapshot();
         bad_date.settlement_date = "not-a-date".into();

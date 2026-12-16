@@ -262,8 +262,8 @@ pub struct BondCalculatorSnapshot {
     pub day_count: Option<BondDayCount>,
     #[prop(skip_none)]
     pub compounding: Option<BondCompounding>,
-    /// Coupons fall on the last day of each month; otherwise they keep the maturity's day of
-    /// month. Absent means `false`.
+    /// Coupons fall on the last day of each month, which needs a month-end `maturity_date`;
+    /// otherwise they keep the maturity's day of month. Absent means `false`.
     #[prop(skip_none)]
     pub end_of_month: Option<bool>,
 }
