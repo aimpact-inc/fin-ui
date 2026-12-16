@@ -82,7 +82,7 @@ gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = "0.6"
+fin-ui-catalog = "0.7"
 gen-ui-nsh = "0.5.1"
 ```
 
@@ -115,15 +115,37 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+## 图表配色
+
+图表按名称从应用主题读取颜色：序列和线条用 `chart-1` 到 `chart-5`，热力图填色用 `heat-low` / `heat-high`。主题里缺少这两个热力图 token 时，`Heatmap` 会显示一行提示，写明缺哪个 token，不画表格。`chartPalette(name)` 返回一组内置的七个颜色，格式是 `{ light, dark }` token 表：`starlight`（蓝色序列，热力图从蓝到星光黄，默认）、`violet_teal`、`violet_blue` 和 `slate`。每组的序列色在白色或 `#222221` 卡片上对比度都至少 4.5:1。把配色叠在应用自己的 token 上，再传给 `setTheme`；主色、底色和涨跌色仍由应用决定。
+
+```tsx
+import { setTheme } from "nsh";
+import { chartPalette } from "fin-ui";
+import manifest from "./nsh.json";
+
+const { theme, light, dark } = manifest.theme.cssVars;
+const colors = chartPalette("starlight");
+setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
+```
+
 ## Gallery
 
-`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件。用 `nsh run examples/gallery` 运行。
+`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件，并可切换图表配色。用 `nsh run examples/gallery` 运行。
 
 运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
 
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 
 点十字线查看收盘价，拖动图表查看其他交易日。锁定十字线后，缩放以它为中心。旋转屏幕会在柱间距允许的范围内保留相对缩放比例。重置会清除十字线，回到最新一段行情。安全区留白由外层视图处理。
+
+## 静态投影
+
+`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 13 个 catalog 组件中的 12 个：六种图表和六种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`）。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。
+
+卡片画全：`event_timeline` 写出所有事件，而不是屏幕上的前三条；工具留空的数值保持留空，并在下方写出原因，因为纸面上没有可以点开的提示。在 `palette` 里传入应用的 token（`foreground`、`mutedForeground`、`border`、`muted`、`chart`、`priceUp`、`priceDown`）；SVG 内嵌在定义了 CSS 变量的页面里时，也可以直接传 CSS 变量。空列表（没有事件、没有异动）会抛错：这时只打印数据表的空状态文案。
+
+`packages/fin-ui-static`（`@aimpact-inc/fin-ui-static`）把同一套投影提供给不运行 NSH 的应用：这份代码编译成的 WebAssembly 模块（没有任何导入），加一个小的加载器。详见它的 README。
 
 ## JS/TS 契约包
 

@@ -5,6 +5,7 @@ import {
   SentimentTag, Sparkline, Treemap, Waterfall, WeightBar,
 } from "fin-ui";
 import { researchFixtures } from "./research-fixtures";
+import "./palette";
 
 /** The research cards and the more charts. Change `locale` to see the others. */
 const locale = "zh-Hans" as Locale;

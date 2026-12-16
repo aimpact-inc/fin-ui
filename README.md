@@ -83,7 +83,7 @@ carries the components alone and does not depend on gen-ui. The tags up to `v0.5
 A Rust app registers the `fin-ui-catalog` crate (`catalog/rust`) with `gen-ui-nsh`, without JS:
 
 ```toml
-fin-ui-catalog = "0.6"
+fin-ui-catalog = "0.7"
 gen-ui-nsh = "0.5.1"
 ```
 
@@ -139,10 +139,29 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+## Chart palettes
+
+Charts read their colors from the app's theme by name: `chart-1` to `chart-5` for series and lines, and `heat-low` /
+`heat-high` for heatmap fills. A `Heatmap` in a theme without the two heat tokens shows a notice that names them
+instead of its grid. `chartPalette(name)` returns a built-in set of all seven as a `{ light, dark }` token map:
+`starlight` (blue series, blue to starlight-yellow heatmaps; the default), `violet_teal`, `violet_blue` and `slate`.
+In each palette, every series color reaches 4.5:1 on a white or `#222221` card. Lay a palette over the app's own
+tokens and pass the result to `setTheme`; the app keeps its primary, surfaces and price colors.
+
+```tsx
+import { setTheme } from "nsh";
+import { chartPalette } from "fin-ui";
+import manifest from "./nsh.json";
+
+const { theme, light, dark } = manifest.theme.cssVars;
+const colors = chartPalette("starlight");
+setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
+```
+
 ## Gallery
 
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
-names plus `price-up` / `price-down`). Run it with `nsh run examples/gallery`.
+names plus `price-up` / `price-down`), with a picker for the chart palettes. Run it with `nsh run examples/gallery`.
 
 Run `nsh run examples/gallery/Bonds.tsx` for the fixed-income and bonds gallery (bond cards, dual-axis price/yield and
 curve charts, credit spread matrices, interactive calculator and frozen-column quote table).
@@ -155,6 +174,24 @@ hide when the container is too small for 48-point targets. Set `tools={false}` t
 Press the crosshair to inspect a close, then drag the chart to read another session. Zoom centers on the
 pin when present. Rotating keeps the zoom relative to the chart width, within the bar-spacing limits.
 Reset clears the pin and returns to the latest sessions. The embedding view owns safe-area padding.
+
+## Static projection
+
+`renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
+self-contained SVG: literal colors, no classes, no `id`s, every text escaped. Use it where NSH does not run or cannot
+capture what a canvas paints: print documents, shared report pages, email. It covers twelve of the thirteen catalog
+components, the six charts and the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`,
+`event_timeline`, `valuation_sensitivity`). `metric_table` is a table on screen too, so its projection is its
+`financeTables`, the Data table every component has.
+
+A card is drawn whole: `event_timeline` writes every event, not the screen's first three, and a figure the tool left
+blank stays blank with its reason written under it, since paper has no cue to press. Pass the app's tokens in
+`palette` (`foreground`, `mutedForeground`, `border`, `muted`, `chart`, `priceUp`, `priceDown`); CSS variables work
+when the SVG is inlined in a page that defines them. An empty list (no events, no movers) throws: print the Data
+table's empty message instead.
+
+`packages/fin-ui-static` (`@aimpact-inc/fin-ui-static`) ships the same projection to apps that do not run NSH: this
+code compiled to a WebAssembly module with no imports, and a small loader. See its README.
 
 ## JS/TS contract package
 

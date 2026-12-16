@@ -18,6 +18,7 @@ import { DepthChart } from "fin-ui";
 import type { ChipDistributionSnapshot, KLineMarker } from "fin-ui";
 import { ChipDistribution, OrderBook, countText } from "fin-ui";
 import { FIXTURES } from "./fixtures";
+import { PalettePicker } from "./palette";
 import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 
 /** The gallery's locale: `LOCALE=en` etc. is not read here; change it to see the others. */
@@ -319,6 +320,7 @@ function App() {
     <Scroll class="flex-1 bg-background">
       <View class="gap-4 p-6">
         <Text class="text-lg font-semibold text-foreground">fin-ui gallery</Text>
+        <PalettePicker />
         <Frame title="股价" asOf={fx("w05").snapshot.asOf}>
           <PriceChart snapshot={{ ...fx("w05").snapshot, adjustmentBasis: "forward" }} locale={locale} />
         </Frame>

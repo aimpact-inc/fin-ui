@@ -2,6 +2,7 @@ import { mount, Scroll, Text, View, type JSX } from "nsh";
 import type { Locale } from "fin-ui";
 import { CalledCalendar, CalledCbbc, CallLevelMap, CbbcPayoff, GearingScatter, IssuerVol, WarrantQuote, WarrantTable } from "fin-ui";
 import { warrantFixtures } from "./warrants-fixtures";
+import "./palette";
 
 /** The warrant and CBBC cards and charts. Change `locale` to see the others. */
 const locale = "zh-Hans" as Locale;

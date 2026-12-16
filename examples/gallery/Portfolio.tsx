@@ -2,6 +2,7 @@ import { mount, Scroll, Text, View, type JSX } from "nsh";
 import type { Locale } from "fin-ui";
 import { Allocation, CashflowList, Contribution, Holdings, NavChart, PortfolioSummary, Rebalance, RiskPanel, YieldCurve } from "fin-ui";
 import { portfolioFixtures } from "./portfolio-fixtures";
+import "./palette";
 
 /** The asset-management cards. Change `locale` to see the others. */
 const locale = "zh-Hans" as Locale;

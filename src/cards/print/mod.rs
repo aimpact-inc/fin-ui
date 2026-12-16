@@ -1,7 +1,17 @@
-//! Static SVG for the finance charts, for print documents: NSH cannot capture what a canvas paints, so an app puts
-//! these in its print HTML instead.
+//! The static projection of the finance catalog: each component's view as one self-contained SVG, for print
+//! documents, shared pages and any surface that does not run NSH. NSH cannot capture what a canvas paints, so an app
+//! puts these in its HTML instead.
 //!
-//! Each chart is drawn from the same snapshot the on-screen chart takes. Every value and label goes through fin-ui's
+//! Twelve of the thirteen catalog components draw here: the six charts and the six cards (`kpi_strip`,
+//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`). `metric_table` is a
+//! table on screen too, so its projection is its Data table ([`crate::cards::data::finance_tables`]), which every
+//! component also has: an app prints the SVG for what the reader sees and the table for the figures underneath.
+//!
+//! A card's projection is the whole card, not the screen's preview of it: `event_timeline` writes every event, not
+//! the first three behind "+N more", and a figure the tool left blank writes the reason under it, since paper has no
+//! cue to press. A link writes its label and address; nothing in the SVG can be pressed.
+//!
+//! Each view is drawn from the same snapshot the on-screen view takes. Every value and label goes through fin-ui's
 //! own formatter and labels ([`crate::cards::data`], [`crate::cards::labels`]), the value axes through
 //! [`crate::core::layout::LinearScale`], and `price_trend` through [`crate::core::kline::layout()`], so print writes the
 //! same figures as the screen. The axes pick their round steps with the core scale; the screen's plot picks its own,
@@ -10,6 +20,7 @@
 //! Output is one self-contained `<svg>`: literal colors from [`ChartPalette`], no classes, no `id`s, every text
 //! escaped. A snapshot that cannot be drawn is an error, never a placeholder.
 
+mod cards;
 mod charts;
 mod kline;
 mod svg;
@@ -18,7 +29,7 @@ use std::fmt;
 
 pub use svg::escape;
 
-use crate::base::{Locale, PriceConvention, direction_class};
+use crate::base::{ChartPaletteName, Locale, PriceConvention, direction_class};
 use crate::cards::data::FinanceItem;
 use crate::cards::labels::labels;
 use crate::core::format::Direction;
@@ -26,7 +37,7 @@ use crate::core::layout::LayoutError;
 
 /// Literal colors for a print chart: SVG cannot read the app's theme tokens.
 ///
-/// The defaults are the gallery theme's light tokens. Any CSS color string works, `var(--chart-1)` included when the
+/// The defaults are the gallery theme's light tokens, its series colors those of the default [`ChartPaletteName`]. Any CSS color string works, `var(--chart-1)` included when the
 /// SVG is inlined in a page that defines it; values are escaped, never parsed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChartPalette {
@@ -36,8 +47,10 @@ pub struct ChartPalette {
     pub foreground: String,
     /// Secondary text, ticks and the zero line.
     pub muted_foreground: String,
-    /// Grid lines.
+    /// Grid lines and the rules between a list's rows.
     pub border: String,
+    /// The `muted` token: a card's tiles, a bar's empty track and the boxed base case.
+    pub muted: String,
     /// `chart-1` to `chart-5`: series colors in order (the sixth series takes the foreground).
     pub chart: [String; 5],
     /// The `price-up` token: a rise under the green-up convention.
@@ -53,13 +66,11 @@ impl Default for ChartPalette {
             foreground: "#21201c".into(),
             muted_foreground: "#5f5d57".into(),
             border: "#e3e0d7".into(),
-            chart: [
-                "#b5532f".into(),
-                "#208368".into(),
-                "#3e63dd".into(),
-                "#ab6400".into(),
-                "#8e4ec6".into(),
-            ],
+            muted: "#efede6".into(),
+            chart: {
+                let light = ChartPaletteName::default().colors().light;
+                [0, 1, 2, 3, 4].map(|i| light[i].to_owned())
+            },
             price_up: "#008932".into(),
             price_down: "#d70015".into(),
         }
@@ -141,6 +152,7 @@ pub(crate) struct Ink {
     foreground: String,
     muted: String,
     border: String,
+    surface: String,
     series: [String; 6],
     price_up: String,
     price_down: String,
@@ -157,6 +169,7 @@ impl Ink {
             foreground: e(&p.foreground),
             muted: e(&p.muted_foreground),
             border: e(&p.border),
+            surface: e(&p.muted),
             series: [
                 e(&p.chart[0]),
                 e(&p.chart[1]),
@@ -188,12 +201,12 @@ impl Ink {
     }
 }
 
-/// `item`'s chart as a self-contained SVG document.
+/// `item`'s view as a self-contained SVG document.
 ///
 /// # Errors
 ///
-/// The item is not one of the six charts, the width is out of range, or the snapshot breaks a rule the chart needs
-/// (an empty series, a non-finite figure, a missing record key, an amount metric without a unit).
+/// The item is `metric_table` (its projection is its Data table), the width is out of range, or the snapshot breaks a
+/// rule the view needs (an empty series, a non-finite figure, a missing record key, an amount metric without a unit).
 pub fn render_chart_svg(
     item: FinanceItem<'_>,
     options: &ChartSvgOptions,
@@ -228,23 +241,31 @@ pub fn render_chart_svg(
         FinanceItem::PeerComparison(_, s) => {
             charts::peer_comparison(s, locale, &ink, width, &label(words.peer_comparison))
         }
-        other => Err(ChartSvgError::new(format!(
-            "{} has no chart to print",
-            component_name(&other)
-        ))),
-    }
-}
-
-fn component_name(item: &FinanceItem<'_>) -> &'static str {
-    match item {
-        FinanceItem::MetricCompare(..) => "metric_compare",
-        FinanceItem::Shareholding(..) => "shareholding",
-        FinanceItem::MetricTable(..) => "metric_table",
-        FinanceItem::EventTimeline(..) => "event_timeline",
-        FinanceItem::ChangeList(..) => "change_list",
-        FinanceItem::KpiStrip(..) => "kpi_strip",
-        FinanceItem::ValuationSensitivity(..) => "valuation_sensitivity",
-        _ => "this component",
+        FinanceItem::KpiStrip(_, s) => {
+            cards::kpi_strip(s, locale, &ink, width, &label(words.kpi_strip))
+        }
+        FinanceItem::MetricCompare(p, s) => {
+            cards::metric_compare(p, s, locale, &ink, width, &label(words.metric_compare))
+        }
+        FinanceItem::Shareholding(_, s) => {
+            cards::shareholding(s, locale, &ink, width, &label(words.shareholding))
+        }
+        FinanceItem::ChangeList(_, s) => {
+            cards::change_list(s, locale, &ink, width, &label(words.change_list))
+        }
+        FinanceItem::EventTimeline(_, s) => {
+            cards::event_timeline(s, locale, &ink, width, &label(words.event_timeline))
+        }
+        FinanceItem::ValuationSensitivity(_, s) => cards::valuation_sensitivity(
+            s,
+            locale,
+            &ink,
+            width,
+            &label(words.valuation_sensitivity),
+        ),
+        FinanceItem::MetricTable(..) => Err(ChartSvgError::new(
+            "metric_table is a table: print its finance_tables",
+        )),
     }
 }
 

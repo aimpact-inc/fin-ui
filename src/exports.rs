@@ -8,7 +8,7 @@ use nsh_core::element::{
 };
 use nsh_core::prelude::{JsObject, PropEnum, SharedString, module};
 
-use crate::base::{Locale, PriceConvention};
+use crate::base::{CHART_TOKENS, ChartPaletteName, Locale, PaletteColors, PriceConvention};
 use crate::cards::data::{self, DataCell, DataTableModel, FinanceItem, RebasedChange};
 use crate::cards::labels::{
     self, ColumnLabels, ComponentLabels, EventLabels, FinanceLabels, IndicatorLabels, PeriodLabels,
@@ -940,6 +940,34 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
     }
 }
 
+impl nsh_core::element::Ret for PaletteColors {
+    fn ts_type(types: &mut TsTypes) -> String {
+        let token = types.declare("ChartToken", |_| {
+            let names: Vec<String> = CHART_TOKENS.iter().map(|t| format!("\"{t}\"")).collect();
+            format!("export type ChartToken = {};", names.join(" | "))
+        });
+        types.declare("ChartPaletteTokens", |_| {
+            format!(
+                "export interface ChartPaletteTokens {{\n  light: Record<{token}, string>;\n  dark: Record<{token}, string>;\n}}"
+            )
+        })
+    }
+
+    fn into_js<'a>(self, host: &'a dyn JsHost) -> Result<JsOwned<'a>, PropError> {
+        let map = |colors: [&str; 7]| {
+            let entries: Vec<(&str, &str)> = CHART_TOKENS.into_iter().zip(colors).collect();
+            string_object(host, &entries)
+        };
+        let light = map(self.light)?;
+        let dark = map(self.dark)?;
+        let owned = JsOwned::new(host, host.new_object()?);
+        let obj = owned.get().raw();
+        host.set_field(obj, "light", light.into_raw())?;
+        host.set_field(obj, "dark", dark.into_raw())?;
+        Ok(owned)
+    }
+}
+
 /// Formatter, data and label helpers exported as flat functions from `fin-ui`.
 #[module]
 #[derive(Debug)]
@@ -1044,9 +1072,16 @@ impl FinanceExports {
         (labels::labels(locale).qualified)(&label, &qualifier)
     }
 
-    /// Draws a chart item (`price_chart`, `price_trend`, `relative_trend`, `financial_trend`, `statement_chart` or
-    /// `peer_comparison`) as a self-contained SVG document for print. Throws for any other component, an
-    /// out-of-range width or a snapshot the chart cannot draw.
+    /// The data colors of a built-in chart palette as a token map, `{ light, dark }`, to merge into the app's theme
+    /// for `setTheme`.
+    pub fn chart_palette(name: ChartPaletteName) -> PaletteColors {
+        name.colors()
+    }
+
+    /// Draws an item's view as a self-contained SVG document, for print and any surface that does not run NSH: the
+    /// six charts and the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
+    /// `valuation_sensitivity`). Throws for `metric_table` (its projection is its `financeTables`), an out-of-range
+    /// width or a snapshot the view cannot draw.
     pub fn render_chart_svg(
         item: OwnedFinanceItem,
         options: ChartSvgOptionsInput,
@@ -1069,9 +1104,12 @@ pub struct ChartPaletteInput {
     /// Secondary text, ticks and the zero line.
     #[prop(skip_none)]
     pub muted_foreground: Option<SharedString>,
-    /// Grid lines.
+    /// Grid lines and the rules between a list's rows.
     #[prop(skip_none)]
     pub border: Option<SharedString>,
+    /// The `muted` token: a card's tiles, a bar's empty track and the boxed base case.
+    #[prop(skip_none)]
+    pub muted: Option<SharedString>,
     /// The five series colors `chart-1` to `chart-5`.
     #[prop(skip_none)]
     pub chart: Option<Vec<SharedString>>,
@@ -1133,6 +1171,7 @@ impl ChartSvgOptionsInput {
             set(&mut palette.foreground, p.foreground);
             set(&mut palette.muted_foreground, p.muted_foreground);
             set(&mut palette.border, p.border);
+            set(&mut palette.muted, p.muted);
             set(&mut palette.price_up, p.price_up);
             set(&mut palette.price_down, p.price_down);
             if let Some(chart) = p.chart {
