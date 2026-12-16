@@ -152,6 +152,21 @@ Press the crosshair to inspect a close, then drag the chart to read another sess
 pin when present. Rotating keeps the zoom relative to the chart width, within the bar-spacing limits.
 Reset clears the pin and returns to the latest sessions. The embedding view owns safe-area padding.
 
+## Static projection
+
+`renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
+self-contained SVG: literal colors, no classes, no `id`s, every text escaped. Use it where NSH does not run or cannot
+capture what a canvas paints: print documents, shared report pages, email. It covers twelve of the thirteen catalog
+components, the six charts and the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`,
+`event_timeline`, `valuation_sensitivity`). `metric_table` is a table on screen too, so its projection is its
+`financeTables`, the Data table every component has.
+
+A card is drawn whole: `event_timeline` writes every event, not the screen's first three, and a figure the tool left
+blank stays blank with its reason written under it, since paper has no cue to press. Pass the app's tokens in
+`palette` (`foreground`, `mutedForeground`, `border`, `muted`, `chart`, `priceUp`, `priceDown`); CSS variables work
+when the SVG is inlined in a page that defines them. An empty list (no events, no movers) throws: print the Data
+table's empty message instead.
+
 ## JS/TS contract package
 
 `packages/fin-ui-spec` (`@aimpact-inc/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
