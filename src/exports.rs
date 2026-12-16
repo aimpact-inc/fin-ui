@@ -402,7 +402,7 @@ impl JsValue for DataTableModel {
             let header = Vec::<DataCell>::ts_type(types);
             let rows = Vec::<Vec<DataCell>>::ts_type(types);
             format!(
-                "export interface DataTableModel {{\n  title: string;\n  header: {header};\n  rows: {rows};\n}}"
+                "export interface DataTableModel {{\n  title: string;\n  header: {header};\n  rows: {rows};\n  source?: string;\n}}"
             )
         })
     }
@@ -413,6 +413,7 @@ impl JsValue for DataTableModel {
             title: read_field(value, "title")?,
             header: read_field(value, "header")?,
             rows: read_field(value, "rows")?,
+            source: read_field(value, "source")?,
         })
     }
 
@@ -422,6 +423,9 @@ impl JsValue for DataTableModel {
         host.set_field(obj, "title", host.new_string(&self.title)?)?;
         host.set_field(obj, "header", self.header.to_js(host)?.into_raw())?;
         host.set_field(obj, "rows", self.rows.to_js(host)?.into_raw())?;
+        if let Some(source) = &self.source {
+            host.set_field(obj, "source", host.new_string(source)?)?;
+        }
         Ok(owned)
     }
 }
@@ -454,6 +458,8 @@ pub enum FinanceComponent {
     KpiStrip,
     #[prop(rename = "valuation_sensitivity")]
     ValuationSensitivity,
+    #[prop(rename = "figure_chip")]
+    FigureChip,
 }
 
 /// Owned finance widget item decoded from JS (`{ component, props, snapshot }`, ignoring Host envelope fields).
@@ -472,6 +478,7 @@ pub enum OwnedFinanceItem {
     ChangeList(ChangeListProps, ChangeListSnapshot),
     KpiStrip(KpiStripProps, KpiSnapshot),
     ValuationSensitivity(ValuationSensitivityProps, ValuationSensitivitySnapshot),
+    FigureChip(FigureChipProps, FigureChipSnapshot),
 }
 
 impl OwnedFinanceItem {
@@ -492,6 +499,7 @@ impl OwnedFinanceItem {
             Self::ChangeList(p, s) => FinanceItem::ChangeList(p, s),
             Self::KpiStrip(p, s) => FinanceItem::KpiStrip(p, s),
             Self::ValuationSensitivity(p, s) => FinanceItem::ValuationSensitivity(p, s),
+            Self::FigureChip(p, s) => FinanceItem::FigureChip(p, s),
         }
     }
 }
@@ -565,6 +573,11 @@ impl JsValue for OwnedFinanceItem {
                     ValuationSensitivityProps::ts_type(types),
                     ValuationSensitivitySnapshot::ts_type(types),
                 ),
+                (
+                    FinanceComponent::FigureChip,
+                    FigureChipProps::ts_type(types),
+                    FigureChipSnapshot::ts_type(types),
+                ),
             ];
             let body = branches
                 .into_iter()
@@ -624,6 +637,9 @@ impl JsValue for OwnedFinanceItem {
                 read_field(value, "props")?,
                 read_field(value, "snapshot")?,
             ),
+            FinanceComponent::FigureChip => {
+                Self::FigureChip(read_field(value, "props")?, read_field(value, "snapshot")?)
+            }
         })
     }
 
@@ -686,6 +702,9 @@ impl JsValue for OwnedFinanceItem {
                 p.to_js(host)?,
                 s.to_js(host)?,
             ),
+            Self::FigureChip(p, s) => {
+                (FinanceComponent::FigureChip, p.to_js(host)?, s.to_js(host)?)
+            }
         };
         host.set_field(obj, "component", host.new_string(component.js_name())?)?;
         host.set_field(obj, "props", props.into_raw())?;
@@ -728,6 +747,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
             change_list,
             kpi_strip,
             valuation_sensitivity,
+            figure_chip,
         } = self.components;
         let components = string_object(
             host,
@@ -748,6 +768,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
                     FinanceComponent::ValuationSensitivity.js_name(),
                     valuation_sensitivity,
                 ),
+                (FinanceComponent::FigureChip.js_name(), figure_chip),
             ],
         )?;
 
@@ -1077,9 +1098,9 @@ impl FinanceExports {
     }
 
     /// Draws an item's view as a self-contained SVG document, for print and any surface that does not run NSH: the
-    /// six charts and the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
-    /// `valuation_sensitivity`). Throws for `metric_table` (its projection is its `financeTables`), an out-of-range
-    /// width or a snapshot the view cannot draw.
+    /// six charts, the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
+    /// `valuation_sensitivity`) and `figure_chip`. Throws for `metric_table` (its projection is its `financeTables`),
+    /// an out-of-range width or a snapshot the view cannot draw.
     pub fn render_chart_svg(
         item: OwnedFinanceItem,
         options: ChartSvgOptionsInput,

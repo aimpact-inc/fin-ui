@@ -133,6 +133,8 @@ export interface PeerComparisonSnapshot {
   companies: Company[];
   /** Figures or explicit nulls keyed by metric ID and company code. */
   values: Record<string, Record<string, number | null>>;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A reported figure and its own date. */
@@ -164,6 +166,8 @@ export interface MetricTableSnapshot {
   cells: Record<string, Record<string, MetricTableCell | null>>;
   /** Why some null cells are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -342,6 +346,41 @@ export type PerformanceMetric = "account_value" | "pnl";
  * - `all`: Every point.
  */
 export type PerformancePeriod = "7d" | "30d" | "90d" | "all";
+
+/** A figure's change, as the data tool computed it. */
+export interface FigureChange {
+  /** The change. */
+  value: number;
+  /** How the change is measured. */
+  kind: ChangeKind;
+}
+
+/**
+ * One verified figure, written on a single line: what it is of, its value, its move and its time.
+ *
+ * The Host requires a unit for an amount and a currency for an amount or a per-share figure. Only a percent figure
+ * can have a percentage-point change.
+ */
+export interface FigureChipSnapshot {
+  /** ISO date or UTC timestamp of the figure. */
+  asOf: string;
+  /** What the figure is of, as the data tool wrote it. */
+  label: string;
+  /** The security the figure is about, when it is about one, as the data tool returned it. */
+  subject?: Subject;
+  /** The figure. */
+  value: number;
+  /** The kind of figure. */
+  kind: MetricKind;
+  /** Unit of an amount, when supplied. */
+  unit?: Unit;
+  /** Three-letter currency code when supplied. */
+  currency?: string;
+  /** How the figure changed, when reported. */
+  change?: FigureChange;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
+}
 
 /** A settled funding. */
 export interface FundingPoint {
@@ -573,6 +612,10 @@ export interface PriceTrendProps {
   indicator?: PriceIndicator;
 }
 
+/** Display options for a frameless view: none, since it has no title or frame of its own. */
+export interface FramelessProps {
+}
+
 /** Display options for a statement chart. */
 export type StatementChartProps = FinanceProps;
 
@@ -605,6 +648,9 @@ export type KpiStripProps = FinanceProps;
 
 /** Display options for a valuation sensitivity grid. */
 export type ValuationSensitivityProps = FinanceProps;
+
+/** Display options for a figure chip. */
+export type FigureChipProps = FramelessProps;
 
 /**
  * Which side a signal points to.
@@ -704,6 +750,8 @@ export interface MetricCompareSnapshot {
   values: Record<string, MetricCompareValues>;
   /** Why some null figures are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** The pair of figures compared for a metric. */
@@ -771,6 +819,8 @@ export interface StatementChartSnapshot {
   metrics: AmountMetric[];
   /** Periods and their figures. */
   periods: StatementPeriod[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A shareholder and their disclosed holding. */
@@ -801,6 +851,8 @@ export interface ShareholdingSnapshot {
   issuedShares?: number;
   /** Percentage held by everyone outside `holders` ("Other / Public"), when the data tool reports it. */
   otherPercent?: number;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -852,6 +904,8 @@ export interface EventTimelineSnapshot {
   subject: Subject;
   /** Events from newest to oldest. */
   events: FinanceEvent[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** One watchlist entry with a precomputed change. */
@@ -874,6 +928,8 @@ export interface ChangeListSnapshot {
   asOf: string;
   /** Watchlist entries, in tool order. */
   items: ChangeListEntry[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -952,6 +1008,8 @@ export interface PriceChartSnapshot {
   adjustmentBasis?: AdjustmentBasis;
   /** Dated closing prices. */
   points: PricePoint[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** One daily bar and its traded volume. */
@@ -982,6 +1040,8 @@ export interface PriceTrendSnapshot {
   adjustmentBasis?: AdjustmentBasis;
   /** Dated bars. Indicators derive from these bars. */
   bars: PriceBar[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -1015,6 +1075,8 @@ export interface RelativeTrendSnapshot {
   dates: string[];
   /** Series to compare. */
   series: RelativeSeries[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** Financial figures for a reporting period, in ones of the currency. */
@@ -1037,6 +1099,8 @@ export interface FinancialTrendSnapshot {
   currency: string;
   /** Financial reporting periods. */
   periods: FinancialPeriod[];
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A KPI's change, as the data tool computed it. */
@@ -1082,6 +1146,8 @@ export interface KpiSnapshot {
   items: Kpi[];
   /** Why some null figures are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /** A sensitivity result's label and measure. */
@@ -1159,6 +1225,8 @@ export interface ValuationSensitivitySnapshot {
   reference?: SensitivityReference;
   /** Why some null results are missing, when the tool says. */
   missingReasons?: MissingReasons;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
 }
 
 /**
@@ -1172,7 +1240,7 @@ export interface ValuationSensitivitySnapshot {
 export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1189,6 +1257,7 @@ export interface FinanceSnapshotMap {
   change_list: ChangeListSnapshot;
   kpi_strip: KpiSnapshot;
   valuation_sensitivity: ValuationSensitivitySnapshot;
+  figure_chip: FigureChipSnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1206,6 +1275,7 @@ export interface FinancePropsMap {
   change_list: ChangeListProps;
   kpi_strip: KpiStripProps;
   valuation_sensitivity: ValuationSensitivityProps;
+  figure_chip: FigureChipProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1227,12 +1297,16 @@ export interface FinanceTypeMap {
   EventTimelineProps: EventTimelineProps;
   EventTimelineSnapshot: EventTimelineSnapshot;
   EventType: EventType;
+  FigureChange: FigureChange;
+  FigureChipProps: FigureChipProps;
+  FigureChipSnapshot: FigureChipSnapshot;
   FinanceComponent: FinanceComponent;
   FinanceEvent: FinanceEvent;
   FinanceProps: FinanceProps;
   FinancialPeriod: FinancialPeriod;
   FinancialTrendProps: FinancialTrendProps;
   FinancialTrendSnapshot: FinancialTrendSnapshot;
+  FramelessProps: FramelessProps;
   FundingMatrixRow: FundingMatrixRow;
   FundingMatrixSnapshot: FundingMatrixSnapshot;
   FundingPoint: FundingPoint;

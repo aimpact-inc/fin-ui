@@ -65,6 +65,9 @@ pub struct PeerComparisonSnapshot {
     pub companies: Vec<Company>,
     /// Figures or explicit nulls keyed by metric ID and company code.
     pub values: Record<Record<Option<f64>>>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }
 
 /// A reported figure and its own date.
@@ -100,4 +103,7 @@ pub struct MetricTableSnapshot {
     /// Why some null cells are missing, when the tool says.
     #[prop(skip_none)]
     pub missing_reasons: Option<MissingReasons>,
+    /// The data source's display name, as the data tool gave it ("HKEX filings"), when it names one.
+    #[prop(skip_none)]
+    pub source: Option<SharedString>,
 }

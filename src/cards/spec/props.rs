@@ -103,6 +103,11 @@ pub struct PriceTrendProps {
     pub indicator: Option<PriceIndicator>,
 }
 
+/// Display options for a frameless view: none, since it has no title or frame of its own.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct FramelessProps {}
+
 /// Display options for a statement chart.
 pub type StatementChartProps = FinanceProps;
 /// Display options for a price chart.
@@ -125,3 +130,7 @@ pub type ChangeListProps = FinanceProps;
 pub type KpiStripProps = FinanceProps;
 /// Display options for a valuation sensitivity grid.
 pub type ValuationSensitivityProps = FinanceProps;
+// An alias, as above: fin-ui's NSH module names a component's props `{Component}Props`, so a struct of this name
+// would merge with the `FigureChip` component's props in TS.
+/// Display options for a figure chip.
+pub type FigureChipProps = FramelessProps;

@@ -2988,7 +2988,8 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
           "kind": "percent",
           "value": null
         }
-      ]
+      ],
+      "source": "HKEX filings"
     }
   },
   "valuation sensitivity": {
@@ -3068,6 +3069,26 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
         "label": "Last close",
         "value": 41.85
       }
+    }
+  },
+  "figure": {
+    "component": "figure_chip",
+    "props": {},
+    "snapshot": {
+      "asOf": "2026-11-27",
+      "label": "Last close",
+      "subject": {
+        "code": "HBLH",
+        "name": "Harbour Lighthouse Holdings"
+      },
+      "value": 41.85,
+      "kind": "per_share",
+      "currency": "HKD",
+      "change": {
+        "value": 1.23,
+        "kind": "percent"
+      },
+      "source": "HKEX filings"
     }
   }
 };

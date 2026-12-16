@@ -2,10 +2,11 @@
 //! documents, shared pages and any surface that does not run NSH. NSH cannot capture what a canvas paints, so an app
 //! puts these in its HTML instead.
 //!
-//! Twelve of the thirteen catalog components draw here: the six charts and the six cards (`kpi_strip`,
-//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`). `metric_table` is a
-//! table on screen too, so its projection is its Data table ([`crate::cards::data::finance_tables`]), which every
-//! component also has: an app prints the SVG for what the reader sees and the table for the figures underneath.
+//! Thirteen of the fourteen catalog components draw here: the six charts, the six cards (`kpi_strip`,
+//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`) and the one-line
+//! `figure_chip`. `metric_table` is a table on screen too, so its projection is its Data table
+//! ([`crate::cards::data::finance_tables`]), which every component also has: an app prints the SVG for what the reader
+//! sees and the table for the figures underneath.
 //!
 //! A card's projection is the whole card, not the screen's preview of it: `event_timeline` writes every event, not
 //! the first three behind "+N more", and a figure the tool left blank writes the reason under it, since paper has no
@@ -16,6 +17,9 @@
 //! [`crate::core::layout::LinearScale`], and `price_trend` through [`crate::core::kline::layout()`], so print writes the
 //! same figures as the screen. The axes pick their round steps with the core scale; the screen's plot picks its own,
 //! so a print axis may stop at different round values than the screen's while writing them the same way.
+//!
+//! A snapshot that names its source ends with the source line the screen draws beside its as-of line; the as-of line
+//! itself stays with the app's frame, in print as on screen.
 //!
 //! Output is one self-contained `<svg>`: literal colors from [`ChartPalette`], no classes, no `id`s, every text
 //! escaped. A snapshot that cannot be drawn is an error, never a placeholder.
@@ -158,10 +162,13 @@ pub(crate) struct Ink {
     price_down: String,
     font_family: String,
     convention: PriceConvention,
+    /// The localized source line every view ends with, when the snapshot names its source: the line the screen draws
+    /// beside its as-of line.
+    source: Option<String>,
 }
 
 impl Ink {
-    fn new(options: &ChartSvgOptions) -> Self {
+    fn new(options: &ChartSvgOptions, source: Option<&str>) -> Self {
         let p = &options.palette;
         let e = |s: &str| escape(s);
         Self {
@@ -182,6 +189,7 @@ impl Ink {
             price_down: e(&p.price_down),
             font_family: e(&options.font_family),
             convention: PriceConvention::resolve(options.convention, options.locale),
+            source: source.map(|name| options.locale.source(name)),
         }
     }
 
@@ -217,7 +225,7 @@ pub fn render_chart_svg(
             options.width
         )));
     }
-    let ink = Ink::new(options);
+    let ink = Ink::new(options, item.source());
     let words = &labels(options.locale).components;
     let label = |default: &str| options.label.clone().unwrap_or_else(|| default.to_owned());
     let locale = options.locale;
@@ -263,6 +271,9 @@ pub fn render_chart_svg(
             width,
             &label(words.valuation_sensitivity),
         ),
+        FinanceItem::FigureChip(_, s) => {
+            cards::figure_chip(s, locale, &ink, width, &label(words.figure_chip))
+        }
         FinanceItem::MetricTable(..) => Err(ChartSvgError::new(
             "metric_table is a table: print its finance_tables",
         )),

@@ -1,10 +1,10 @@
 // The NSH implementation of fin-ui's finance catalog (catalog/catalog.json) for gen-ui's renderer, exported as
 // `fin-ui/catalog` by the root nsh.json. Each component draws its bound snapshot with fin-ui's own card: the title is
-// model text, the subject and "Data as of" come from the snapshot.
+// model text, the subject, "Data as of" and the source line come from the snapshot.
 import { Text, View, type JSX } from "nsh";
 import {
-  ChangeListCard, EventTimelineCard, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
-  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, StatementChart, ValuationSensitivityCard,
+  ChangeListCard, EventTimelineCard, FigureChip, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
+  PriceChart, PriceTrendChart, RelativeTrendChart, ShareholdingCard, SourceLine, StatementChart, ValuationSensitivityCard,
   financeMissingValues, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator, type PriceOverlay,
 } from "fin-ui";
 import type { CatalogDefinition, TsxLeafCatalogImplementation, TsxLeafComponentContext, TsxLeafRenderer } from "nsh-gen-ui";
@@ -83,9 +83,35 @@ function Block(props: { name: string; ctx: TsxLeafComponentContext; options: Fin
       </If>
       {props.body(snapshot)}
       <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={snapshot} asOf={declaration(name).asOf} strings={options.strings} />
+      <If when={typeof snapshot.source === "string"}>
+        <View testID={`${ctx.testID}-source`}>
+          <SourceLine source={snapshot.source as string} locale={options.locale} />
+        </View>
+      </If>
     </View>
   );
 }
+
+/**
+ * A one-line view that writes its own date (the figure chip): no card frame, title, subject or "Data as of", only the
+ * source line under it.
+ */
+function Frameless(props: { name: string; ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
+  const { ctx, name, options } = props;
+  const snapshot = snapshotOf(name, ctx);
+  return (
+    <View testID={ctx.testID} class="items-start gap-1">
+      {props.body(snapshot)}
+      <If when={typeof snapshot.source === "string"}>
+        <View testID={`${ctx.testID}-source`}>
+          <SourceLine source={snapshot.source as string} locale={options.locale} />
+        </View>
+      </If>
+    </View>
+  );
+}
+
+const FRAMELESS: ReadonlySet<string> = new Set(["FigureChip"]);
 
 type Body = (ctx: TsxLeafComponentContext, snapshot: Snapshot, options: FinanceCatalogOptions) => JSX.Element;
 
@@ -120,6 +146,7 @@ const BODIES: Readonly<Record<string, Body>> = {
   ChangeList: (_ctx, s, o) => <ChangeListCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   KpiStrip: (_ctx, s, o) => <KpiStrip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
   ValuationSensitivity: (_ctx, s, o) => <ValuationSensitivityCard snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
+  FigureChip: (_ctx, s, o) => <FigureChip snapshot={s as any} locale={o.locale} convention={o.convention ?? null} />,
 };
 
 /** fin-ui's finance catalog for gen-ui's `HybridCatalogRegistry.registerLeafCatalog`. */
@@ -127,7 +154,8 @@ export function financeCatalog(options: FinanceCatalogOptions): TsxLeafCatalogIm
   const components: Record<string, TsxLeafRenderer> = {};
   for (const name of Object.keys(definition.components)) {
     const body = BODIES[name]!;
-    components[name] = (ctx) => <Block name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} />;
+    const Frame = FRAMELESS.has(name) ? Frameless : Block;
+    components[name] = (ctx) => <Frame name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} />;
   }
   return { definition: definition as unknown as CatalogDefinition, components };
 }

@@ -1,6 +1,6 @@
 use super::{
-    cell_text, is_base_cell, kpi_change, kpi_figure, metric_figure, period_label, period_text,
-    reference_change, relative_change,
+    cell_text, figure_currency, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure,
+    metric_figure, period_label, period_text, reference_change, relative_change,
 };
 use crate::base::Locale;
 use crate::cards::{labels::labels, spec::*};
@@ -42,6 +42,31 @@ pub enum FinanceItem<'a> {
         &'a ValuationSensitivityProps,
         &'a ValuationSensitivitySnapshot,
     ),
+    /// One verified figure.
+    FigureChip(&'a FigureChipProps, &'a FigureChipSnapshot),
+}
+
+impl FinanceItem<'_> {
+    /// The data source the snapshot names, as the data tool gave it.
+    #[must_use]
+    pub fn source(&self) -> Option<&str> {
+        match self {
+            Self::MetricCompare(_, s) => s.source.as_deref(),
+            Self::StatementChart(_, s) => s.source.as_deref(),
+            Self::PriceChart(_, s) => s.source.as_deref(),
+            Self::PriceTrend(_, s) => s.source.as_deref(),
+            Self::RelativeTrend(_, s) => s.source.as_deref(),
+            Self::FinancialTrend(_, s) => s.source.as_deref(),
+            Self::Shareholding(_, s) => s.source.as_deref(),
+            Self::PeerComparison(_, s) => s.source.as_deref(),
+            Self::MetricTable(_, s) => s.source.as_deref(),
+            Self::EventTimeline(_, s) => s.source.as_deref(),
+            Self::ChangeList(_, s) => s.source.as_deref(),
+            Self::KpiStrip(_, s) => s.source.as_deref(),
+            Self::ValuationSensitivity(_, s) => s.source.as_deref(),
+            Self::FigureChip(_, s) => s.source.as_deref(),
+        }
+    }
 }
 
 /// One Data table cell, including its display and CSV representations.
@@ -68,6 +93,8 @@ pub struct DataTableModel {
     pub header: Vec<DataCell>,
     /// Display rows with column layout flags copied onto each cell.
     pub rows: Vec<Vec<DataCell>>,
+    /// The line naming where the data is from ("Source: HKEX filings"), when the snapshot names its source.
+    pub source: Option<String>,
 }
 
 fn text(text: impl Into<String>) -> DataCell {
@@ -110,6 +137,7 @@ fn table(title: String, header: Vec<DataCell>, mut rows: Vec<Vec<DataCell>>) -> 
         title,
         header,
         rows,
+        source: None,
     }
 }
 
@@ -205,9 +233,18 @@ fn common_date<'a>(dates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
         .map(|(d, _)| d)
 }
 
-/// Builds the Data tables for a finance item.
+/// Builds the Data tables for a finance item, each with the item's source line when its snapshot names a source.
 #[must_use]
 pub fn finance_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
+    let source = item.source().map(|name| locale.source(name));
+    let mut tables = item_tables(item, locale);
+    for table in &mut tables {
+        table.source.clone_from(&source);
+    }
+    tables
+}
+
+fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
     let labels = labels(locale);
     let columns = &labels.columns;
     let components = &labels.components;
@@ -558,6 +595,27 @@ pub fn finance_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableMod
                         ]
                     })
                     .collect(),
+            )]
+        }
+        FinanceItem::FigureChip(_, snapshot) => {
+            let measure = figure_measure(snapshot);
+            let change = figure_text(snapshot, locale).change;
+            vec![table(
+                [Some(components.figure_chip), figure_currency(snapshot)]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                vec![
+                    wide(columns.metric),
+                    numeric(columns.value),
+                    numeric(columns.change),
+                ],
+                vec![vec![
+                    text(snapshot.label.as_str()),
+                    figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
+                    text(change.map_or_else(String::new, |change| change.text)),
+                ]],
             )]
         }
         FinanceItem::ValuationSensitivity(props, snapshot) => sensitivity_tables(
