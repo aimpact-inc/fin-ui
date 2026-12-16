@@ -2,6 +2,7 @@ import { mount, Scroll, Text, View, type JSX } from "nsh";
 import type { Locale } from "fin-ui";
 import { OpenInterest, OptionChain, OptionGreeks, StrategyPayoff, VolSmile } from "fin-ui";
 import { optionFixtures } from "./options-fixtures";
+import "./palette";
 
 /** The option cards and charts. Change `locale` to see the others. */
 const locale = "zh-Hans" as Locale;
