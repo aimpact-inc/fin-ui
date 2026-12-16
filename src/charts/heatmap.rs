@@ -8,7 +8,9 @@
 //! cells' colors, and each cell's text is black or white, whichever contrasts more with its fill, in light and dark
 //! alike. The value stays printed in every cell, so color is never the only cue.
 //!
-//! A narrow container scrolls the grid sideways under fixed row labels rather than squeezing the cells.
+//! Row labels and cells are as wide as their widest text, and the cells share the width left, up to 72pt each. A container
+//! too narrow for that scrolls the grid sideways under fixed row labels, with its trailing edge faded, rather than
+//! squeezing the cells.
 
 use nsh_core::prelude::*;
 
@@ -78,13 +80,28 @@ pub struct HeatmapProps {
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
-/// A row label's width, in points.
+/// The widest a row label gets, in points; a longer one is cut short.
 const ROW_LABEL_WIDTH: f32 = 96.0;
-/// A cell's width, in points: fixed, so a narrow container scrolls instead of squeezing. Fits a signed rate at four
-/// places (`+0.0100%`) inside an extreme's ring.
-const CELL_WIDTH: f32 = 72.0;
-/// The spread column's width, in points: a difference in points carries its unit word (`0.0038 个百分点`).
+/// The widest the spread column gets, in points: a difference in points carries its unit word (`0.0038 个百分点`).
 const SPREAD_WIDTH: f32 = 112.0;
+/// The narrowest a cell gets, in points.
+const MIN_CELL_WIDTH: f32 = 36.0;
+/// The widest a cell gets when there is room, in points; a cell whose text needs more takes what it needs.
+const MAX_CELL_WIDTH: f32 = 72.0;
+/// The fonts the text is measured in: `text-xs` for values, `text-xs font-medium` for labels. The app's font may
+/// differ, so each inset below adds 2pt of slack.
+const VALUE_FONT: &str = "12px sans-serif";
+const LABEL_FONT: &str = "500 12px sans-serif";
+/// What a row label adds to its text: `pr-2` and slack.
+const ROW_LABEL_INSET: f32 = 10.0;
+/// What a cell adds to its value: an extreme's 2pt ring on both sides, 2pt clear of it on both sides and slack.
+const CELL_INSET: f32 = 10.0;
+/// What a column header adds to its text: `px-0.5` and slack.
+const HEADER_INSET: f32 = 6.0;
+/// What the spread column adds to its text: `px-1` and slack.
+const SPREAD_INSET: f32 = 10.0;
+/// The width of the fade over the trailing edge of a grid that scrolls.
+const EDGE_FADE_WIDTH: f32 = 24.0;
 /// A row's height, in points.
 const ROW_HEIGHT: f32 = 32.0;
 /// The column header's height, in points.
@@ -174,6 +191,22 @@ fn ring(extremes: &RowExtremes, column: usize) -> &'static str {
     }
 }
 
+/// One cell, ready to lay out at any width.
+struct Cell {
+    shown: String,
+    said: String,
+    painted: Option<(AdaptiveColor, AdaptiveColor)>,
+    ring: &'static str,
+}
+
+/// The width of the widest of `texts` on one line in `font`.
+fn widest<'a>(font: &str, texts: impl IntoIterator<Item = &'a str>) -> f32 {
+    texts
+        .into_iter()
+        .map(|t| measure_text(font, t).0)
+        .fold(0.0, f32::max)
+}
+
 /// A fixed-size box holding one line of text.
 fn slot(width: f32, height: f32, class: &'static str) -> View {
     view()
@@ -261,46 +294,8 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
             .map_or_else(|| shown.to_owned(), |s| s.to_string())
     };
 
-    let row_labels = view()
-        .w(px(ROW_LABEL_WIDTH))
-        .child(view().h(px(HEADER_HEIGHT)))
-        .children(
-            grid.rows()
-                .iter()
-                .map(|label| {
-                    slot(ROW_LABEL_WIDTH, ROW_HEIGHT, "pr-2").child(
-                        text(label.clone())
-                            .number_of_lines(1)
-                            .app_class(cls("text-xs font-medium text-muted-foreground")),
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
-
-    let header = view()
-        .flex_row()
-        .h(px(HEADER_HEIGHT))
-        .children(
-            grid.columns()
-                .iter()
-                .map(|label| {
-                    slot(CELL_WIDTH, HEADER_HEIGHT, "justify-center px-1").child(
-                        text(label.clone())
-                            .number_of_lines(1)
-                            .app_class(cls("text-xs font-medium text-muted-foreground")),
-                    )
-                })
-                .collect::<Vec<_>>(),
-        )
-        .children(spread_label.clone().map(|label| {
-            slot(SPREAD_WIDTH, HEADER_HEIGHT, "justify-end px-1").child(
-                text(label)
-                    .number_of_lines(1)
-                    .app_class(cls("text-xs font-medium text-muted-foreground")),
-            )
-        }));
-
-    let rows = grid
+    // Every cell's text, fill and ring, settled once; only the widths follow the container.
+    let cells: Vec<Vec<Cell>> = grid
         .values()
         .iter()
         .enumerate()
@@ -311,8 +306,7 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
                 RowExtremes::default()
             };
             let row_label = &grid.rows()[r];
-            let cells = row
-                .iter()
+            row.iter()
                 .enumerate()
                 .map(|(c, &value)| {
                     let shown = write(value);
@@ -321,46 +315,163 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
                         (words.at)(row_label, &grid.columns()[c]),
                         spoken(&shown)
                     );
-                    let painted = value
-                        .zip(scale.as_ref())
-                        .and_then(|(v, s)| palette.paint(s.shade(v)));
-                    let cell = view()
-                        .w(px(CELL_WIDTH))
-                        .h(px(ROW_HEIGHT))
-                        .flex_row()
-                        .items_center()
-                        .justify_center()
-                        .app_class(cls(ring(&extremes, c)));
-                    let label = text(shown).number_of_lines(1).label(said);
-                    match painted {
-                        Some((fill, on)) => cell
-                            .bg(fill)
-                            .child(label.text_color(on).app_class(cls("text-xs tabular-nums"))),
-                        None => {
-                            cell.child(label.app_class(cls("text-xs tabular-nums text-foreground")))
-                        }
+                    Cell {
+                        painted: value
+                            .zip(scale.as_ref())
+                            .and_then(|(v, s)| palette.paint(s.shade(v))),
+                        ring: ring(&extremes, c),
+                        shown,
+                        said,
                     }
                 })
-                .collect::<Vec<_>>();
-            let spread = spread_label.as_ref().map(|heading| {
-                let shown = write_spread(row_spread(row));
-                let said = format!("{}: {}", (words.at)(row_label, heading), spoken(&shown));
-                slot(SPREAD_WIDTH, ROW_HEIGHT, "justify-end px-1").child(
-                    text(shown)
-                        .number_of_lines(1)
-                        .label(said)
-                        .app_class(cls("text-xs font-medium tabular-nums text-foreground")),
-                )
-            });
-            view().flex_row().children(cells).children(spread)
+                .collect()
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let spreads: Option<(SharedString, Vec<(String, String)>)> = spread_label.map(|heading| {
+        let rows = grid
+            .values()
+            .iter()
+            .zip(grid.rows())
+            .map(|(row, row_label)| {
+                let shown = write_spread(row_spread(row));
+                let said = format!("{}: {}", (words.at)(row_label, &heading), spoken(&shown));
+                (shown, said)
+            })
+            .collect();
+        (heading, rows)
+    });
+
+    let row_width = (widest(LABEL_FONT, grid.rows().iter().map(String::as_str)) + ROW_LABEL_INSET)
+        .min(ROW_LABEL_WIDTH);
+    let cell_min = (widest(VALUE_FONT, cells.iter().flatten().map(|c| c.shown.as_str()))
+        + CELL_INSET)
+        .max(widest(LABEL_FONT, grid.columns().iter().map(String::as_str)) + HEADER_INSET)
+        .max(MIN_CELL_WIDTH);
+    let spread_width = spreads.as_ref().map_or(0.0, |(heading, rows)| {
+        (widest(LABEL_FONT, rows.iter().map(|(shown, _)| shown.as_str()))
+            .max(widest(LABEL_FONT, [heading.as_ref()]))
+            + SPREAD_INSET)
+            .min(SPREAD_WIDTH)
+    });
+
+    let row_labels = view()
+        .w(px(row_width))
+        .child(view().h(px(HEADER_HEIGHT)))
+        .children(
+            grid.rows()
+                .iter()
+                .map(|label| {
+                    slot(row_width, ROW_HEIGHT, "pr-2").child(
+                        text(label.clone())
+                            .number_of_lines(1)
+                            .app_class(cls("text-xs font-medium text-muted-foreground")),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        );
+
+    let columns = grid.columns().to_vec();
+    let available = signal(0.0_f32);
+    let grid_view = dynamic(move || {
+        let available = available.get();
+        // Cells share the width they are given up to `MAX_CELL_WIDTH`, never narrower than their widest text: a
+        // container too narrow for that scrolls sideways, its trailing edge faded to say so.
+        let cell_width = if columns.is_empty() || available <= 0.0 {
+            cell_min
+        } else {
+            #[allow(clippy::cast_precision_loss)]
+            let share = (available - spread_width) / columns.len() as f32;
+            share.clamp(cell_min, MAX_CELL_WIDTH.max(cell_min))
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let content = cell_width * columns.len() as f32 + spread_width;
+        let overflows = available > 0.0 && content > available + 0.5;
+
+        let header = view()
+            .flex_row()
+            .h(px(HEADER_HEIGHT))
+            .children(
+                columns
+                    .iter()
+                    .map(|label| {
+                        slot(cell_width, HEADER_HEIGHT, "justify-center px-0.5").child(
+                            text(label.clone())
+                                .number_of_lines(1)
+                                .app_class(cls("text-xs font-medium text-muted-foreground")),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .children(spreads.as_ref().map(|(heading, _)| {
+                slot(spread_width, HEADER_HEIGHT, "justify-end px-1").child(
+                    text(heading.clone())
+                        .number_of_lines(1)
+                        .app_class(cls("text-xs font-medium text-muted-foreground")),
+                )
+            }));
+        let rows = cells
+            .iter()
+            .enumerate()
+            .map(|(r, row)| {
+                let cells = row
+                    .iter()
+                    .map(|c| {
+                        let cell = view()
+                            .w(px(cell_width))
+                            .h(px(ROW_HEIGHT))
+                            .flex_row()
+                            .items_center()
+                            .justify_center()
+                            .app_class(cls(c.ring));
+                        let label = text(c.shown.clone())
+                            .number_of_lines(1)
+                            .label(c.said.clone());
+                        match c.painted {
+                            Some((fill, on)) => cell
+                                .bg(fill)
+                                .child(label.text_color(on).app_class(cls("text-xs tabular-nums"))),
+                            None => cell.child(
+                                label.app_class(cls("text-xs tabular-nums text-foreground")),
+                            ),
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                let spread = spreads.as_ref().map(|(_, rows)| {
+                    let (shown, said) = &rows[r];
+                    slot(spread_width, ROW_HEIGHT, "justify-end px-1").child(
+                        text(shown.clone())
+                            .number_of_lines(1)
+                            .label(said.clone())
+                            .app_class(cls("text-xs font-medium tabular-nums text-foreground")),
+                    )
+                });
+                view().flex_row().children(cells).children(spread)
+            })
+            .collect::<Vec<_>>();
+        view()
+            .relative()
+            .child(
+                scroll()
+                    .horizontal()
+                    .child(view().child(header).children(rows)),
+            )
+            .children(overflows.then(|| {
+                view()
+                    .absolute()
+                    .top(px(0.0))
+                    .bottom(px(0.0))
+                    .right(px(0.0))
+                    .w(px(EDGE_FADE_WIDTH))
+                    .pointer_events(PointerEvents::None)
+                    .app_class(cls("bg-gradient-to-l from-card to-transparent"))
+            }))
+    });
 
     let body = view().flex_row().child(row_labels).child(
-        scroll()
-            .horizontal()
+        view()
             .flex_1()
-            .child(view().child(header).children(rows)),
+            .on_layout(move |b: &Bounds<Points>| available.set(b.size.width.0))
+            .child(grid_view),
     );
     // Grouped into one element only when the app names it; otherwise each cell keeps its own spoken label.
     view()
