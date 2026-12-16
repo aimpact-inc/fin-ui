@@ -75,15 +75,15 @@ nsh add fin-ui --features nsh-design
 ### gen-ui 金融 catalog
 
 fin-ui 的 A2UI v1.0 金融 catalog（`aimpact-inc/fin-ui/finance/v1`）通过
-[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.5 渲染，Rust 和 TSX 应用都能注册。`fin-ui-catalog` 发布在 crates.io 和
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.6 渲染，Rust 和 TSX 应用都能注册。`fin-ui-catalog` 发布在 crates.io 和
 GitHub 仓库，TSX leaf catalog（`fin-ui/catalog`）从 GitHub 仓库安装；crates.io 上的 `fin-ui` crate 只含组件，不依赖
 gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = "0.8"
-gen-ui-nsh = "0.5.1"
+fin-ui-catalog = "0.9"
+gen-ui-nsh = "0.6"
 ```
 
 ```rust

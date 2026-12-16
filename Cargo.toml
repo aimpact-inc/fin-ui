@@ -1,6 +1,6 @@
 [package]
 name = "fin-ui"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Finance components for Native Shell (NSH) apps: research, asset management and quant"
@@ -19,14 +19,14 @@ members = ["catalog", "packages/fin-ui-static"]
 nsh-design = ["dep:nsh-design"]
 
 [dependencies]
-# A floor, not a pin: any NSH 0.9.x the app runs.
-nsh-core = "0.9"
-nsh-base = { version = "0.9", default-features = false, features = ["plot"] }
-nsh-design = { version = "0.4", default-features = false, optional = true }
+# A floor, not a pin: any NSH 0.10.x the app runs.
+nsh-core = "0.10"
+nsh-base = { version = "0.10", default-features = false, features = ["plot"] }
+nsh-design = { version = "0.5", default-features = false, optional = true }
 
 [dev-dependencies]
-# NSH 0.9 generates TypeScript declarations only with this feature; the export tests read them.
-nsh-core = { version = "0.9", features = ["declarations"] }
+# NSH generates TypeScript declarations only with this feature; the export tests read them.
+nsh-core = { version = "0.10", features = ["declarations"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # Reads src/cards/spec for the packages/fin-ui-spec drift test; already in the tree through nsh-macros.
