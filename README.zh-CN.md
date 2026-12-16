@@ -122,6 +122,12 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 
 点十字线查看收盘价，拖动图表查看其他交易日。锁定十字线后，缩放以它为中心。旋转屏幕会在柱间距允许的范围内保留相对缩放比例。重置会清除十字线，回到最新一段行情。安全区留白由外层视图处理。
 
+## 静态投影
+
+`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 13 个 catalog 组件中的 12 个：六种图表和六种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`）。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。
+
+卡片画全：`event_timeline` 写出所有事件，而不是屏幕上的前三条；工具留空的数值保持留空，并在下方写出原因，因为纸面上没有可以点开的提示。在 `palette` 里传入应用的 token（`foreground`、`mutedForeground`、`border`、`muted`、`chart`、`priceUp`、`priceDown`）；SVG 内嵌在定义了 CSS 变量的页面里时，也可以直接传 CSS 变量。空列表（没有事件、没有异动）会抛错：这时只打印数据表的空状态文案。
+
 ## JS/TS 契约包
 
 `packages/fin-ui-spec`（`@aimpact-inc/fin-ui-spec`）是给不运行 NSH 的 JS 和 TS 使用方的 snapshot 传输契约：每个 snapshot 的 JSON Schema、其枚举和显示 props，TypeScript 类型（`FinanceSnapshotMap`、`FinancePropsMap`、`FinanceComponent` 等），带 fin-ui 边界和跨字段规则的校验器，以及以 `FIN_UI_LIMITS` 导出的金融限制。它没有依赖。契约文件由 `src/cards/spec` 生成，过期时 `cargo test` 会失败；用下面的命令重新生成：

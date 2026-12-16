@@ -1717,15 +1717,260 @@ fn print_peer_comparison_stars_the_subject_and_rejects_an_amount_without_unit() 
     )
     .unwrap_err();
     assert!(error.contains("requires a unit"), "{error}");
-    // A component without a chart, and a width out of range, are errors too.
+    // An empty list, metric_table (its projection is its Data table) and a width out of range are errors too.
     let list = json!({ "component": "change_list", "props": {}, "snapshot": { "asOf": "2026-03-27", "items": [] } });
-    assert!(chart_svg(list, "en").unwrap_err().contains("no chart"));
+    assert!(
+        chart_svg(list, "en")
+            .unwrap_err()
+            .contains("items must not be empty")
+    );
     let narrow: fin_ui::exports::ChartSvgOptionsInput =
         decode(&json!({ "locale": "en", "width": 100 }));
     let item = decode(
         &json!({ "component": "peer_comparison", "props": {}, "snapshot": snapshot("percent") }),
     );
     assert!(fin_ui::exports::FinanceExports::render_chart_svg(item, narrow).is_err());
+}
+
+/// The fixture item of `component` in the Data table goldens, and its locale.
+fn fixture_item(component: &str) -> Value {
+    let cases: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string("tests/fixtures/data/finance_tables.json").unwrap(),
+    )
+    .unwrap();
+    cases
+        .into_iter()
+        .map(|c| c["input"]["item"].clone())
+        .find(|item| item["component"] == component)
+        .unwrap_or_else(|| panic!("no {component} fixture"))
+}
+
+/// `text` as print writes it in chrome style with fill `fill`: the end of its `<text>` element.
+fn written(text: &str, fill: &str) -> String {
+    format!(
+        r#"fill="{fill}">{}</text>"#,
+        fin_ui::cards::print::escape(text)
+    )
+}
+
+#[test]
+fn every_catalog_component_but_metric_table_has_a_static_projection() {
+    let cases: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string("tests/fixtures/data/finance_tables.json").unwrap(),
+    )
+    .unwrap();
+    let mut drawn = std::collections::BTreeSet::new();
+    for case in cases {
+        let item = case["input"]["item"].clone();
+        let component = item["component"].as_str().unwrap().to_owned();
+        for locale in ["en", "zh-Hans", "zh-Hant"] {
+            let result = chart_svg(item.clone(), locale);
+            if component == "metric_table" {
+                assert!(result.unwrap_err().contains("finance_tables"));
+                continue;
+            }
+            // An empty list has nothing to draw: an error, so the app prints the Data table's empty message alone.
+            let snapshot = &item["snapshot"];
+            if ["events", "items"].iter().any(|k| snapshot[k] == json!([])) {
+                assert!(result.unwrap_err().contains("must not be empty"));
+                continue;
+            }
+            let svg = result.unwrap_or_else(|e| panic!("{component} in {locale}: {e}"));
+            assert_well_formed(&svg);
+        }
+        drawn.insert(component);
+    }
+    assert_eq!(drawn.len(), 13, "{drawn:?}");
+}
+
+#[test]
+fn print_kpi_strip_colors_each_change_and_says_why_a_figure_is_blank() {
+    let mut item = fixture_item("kpi_strip");
+    item["snapshot"]["missingReasons"] = json!({ "/items/4/value": "not_disclosed" });
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    let snapshot: KpiSnapshot = decode(&item["snapshot"]);
+    let close = &snapshot.items[0];
+    let rise = kpi_change(close, snapshot.unit, Locale::En).unwrap();
+    assert_eq!(rise.direction, Some(Direction::Up));
+    // English is green-up: a rise takes the `price-up` token.
+    assert!(
+        svg.contains(&format!(
+            r##"fill="#008932" font-weight="500">{}</text>"##,
+            rise.text
+        )),
+        "{svg}"
+    );
+    let vs = (labels(Locale::En).compared_with)("Previous close");
+    assert!(svg.contains(&written(&vs, "#5f5d57")), "{svg}");
+    // The blank ROE stays blank, as on screen, and since paper has no cue to press, its reason is written under it.
+    assert_eq!(svg.matches(r#"font-size="20""#).count(), 4);
+    let reason = disclosures(Locale::En).missing(MissingReason::NotDisclosed);
+    assert!(svg.contains(&written(reason, "#5f5d57")), "{svg}");
+    // Five tiles are a row of three over a row of two.
+    assert_eq!(svg.matches(r#"rx="8""#).count(), 5);
+
+    // Chinese is red-up: the same rise takes the `price-down` token.
+    let zh = chart_svg(item, "zh-Hans").unwrap();
+    let rise = kpi_change(close, snapshot.unit, Locale::ZhHans).unwrap();
+    assert!(zh.contains(&format!(
+        r##"fill="#d70015" font-weight="500">{}</text>"##,
+        rise.text
+    )));
+}
+
+#[test]
+fn print_metric_compare_writes_the_picked_metrics_with_their_previous_figure() {
+    let item = fixture_item("metric_compare");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    let words = labels(Locale::En);
+    // Three metrics picked of four: operating cash flow stays out.
+    assert!(svg.contains(">Revenue</text>") && svg.contains(">Gross margin</text>"));
+    assert!(!svg.contains("Operating cash flow"));
+    let previous = period_text(
+        &decode(&json!({ "periodEnd": "2024-12-31", "periodType": "FY" })),
+        Locale::En,
+    );
+    let earlier = format_figure_text(metric_figure(
+        MetricKind::Percent,
+        Some(Unit::Million),
+        Some(37.93),
+    ));
+    assert!(
+        svg.contains(&written(&(words.labelled)(&previous, &earlier), "#5f5d57")),
+        "{svg}"
+    );
+    assert_eq!(svg.matches(r#"rx="8""#).count(), 3);
+}
+
+#[test]
+fn print_shareholding_draws_a_bar_per_holder_and_the_others_last() {
+    let mut item = fixture_item("shareholding");
+    item["snapshot"]["otherPercent"] = json!(48.0);
+    let svg = chart_svg(item, "en").unwrap();
+    assert_well_formed(&svg);
+    assert!(svg.contains(">Harbour Family Trust</text>"));
+    assert!(svg.contains(&format!(
+        r##"fill="#21201c" font-size="13">{}</text>"##,
+        percent_text(Some(32.15), Locale::En)
+    )));
+    assert!(svg.contains(&written(
+        &count_text(Some(1_286_000_000.0), Locale::En),
+        "#5f5d57"
+    )));
+    // Five holders and the others: a track and a fill each, the holders in chart-3 and the others muted.
+    assert_eq!(svg.matches(r##"fill="#efede6""##).count(), 6);
+    assert_eq!(svg.matches(r##"rx="3" fill="#3e63dd""##).count(), 5);
+    let others = labels(Locale::En).other_holders;
+    assert!(svg.contains(&format!(">{others}</text>")));
+    assert!(svg.contains(r##"rx="3" fill="#5f5d57""##));
+}
+
+#[test]
+fn print_change_list_draws_each_path_and_colors_each_change() {
+    let item = fixture_item("change_list");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    let snapshot: ChangeListSnapshot = decode(&item["snapshot"]);
+    assert_eq!(
+        svg.matches(r##"stroke="#b5532f" stroke-width="1.5""##)
+            .count(),
+        snapshot.items.iter().filter(|e| e.series.len() > 1).count()
+    );
+    for entry in &snapshot.items {
+        let change = fin_ui::core::format::format_percent_change_in(
+            entry.change_percent,
+            Locale::En.format(),
+        );
+        let fill = match change.direction {
+            Some(Direction::Up) => "#008932",
+            Some(Direction::Down) => "#d70015",
+            _ => continue,
+        };
+        assert!(
+            svg.contains(&format!(
+                r#"fill="{fill}" font-size="13">{}</text>"#,
+                change.text
+            )),
+            "{svg}"
+        );
+        assert!(svg.contains(&written(&entry.note, "#5f5d57")));
+    }
+}
+
+#[test]
+fn print_event_timeline_writes_every_event_and_its_link_address() {
+    let item = fixture_item("event_timeline");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    let snapshot: EventTimelineSnapshot = decode(&item["snapshot"]);
+    // The screen previews three behind "+N more"; paper writes all five.
+    assert!(snapshot.events.len() > 3);
+    for event in &snapshot.events {
+        assert!(
+            svg.contains(&format!(
+                ">{}</text>",
+                fin_ui::cards::print::escape(&event.title)
+            )),
+            "{}",
+            event.title
+        );
+    }
+    assert!(svg.contains(">https://www.hkexnews.hk/index.htm</text>"));
+    assert!(svg.contains(&format!(
+        ">{}</text>",
+        labels(Locale::En).events.get(EventType::Buyback)
+    )));
+
+    // A long title wraps at the width instead of running off the page, in CJK too.
+    let mut long = item;
+    long["snapshot"]["events"][0]["title"] =
+        json!("中期股息派發公告及暫停辦理股份過戶登記手續之安排與相關事項說明");
+    let narrow: fin_ui::exports::ChartSvgOptionsInput =
+        decode(&json!({ "locale": "zh-Hant", "width": 240 }));
+    let svg = fin_ui::exports::FinanceExports::render_chart_svg(decode(&long), narrow).unwrap();
+    assert_well_formed(&svg);
+    // 18 full-width characters fit 240 points at 13 points each; the 19th starts the next line.
+    assert!(
+        svg.contains(">中期股息派發公告及暫停辦理股份過戶登</text>"),
+        "{svg}"
+    );
+    assert!(svg.contains(">記手續之安排與相關事項說明</text>"), "{svg}");
+}
+
+#[test]
+fn print_valuation_sensitivity_boxes_the_base_case_and_explains_a_blank_cell() {
+    let mut item = fixture_item("valuation_sensitivity");
+    item["snapshot"]["missingReasons"] = json!({ "/values/4/2": "under_review" });
+    let svg = chart_svg(item, "en").unwrap();
+    assert_well_formed(&svg);
+    // The base case (8%, 2%) is boxed in the foreground and bold; 45.5 is above the 41.85 close, so green-up.
+    assert!(
+        svg.contains(r##"rx="2" fill="#efede6" stroke="#21201c""##),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(r##"fill="#008932" font-weight="600">45.5</text>"##),
+        "{svg}"
+    );
+    // 40 is below the close: the fall's color.
+    assert!(svg.contains(r##"fill="#d70015">40</text>"##), "{svg}");
+    let reason = disclosures(Locale::En).missing(MissingReason::UnderReview);
+    let line = (labels(Locale::En).labelled)(Locale::En.no_value(), reason);
+    assert!(svg.contains(&written(&line, "#5f5d57")), "{svg}");
+}
+
+#[test]
+fn print_palette_takes_the_muted_token_from_the_app() {
+    let options: fin_ui::exports::ChartSvgOptionsInput =
+        decode(&json!({ "locale": "en", "palette": { "muted": "var(--muted)" } }));
+    let svg = fin_ui::exports::FinanceExports::render_chart_svg(
+        decode(&fixture_item("kpi_strip")),
+        options,
+    )
+    .unwrap();
+    assert!(svg.contains(r#"rx="8" fill="var(--muted)""#), "{svg}");
 }
 
 #[test]

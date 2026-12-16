@@ -201,6 +201,35 @@ impl<'a> Doc<'a> {
         let _ = write!(self.body, ">{}</text>", escape(content));
     }
 
+    /// `content` at `(x, y)` in `style`'s size and weight; blank text writes nothing.
+    pub(super) fn styled_text(
+        &mut self,
+        x: f64,
+        y: f64,
+        content: &str,
+        anchor: Anchor,
+        fill: &str,
+        style: Style,
+    ) {
+        if content.is_empty() {
+            return;
+        }
+        let _ = write!(
+            self.body,
+            r#"<text x="{}" y="{}" text-anchor="{}" fill="{fill}""#,
+            n(x),
+            n(y),
+            anchor.name()
+        );
+        if style.size != FONT {
+            let _ = write!(self.body, r#" font-size="{}""#, n(style.size));
+        }
+        if style.weight != 400 {
+            let _ = write!(self.body, r#" font-weight="{}""#, style.weight);
+        }
+        let _ = write!(self.body, ">{}</text>", escape(content));
+    }
+
     /// `content` cut at `width`: a nested viewport clips it, so no `id` can collide when several charts share a page.
     pub(super) fn clipped_text(
         &mut self,
@@ -211,6 +240,34 @@ impl<'a> Doc<'a> {
         content: &str,
         fill: &str,
     ) {
+        self.clipped_styled(
+            x,
+            top,
+            width,
+            height,
+            content,
+            Anchor::Start,
+            fill,
+            Style::CHROME,
+        );
+    }
+
+    /// `content` in `style`, vertically centred in a `width` × `height` box at `(x, top)` and cut at its edges.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn clipped_styled(
+        &mut self,
+        x: f64,
+        top: f64,
+        width: f64,
+        height: f64,
+        content: &str,
+        anchor: Anchor,
+        fill: &str,
+        style: Style,
+    ) {
+        if content.is_empty() || width <= 0.0 {
+            return;
+        }
         let _ = write!(
             self.body,
             r#"<svg x="{}" y="{}" width="{}" height="{}">"#,
@@ -219,14 +276,44 @@ impl<'a> Doc<'a> {
             n(width),
             n(height)
         );
-        self.text(
-            0.0,
-            height / 2.0 + FONT * 0.35,
+        let at = match anchor {
+            Anchor::Start => 0.0,
+            Anchor::Middle => width / 2.0,
+            Anchor::End => width,
+        };
+        self.styled_text(
+            at,
+            height / 2.0 + style.size * 0.35,
             content,
-            Anchor::Start,
+            anchor,
             fill,
+            style,
         );
         self.body.push_str("</svg>");
+    }
+
+    /// A rectangle with corners of radius `radius`, filled with `fill` and, when given, outlined in `stroke`.
+    pub(super) fn rounded(
+        &mut self,
+        (x, y, w, h): (f64, f64, f64, f64),
+        radius: f64,
+        fill: Option<&str>,
+        stroke: Option<&str>,
+    ) {
+        let _ = write!(
+            self.body,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{}""#,
+            n(x),
+            n(y),
+            n(w.max(0.0)),
+            n(h.max(0.0)),
+            n(radius),
+            fill.unwrap_or("none")
+        );
+        if let Some(stroke) = stroke {
+            let _ = write!(self.body, r#" stroke="{stroke}" stroke-width="1""#);
+        }
+        self.body.push_str("/>");
     }
 
     /// A text row's baseline for a row whose top is `top`.
@@ -345,6 +432,86 @@ impl<'a> Doc<'a> {
         out.push_str("</svg>");
         out
     }
+}
+
+/// A text's size and weight, as the screen's `text-*` and `font-*` classes at print scale.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Style {
+    pub(super) size: f64,
+    pub(super) weight: u16,
+}
+
+impl Style {
+    /// `text-xs`: chrome, captions and notes.
+    pub(super) const CHROME: Self = Self {
+        size: FONT,
+        weight: 400,
+    };
+    /// `text-xs font-medium`.
+    pub(super) const CHROME_MEDIUM: Self = Self {
+        size: FONT,
+        weight: 500,
+    };
+    /// `text-sm`: a list's names and figures.
+    pub(super) const BODY: Self = Self {
+        size: 13.0,
+        weight: 400,
+    };
+    /// `text-sm font-medium`: a list's titles and codes.
+    pub(super) const BODY_MEDIUM: Self = Self {
+        size: 13.0,
+        weight: 500,
+    };
+    /// `text-lg font-semibold`: a compared figure.
+    pub(super) const FIGURE: Self = Self {
+        size: 18.0,
+        weight: 600,
+    };
+    /// `text-xl font-semibold`: a headline figure.
+    pub(super) const HEADLINE: Self = Self {
+        size: 20.0,
+        weight: 600,
+    };
+
+    /// The height of one line of this text: the screen's line heights for these sizes.
+    pub(super) fn line(self) -> f64 {
+        (self.size * 1.45).round()
+    }
+
+    /// `y` of the baseline of a line whose top is `top`.
+    pub(super) fn baseline(self, top: f64) -> f64 {
+        top + self.line() / 2.0 + self.size * 0.35
+    }
+}
+
+/// `text` broken into lines no wider than `width` at `size`: after a space where one fits, otherwise between any two
+/// characters (CJK has no spaces). Print has no font metrics, so the widths are [`text_width`]'s estimate.
+pub(super) fn wrap(text: &str, width: f64, size: f64) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.split('\n') {
+        let mut line = String::new();
+        // The byte index in `line` just after its last space, where it can break.
+        let mut space: Option<usize> = None;
+        for c in paragraph.chars() {
+            line.push(c);
+            if c == ' ' {
+                space = Some(line.len());
+                continue;
+            }
+            if text_width(&line, size) <= width || line.chars().count() == 1 {
+                continue;
+            }
+            let rest = match space {
+                Some(at) if at < line.len() => line.split_off(at),
+                _ => line.pop().map(String::from).unwrap_or_default(),
+            };
+            lines.push(line.trim_end().to_owned());
+            line = rest;
+            space = None;
+        }
+        lines.push(line.trim_end().to_owned());
+    }
+    lines
 }
 
 /// A series by name, so none depends on its color alone; a dashed one is a benchmark.
