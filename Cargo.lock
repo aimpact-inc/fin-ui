@@ -557,7 +557,7 @@ dependencies = [
 
 [[package]]
 name = "fin-ui-static"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "fin-ui",
  "nsh-core",
