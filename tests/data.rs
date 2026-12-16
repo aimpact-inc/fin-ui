@@ -1169,6 +1169,7 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "financeMissingValues",
             "financeLabels",
             "qualifiedLabel",
+            "chartPalette",
             "renderChartSvg",
         ]
     );
@@ -1861,7 +1862,7 @@ fn print_shareholding_draws_a_bar_per_holder_and_the_others_last() {
     )));
     // Five holders and the others: a track and a fill each, the holders in chart-3 and the others muted.
     assert_eq!(svg.matches(r##"fill="#efede6""##).count(), 6);
-    assert_eq!(svg.matches(r##"rx="3" fill="#3e63dd""##).count(), 5);
+    assert_eq!(svg.matches(r##"rx="3" fill="#6d4fd1""##).count(), 5);
     let others = labels(Locale::En).other_holders;
     assert!(svg.contains(&format!(">{others}</text>")));
     assert!(svg.contains(r##"rx="3" fill="#5f5d57""##));
@@ -1874,7 +1875,7 @@ fn print_change_list_draws_each_path_and_colors_each_change() {
     assert_well_formed(&svg);
     let snapshot: ChangeListSnapshot = decode(&item["snapshot"]);
     assert_eq!(
-        svg.matches(r##"stroke="#b5532f" stroke-width="1.5""##)
+        svg.matches(r##"stroke="#2257d6" stroke-width="1.5""##)
             .count(),
         snapshot.items.iter().filter(|e| e.series.len() > 1).count()
     );

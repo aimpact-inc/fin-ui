@@ -114,9 +114,23 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+## 图表配色
+
+图表按名称从应用主题读取颜色：序列和线条用 `chart-1` 到 `chart-5`，热力图填色用 `heat-low` / `heat-high`。主题里缺少这两个热力图 token 时，`Heatmap` 会显示一行提示，写明缺哪个 token，不画表格。`chartPalette(name)` 返回一组内置的七个颜色，格式是 `{ light, dark }` token 表：`starlight`（蓝色序列，热力图从蓝到星光黄，默认）、`violet_teal`、`violet_blue` 和 `slate`。每组的序列色在白色或 `#222221` 卡片上对比度都至少 4.5:1。把配色叠在应用自己的 token 上，再传给 `setTheme`；主色、底色和涨跌色仍由应用决定。
+
+```tsx
+import { setTheme } from "nsh";
+import { chartPalette } from "fin-ui";
+import manifest from "./nsh.json";
+
+const { theme, light, dark } = manifest.theme.cssVars;
+const colors = chartPalette("starlight");
+setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
+```
+
 ## Gallery
 
-`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件。用 `nsh run examples/gallery` 运行。
+`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件，并可切换图表配色。用 `nsh run examples/gallery` 运行。
 
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 

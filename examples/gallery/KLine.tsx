@@ -1,6 +1,7 @@
 import { mount, platform, safeArea, Text, View } from "nsh";
 import { KLine } from "fin-ui";
 import { FIXTURES } from "./fixtures";
+import "./palette";
 
 const { subject, currency, bars, asOf } = FIXTURES["w04"]!.snapshot;
 

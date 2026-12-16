@@ -29,7 +29,7 @@ use std::fmt;
 
 pub use svg::escape;
 
-use crate::base::{Locale, PriceConvention, direction_class};
+use crate::base::{ChartPaletteName, Locale, PriceConvention, direction_class};
 use crate::cards::data::FinanceItem;
 use crate::cards::labels::labels;
 use crate::core::format::Direction;
@@ -37,7 +37,7 @@ use crate::core::layout::LayoutError;
 
 /// Literal colors for a print chart: SVG cannot read the app's theme tokens.
 ///
-/// The defaults are the gallery theme's light tokens. Any CSS color string works, `var(--chart-1)` included when the
+/// The defaults are the gallery theme's light tokens, its series colors those of the default [`ChartPaletteName`]. Any CSS color string works, `var(--chart-1)` included when the
 /// SVG is inlined in a page that defines it; values are escaped, never parsed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChartPalette {
@@ -67,13 +67,10 @@ impl Default for ChartPalette {
             muted_foreground: "#5f5d57".into(),
             border: "#e3e0d7".into(),
             muted: "#efede6".into(),
-            chart: [
-                "#b5532f".into(),
-                "#208368".into(),
-                "#3e63dd".into(),
-                "#ab6400".into(),
-                "#8e4ec6".into(),
-            ],
+            chart: {
+                let light = ChartPaletteName::default().colors().light;
+                [0, 1, 2, 3, 4].map(|i| light[i].to_owned())
+            },
             price_up: "#008932".into(),
             price_down: "#d70015".into(),
         }
