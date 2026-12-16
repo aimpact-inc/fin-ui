@@ -128,6 +128,8 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 
 卡片画全：`event_timeline` 写出所有事件，而不是屏幕上的前三条；工具留空的数值保持留空，并在下方写出原因，因为纸面上没有可以点开的提示。在 `palette` 里传入应用的 token（`foreground`、`mutedForeground`、`border`、`muted`、`chart`、`priceUp`、`priceDown`）；SVG 内嵌在定义了 CSS 变量的页面里时，也可以直接传 CSS 变量。空列表（没有事件、没有异动）会抛错：这时只打印数据表的空状态文案。
 
+`packages/fin-ui-static`（`@aimpact-inc/fin-ui-static`）把同一套投影提供给不运行 NSH 的应用：这份代码编译成的 WebAssembly 模块（没有任何导入），加一个小的加载器。详见它的 README。
+
 ## JS/TS 契约包
 
 `packages/fin-ui-spec`（`@aimpact-inc/fin-ui-spec`）是给不运行 NSH 的 JS 和 TS 使用方的 snapshot 传输契约：每个 snapshot 的 JSON Schema、其枚举和显示 props，TypeScript 类型（`FinanceSnapshotMap`、`FinancePropsMap`、`FinanceComponent` 等），带 fin-ui 边界和跨字段规则的校验器，以及以 `FIN_UI_LIMITS` 导出的金融限制。它没有依赖。契约文件由 `src/cards/spec` 生成，过期时 `cargo test` 会失败；用下面的命令重新生成：

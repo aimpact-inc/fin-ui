@@ -1,0 +1,38 @@
+{
+  "name": "@aimpact-inc/fin-ui-static",
+  "version": "0.6.0",
+  "description": "fin-ui's static projection without NSH: every finance catalog component as one self-contained SVG, from a WebAssembly module with no imports.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aimpact-inc/fin-ui.git",
+    "directory": "packages/fin-ui-static"
+  },
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./fin-ui-static.wasm": "./fin-ui-static.wasm"
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "fin-ui-static.wasm",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@aimpact-inc/fin-ui-spec": "^0.3.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs",
+    "test": "node build.mjs && node --test test/static.test.js"
+  }
+}

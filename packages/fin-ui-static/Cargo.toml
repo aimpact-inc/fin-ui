@@ -1,0 +1,18 @@
+[package]
+name = "fin-ui-static"
+version = "0.6.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "fin-ui's static projection as a WebAssembly module for apps that do not run NSH"
+repository = "https://github.com/aimpact-inc/fin-ui"
+# Shipped as the npm package @aimpact-inc/fin-ui-static, not as a crate.
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fin-ui = { path = "../.." }
+nsh-core = "0.9"
+# Parses every number to the f64 the JS caller holds, as fin-ui's tests do: the default parser may be off by an ulp.
+serde_json = { version = "1", features = ["float_roundtrip"] }

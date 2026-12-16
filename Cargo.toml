@@ -12,7 +12,7 @@ include = ["/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/src/**/*.rs"]
 
 # fin-ui is a standalone crate. The catalog is a crate of its own, so that only it depends on gen-ui.
 [workspace]
-members = ["catalog"]
+members = ["catalog", "packages/fin-ui-static"]
 
 [features]
 # Draws base's card, badge and segmented control with the app's nsh-design recipes.
@@ -31,3 +31,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # Reads src/cards/spec for the packages/fin-ui-spec drift test; already in the tree through nsh-macros.
 syn = { version = "2", features = ["full"] }
+
+# The WebAssembly module of packages/fin-ui-static: small over fast, one codegen unit, no unwinding.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

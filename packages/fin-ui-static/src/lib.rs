@@ -1,0 +1,167 @@
+//! fin-ui's static projection for apps that do not run NSH: a WebAssembly module with a byte ABI.
+//!
+//! JS writes a request's UTF-8 JSON into memory it took with [`fin_ui_alloc`], calls a function with the pointers
+//! and lengths, and reads the reply from [`fin_ui_reply_ptr`] / [`fin_ui_reply_len`]: the output when the call
+//! returns 0, an error message when it returns 1. The JS loader in this package hides all of that.
+//!
+//! Requests decode exactly as fin-ui's NSH exports decode them (`{ component, props, snapshot }` and
+//! `renderChartSvg`'s options), so one item draws the same in both.
+
+use std::cell::RefCell;
+
+use fin_ui::base::Locale;
+use fin_ui::cards::data::DataTableModel;
+use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports, OwnedFinanceItem};
+use nsh_core::element::{JsError, JsValue, from_json};
+use serde_json::{Map, Value, json};
+
+thread_local! {
+    static REPLY: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `len` bytes for JS to write a request into; free them with [`fin_ui_free`].
+#[unsafe(no_mangle)]
+pub extern "C" fn fin_ui_alloc(len: usize) -> *mut u8 {
+    let mut buffer = Vec::<u8>::with_capacity(len);
+    let ptr = buffer.as_mut_ptr();
+    std::mem::forget(buffer);
+    ptr
+}
+
+/// Frees `len` bytes [`fin_ui_alloc`] returned.
+///
+/// # Safety
+///
+/// `ptr` and `len` are a pair [`fin_ui_alloc`] returned, freed once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_free(ptr: *mut u8, len: usize) {
+    // SAFETY: the caller passes back an allocation of exactly this capacity.
+    drop(unsafe { Vec::from_raw_parts(ptr, 0, len) });
+}
+
+/// Where the last call's reply starts.
+#[unsafe(no_mangle)]
+pub extern "C" fn fin_ui_reply_ptr() -> *const u8 {
+    REPLY.with(|r| r.borrow().as_ptr())
+}
+
+/// How long the last call's reply is, in bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn fin_ui_reply_len() -> usize {
+    REPLY.with(|r| r.borrow().len())
+}
+
+/// The request at `(ptr, len)` as JSON.
+///
+/// # Safety
+///
+/// `(ptr, len)` is memory the caller wrote, live for the call.
+unsafe fn request(ptr: *const u8, len: usize) -> Result<Value, String> {
+    // SAFETY: guaranteed by the caller.
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    serde_json::from_slice(bytes).map_err(|e| format!("invalid JSON: {e}"))
+}
+
+fn decode<T: JsValue>(value: &Value, what: &str) -> Result<T, String> {
+    from_json(value).map_err(|e| format!("{what}: {e}"))
+}
+
+/// Stores the reply and returns the status JS reads.
+fn reply(result: Result<String, String>) -> u32 {
+    let (status, text) = match result {
+        Ok(text) => (0, text),
+        Err(message) => (1, message),
+    };
+    REPLY.with(|r| *r.borrow_mut() = text.into_bytes());
+    status
+}
+
+/// `renderChartSvg(item, options)`: the item's view as one self-contained SVG.
+pub fn render_chart_svg(item: &Value, options: &Value) -> Result<String, String> {
+    let item: OwnedFinanceItem = decode(item, "item")?;
+    let options: ChartSvgOptionsInput = decode(options, "options")?;
+    FinanceExports::render_chart_svg(item, options).map_err(|e| match e {
+        JsError::Type(m) | JsError::Range(m) | JsError::Error(m) => m,
+        other => format!("{other:?}"),
+    })
+}
+
+/// `financeTables(item, locale)`: the item's Data tables, as fin-ui's NSH export gives them.
+pub fn finance_tables(item: &Value, locale: &Value) -> Result<Value, String> {
+    let item: OwnedFinanceItem = decode(item, "item")?;
+    let locale: Locale = decode(locale, "locale")?;
+    Ok(Value::Array(
+        FinanceExports::finance_tables(item, locale)
+            .iter()
+            .map(table_json)
+            .collect(),
+    ))
+}
+
+/// A Data table as JSON, with the members fin-ui's NSH export sets: `numeric`, `wide`, `value` and `note` only when
+/// present, so `cell.value === undefined` holds as it does there.
+fn table_json(table: &DataTableModel) -> Value {
+    let cell = |c: &fin_ui::cards::data::DataCell| {
+        let mut o = Map::new();
+        o.insert("text".into(), json!(c.text));
+        if c.numeric {
+            o.insert("numeric".into(), json!(true));
+        }
+        if c.wide {
+            o.insert("wide".into(), json!(true));
+        }
+        if let Some(v) = c.value {
+            o.insert("value".into(), json!(v));
+        }
+        if let Some(n) = &c.note {
+            o.insert("note".into(), json!(n));
+        }
+        Value::Object(o)
+    };
+    json!({
+        "title": table.title,
+        "header": table.header.iter().map(cell).collect::<Vec<_>>(),
+        "rows": table.rows.iter().map(|r| r.iter().map(cell).collect::<Vec<_>>()).collect::<Vec<_>>(),
+    })
+}
+
+/// [`render_chart_svg`] over the byte ABI: the item's JSON at `(item, item_len)`, the options' at
+/// `(options, options_len)`; replies with the SVG.
+///
+/// # Safety
+///
+/// Both pairs are memory the caller wrote, live for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_render_chart_svg(
+    item: *const u8,
+    item_len: usize,
+    options: *const u8,
+    options_len: usize,
+) -> u32 {
+    // SAFETY: guaranteed by the caller.
+    let result =
+        unsafe { request(item, item_len).and_then(|i| Ok((i, request(options, options_len)?))) }
+            .and_then(|(i, o)| render_chart_svg(&i, &o));
+    reply(result)
+}
+
+/// [`finance_tables`] over the byte ABI: the item's JSON and the locale's (a JSON string); replies with the tables'
+/// JSON.
+///
+/// # Safety
+///
+/// Both pairs are memory the caller wrote, live for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_finance_tables(
+    item: *const u8,
+    item_len: usize,
+    locale: *const u8,
+    locale_len: usize,
+) -> u32 {
+    // SAFETY: guaranteed by the caller.
+    let result =
+        unsafe { request(item, item_len).and_then(|i| Ok((i, request(locale, locale_len)?))) }
+            .and_then(|(i, l)| finance_tables(&i, &l))
+            .map(|tables| tables.to_string());
+    reply(result)
+}
