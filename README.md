@@ -167,6 +167,9 @@ blank stays blank with its reason written under it, since paper has no cue to pr
 when the SVG is inlined in a page that defines them. An empty list (no events, no movers) throws: print the Data
 table's empty message instead.
 
+`packages/fin-ui-static` (`@aimpact-inc/fin-ui-static`) ships the same projection to apps that do not run NSH: this
+code compiled to a WebAssembly module with no imports, and a small loader. See its README.
+
 ## JS/TS contract package
 
 `packages/fin-ui-spec` (`@aimpact-inc/fin-ui-spec`) is the snapshot wire contract for JS and TS consumers that do not run
