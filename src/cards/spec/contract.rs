@@ -192,7 +192,7 @@ pub enum Rule {
         record: &'static str,
     },
     /// The links at `links` (`source`, `target`, `value`) flow forward: none from a node into itself, none closing a
-    /// cycle, and none leaving a node with more than flows into it, except a node nothing flows into. Sums compare
+    /// cycle, and none leaving a node with more than flows into it, except a node no link enters. Sums compare
     /// within [`FLOW_TOLERANCE`] of the inflow, so `0.1 + 0.2` may leave a node that takes in `0.3`.
     Flow {
         /// The array of links.

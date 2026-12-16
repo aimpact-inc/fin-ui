@@ -588,11 +588,14 @@ pub(super) fn statement_sankey(
     let line_width =
         |(name, value): &(&str, String)| text_width(name, FONT) + 4.0 + text_width(value, FONT);
     let edges = column_edges(&beside);
+    // The last column has no next column: its lines must end inside the paper.
     let fits = beside.nodes.iter().all(|n| {
-        edges.get(n.column + 1).is_none_or(|next| {
-            let start = n.rect.x + n.rect.width + FLOW_SPACE;
-            line_width(&texts[n.index]) + 4.0 <= next - start - FLOW_SPACE
-        })
+        let next = edges
+            .get(n.column + 1)
+            .copied()
+            .unwrap_or(width + FLOW_SPACE);
+        let start = n.rect.x + n.rect.width + FLOW_SPACE;
+        line_width(&texts[n.index]) + 4.0 <= next - start - FLOW_SPACE
     });
     let block = ROW * 2.0;
     let layout = if fits {

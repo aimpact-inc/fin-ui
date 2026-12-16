@@ -3189,7 +3189,7 @@ export const schema = {
           "type": "string"
         },
         "links": {
-          "description": "The flows between them: no line flows into itself or back into a line it came from, and no line sends out\nmore than it takes in, except a line nothing flows into.",
+          "description": "The flows between them: no line flows into itself or back into a line it came from, and no line sends out\nmore than it takes in, except a line no link enters.",
           "items": {
             "$ref": "#/$defs/StatementFlowLink"
           },

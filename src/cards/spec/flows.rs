@@ -59,7 +59,7 @@ pub struct StatementSankeySnapshot {
     /// The lines.
     pub nodes: Vec<StatementFlowNode>,
     /// The flows between them: no line flows into itself or back into a line it came from, and no line sends out
-    /// more than it takes in, except a line nothing flows into.
+    /// more than it takes in, except a line no link enters.
     pub links: Vec<StatementFlowLink>,
     /// Who published the data, such as `HKEX filings`; drawn beside the as-of line.
     #[prop(skip_none)]

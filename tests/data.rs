@@ -1932,6 +1932,20 @@ fn print_statement_sankey_labels_each_line_beside_its_node_or_above_it_when_narr
         let anchored = svg.contains(r#"text-anchor="end""#);
         assert_eq!(anchored, width < 400.0, "{width}: {svg}");
     }
+
+    // A last-column name too long for the room beside its node takes the line above it, so its value stays on paper.
+    let mut long = item.clone();
+    for node in long["snapshot"]["nodes"].as_array_mut().unwrap() {
+        if node["label"] == "Net profit" {
+            node["label"] = json!("归属于母公司股东的净利润");
+        }
+    }
+    let svg = chart_svg_at(long, json!({ "locale": "zh-Hans", "width": 712 })).unwrap();
+    assert!(svg.contains(">96.3亿</text>"), "{svg}");
+    for start in svg.split("<text x=\"").skip(1) {
+        let x: f64 = start.split('"').next().unwrap().parse().unwrap();
+        assert!(x <= 712.0, "a text starts off the paper at {x}: {svg}");
+    }
 }
 
 #[test]
