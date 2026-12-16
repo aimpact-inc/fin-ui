@@ -1,6 +1,7 @@
 use super::{
     cell_text, figure_currency, figure_measure, figure_text, is_base_cell, kpi_change, kpi_figure,
-    metric_figure, period_label, period_text, reference_change, relative_change,
+    metric_figure, period_label, period_text, reference_change, relative_change, security_fields,
+    security_name,
 };
 use crate::base::Locale;
 use crate::cards::{labels::labels, spec::*};
@@ -44,6 +45,8 @@ pub enum FinanceItem<'a> {
     ),
     /// One verified figure.
     FigureChip(&'a FigureChipProps, &'a FigureChipSnapshot),
+    /// A security's profile.
+    SecuritySummary(&'a SecuritySummaryProps, &'a SecuritySummarySnapshot),
 }
 
 impl FinanceItem<'_> {
@@ -65,6 +68,7 @@ impl FinanceItem<'_> {
             Self::KpiStrip(_, s) => s.source.as_deref(),
             Self::ValuationSensitivity(_, s) => s.source.as_deref(),
             Self::FigureChip(_, s) => s.source.as_deref(),
+            Self::SecuritySummary(_, s) => s.source.as_deref(),
         }
     }
 }
@@ -616,6 +620,18 @@ fn item_tables(item: FinanceItem<'_>, locale: Locale) -> Vec<DataTableModel> {
                     figure_cell(Figure::new(measure, Some(snapshot.value)), locale),
                     text(change.map_or_else(String::new, |change| change.text)),
                 ]],
+            )]
+        }
+        FinanceItem::SecuritySummary(props, snapshot) => {
+            let name = security_name(&snapshot.names, locale);
+            let fields = security_fields(snapshot, locale);
+            vec![table(
+                title(&props.title, components.security_summary).to_owned(),
+                vec![wide(columns.item), text(columns.value)],
+                std::iter::once((crate::cards::labels::securities(locale).name, name))
+                    .chain(fields)
+                    .map(|(label, value)| vec![text(label), text(value)])
+                    .collect(),
             )]
         }
         FinanceItem::ValuationSensitivity(props, snapshot) => sensitivity_tables(

@@ -158,6 +158,10 @@ fn finance_item(input: &Value, run: impl FnOnce(FinanceItem<'_>) -> Value) -> Va
             &decode(snapshot),
         )),
         "figure_chip" => run(FinanceItem::FigureChip(&decode(props), &decode(snapshot))),
+        "security_summary" => run(FinanceItem::SecuritySummary(
+            &decode(props),
+            &decode(snapshot),
+        )),
         component => panic!("unknown fixture component {component}"),
     }
 }
@@ -1173,6 +1177,7 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "relativeChange",
             "financeTables",
             "financeMissingValues",
+            "securityName",
             "financeLabels",
             "qualifiedLabel",
             "chartPalette",
@@ -1815,7 +1820,7 @@ fn every_catalog_component_but_metric_table_has_a_static_projection() {
         }
         drawn.insert(component);
     }
-    assert_eq!(drawn.len(), 14, "{drawn:?}");
+    assert_eq!(drawn.len(), 15, "{drawn:?}");
 }
 
 #[test]
@@ -1864,6 +1869,30 @@ fn figure_chip_writes_its_move_with_a_mark_and_speaks_it_in_words() {
         figure_text(&quiet, Locale::En).spoken,
         "Last close 41.85 HKD, as of 2026-11-27"
     );
+}
+
+#[test]
+fn print_security_summary_names_the_security_in_the_reader_language() {
+    let item = fixture_item("security_summary");
+    let svg = chart_svg(item.clone(), "en").unwrap();
+    assert_well_formed(&svg);
+    for part in [
+        "Harbour Lighthouse Holdings",
+        "Symbol",
+        "HBLH",
+        "Exchange",
+        "HKEX",
+        "Market",
+        "Main Board",
+        "Currency",
+        "HKD",
+        "Source: HKEX filings",
+    ] {
+        assert!(svg.contains(&format!(">{part}</text>")), "{part} in {svg}");
+    }
+    let zh = chart_svg(item, "zh-Hans").unwrap();
+    assert!(zh.contains(">港湾灯塔控股</text>"), "{zh}");
+    assert!(!zh.contains(">Harbour Lighthouse Holdings</text>"), "{zh}");
 }
 
 #[test]

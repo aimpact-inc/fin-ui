@@ -562,7 +562,8 @@ export const schema = {
         "change_list",
         "kpi_strip",
         "valuation_sensitivity",
-        "figure_chip"
+        "figure_chip",
+        "security_summary"
       ],
       "type": "string"
     },
@@ -2451,6 +2452,94 @@ export const schema = {
       ],
       "type": "string"
     },
+    "SecurityNames": {
+      "additionalProperties": false,
+      "description": "A security's display name in each language fin-ui writes: zh-HK reads the Traditional Chinese name.",
+      "properties": {
+        "en": {
+          "description": "English name.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "zhHans": {
+          "description": "Simplified Chinese name.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "zhHant": {
+          "description": "Traditional Chinese name.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "zhHans",
+        "zhHant"
+      ],
+      "type": "object"
+    },
+    "SecuritySummaryProps": {
+      "$ref": "#/$defs/FinanceProps",
+      "description": "Display options for a security summary."
+    },
+    "SecuritySummarySnapshot": {
+      "additionalProperties": false,
+      "description": "A security's profile as the data tool returned it: its names, symbol and listing. It carries no price.",
+      "properties": {
+        "asOf": {
+          "description": "ISO date or UTC timestamp of the profile.",
+          "format": "date-or-date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+          "type": "string"
+        },
+        "currency": {
+          "description": "Three-letter code of its trading currency.",
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        "exchange": {
+          "description": "The exchange it lists on, as the data tool names it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "market": {
+          "description": "The market or board it trades in, as the data tool names it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "names": {
+          "$ref": "#/$defs/SecurityNames",
+          "description": "Display names, one per language."
+        },
+        "source": {
+          "description": "The data source's display name, as the data tool gave it (\"HKEX filings\"), when it names one.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "symbol": {
+          "description": "Security code, such as `0700.HK`.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "asOf",
+        "symbol",
+        "names",
+        "exchange",
+        "market",
+        "currency"
+      ],
+      "type": "object"
+    },
     "SensitivityAxis": {
       "additionalProperties": false,
       "description": "The assumptions on one sensitivity axis. The Host requires unique values.",
@@ -3241,6 +3330,10 @@ export const schema = {
       "props": "RelativeTrendProps",
       "snapshot": "RelativeTrendSnapshot"
     },
+    "security_summary": {
+      "props": "SecuritySummaryProps",
+      "snapshot": "SecuritySummarySnapshot"
+    },
     "shareholding": {
       "props": "ShareholdingProps",
       "snapshot": "ShareholdingSnapshot"
@@ -3257,7 +3350,7 @@ export const schema = {
 };
 
 /** The finance widget components, in fin-ui's order. */
-export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip"]);
+export const FINANCE_COMPONENTS = Object.freeze(["metric_compare", "statement_chart", "price_chart", "price_trend", "relative_trend", "financial_trend", "shareholding", "peer_comparison", "metric_table", "event_timeline", "change_list", "kpi_strip", "valuation_sensitivity", "figure_chip", "security_summary"]);
 
 /** fin-ui's finance data and rendering bounds. */
 export const FIN_UI_LIMITS = Object.freeze({

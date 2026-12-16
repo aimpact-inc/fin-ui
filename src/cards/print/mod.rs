@@ -2,9 +2,9 @@
 //! documents, shared pages and any surface that does not run NSH. NSH cannot capture what a canvas paints, so an app
 //! puts these in its HTML instead.
 //!
-//! Thirteen of the fourteen catalog components draw here: the six charts, the six cards (`kpi_strip`,
-//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`) and the one-line
-//! `figure_chip`. `metric_table` is a table on screen too, so its projection is its Data table
+//! Fourteen of the fifteen catalog components draw here: the six charts, the seven cards (`kpi_strip`,
+//! `metric_compare`, `shareholding`, `change_list`, `event_timeline`, `valuation_sensitivity`, `security_summary`)
+//! and the one-line `figure_chip`. `metric_table` is a table on screen too, so its projection is its Data table
 //! ([`crate::cards::data::finance_tables`]), which every component also has: an app prints the SVG for what the reader
 //! sees and the table for the figures underneath.
 //!
@@ -273,6 +273,9 @@ pub fn render_chart_svg(
         ),
         FinanceItem::FigureChip(_, s) => {
             cards::figure_chip(s, locale, &ink, width, &label(words.figure_chip))
+        }
+        FinanceItem::SecuritySummary(_, s) => {
+            cards::security_summary(s, locale, &ink, width, &label(words.security_summary))
         }
         FinanceItem::MetricTable(..) => Err(ChartSvgError::new(
             "metric_table is a table: print its finance_tables",

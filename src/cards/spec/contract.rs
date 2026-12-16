@@ -574,6 +574,23 @@ pub const CONTRACTS: &[TypeContract] = &[
         ],
     },
     TypeContract {
+        name: "SecurityNames",
+        checks: &[("en", NAMED), ("zhHans", NAMED), ("zhHant", NAMED)],
+        rules: &[],
+    },
+    TypeContract {
+        name: "SecuritySummarySnapshot",
+        checks: &[
+            ("asOf", Check::Format(Format::DateOrDateTime)),
+            ("symbol", ID),
+            ("exchange", NAMED),
+            ("market", NAMED),
+            ("currency", CURRENCY),
+            ("source", NAMED),
+        ],
+        rules: &[],
+    },
+    TypeContract {
         name: "SensitivityMetric",
         checks: &[("label", NAMED)],
         rules: &[],

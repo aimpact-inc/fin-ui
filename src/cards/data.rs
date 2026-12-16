@@ -6,6 +6,7 @@ mod derivatives;
 mod figure;
 mod funding;
 mod quote;
+mod security;
 mod signals;
 mod supply;
 mod tables;
@@ -26,6 +27,7 @@ pub use funding::{
     funding_rate_text, rate_in,
 };
 pub use quote::{QuoteModel, countdown, pair_text, quote_model};
+pub use security::{security_fields, security_name};
 pub use tables::{
     DataCell, DataTableModel, FinanceItem, finance_missing_values, finance_tables,
     metric_table_model,

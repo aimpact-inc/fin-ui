@@ -649,8 +649,39 @@ export type KpiStripProps = FinanceProps;
 /** Display options for a valuation sensitivity grid. */
 export type ValuationSensitivityProps = FinanceProps;
 
+/** Display options for a security summary. */
+export type SecuritySummaryProps = FinanceProps;
+
 /** Display options for a figure chip. */
 export type FigureChipProps = FramelessProps;
+
+/** A security's display name in each language fin-ui writes: zh-HK reads the Traditional Chinese name. */
+export interface SecurityNames {
+  /** English name. */
+  en: string;
+  /** Simplified Chinese name. */
+  zhHans: string;
+  /** Traditional Chinese name. */
+  zhHant: string;
+}
+
+/** A security's profile as the data tool returned it: its names, symbol and listing. It carries no price. */
+export interface SecuritySummarySnapshot {
+  /** ISO date or UTC timestamp of the profile. */
+  asOf: string;
+  /** Security code, such as `0700.HK`. */
+  symbol: string;
+  /** Display names, one per language. */
+  names: SecurityNames;
+  /** The exchange it lists on, as the data tool names it. */
+  exchange: string;
+  /** The market or board it trades in, as the data tool names it. */
+  market: string;
+  /** Three-letter code of its trading currency. */
+  currency: string;
+  /** The data source's display name, as the data tool gave it ("HKEX filings"), when it names one. */
+  source?: string;
+}
 
 /**
  * Which side a signal points to.
@@ -1240,7 +1271,7 @@ export interface ValuationSensitivitySnapshot {
 export type Locale = "en" | "zh-Hans" | "zh-Hant" | "zh-HK";
 
 /** The finance widget component identifiers. */
-export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip";
+export type FinanceComponent = "metric_compare" | "statement_chart" | "price_chart" | "price_trend" | "relative_trend" | "financial_trend" | "shareholding" | "peer_comparison" | "metric_table" | "event_timeline" | "change_list" | "kpi_strip" | "valuation_sensitivity" | "figure_chip" | "security_summary";
 
 /** The snapshot each finance widget component renders. */
 export interface FinanceSnapshotMap {
@@ -1258,6 +1289,7 @@ export interface FinanceSnapshotMap {
   kpi_strip: KpiSnapshot;
   valuation_sensitivity: ValuationSensitivitySnapshot;
   figure_chip: FigureChipSnapshot;
+  security_summary: SecuritySummarySnapshot;
 }
 
 /** The display props of each finance widget component. */
@@ -1276,6 +1308,7 @@ export interface FinancePropsMap {
   kpi_strip: KpiStripProps;
   valuation_sensitivity: ValuationSensitivityProps;
   figure_chip: FigureChipProps;
+  security_summary: SecuritySummaryProps;
 }
 
 /** Every contract type by name: what `validate` takes. */
@@ -1358,6 +1391,9 @@ export interface FinanceTypeMap {
   RelativeTrendProps: RelativeTrendProps;
   RelativeTrendSnapshot: RelativeTrendSnapshot;
   ReportKind: ReportKind;
+  SecurityNames: SecurityNames;
+  SecuritySummaryProps: SecuritySummaryProps;
+  SecuritySummarySnapshot: SecuritySummarySnapshot;
   SensitivityAxis: SensitivityAxis;
   SensitivityAxisKind: SensitivityAxisKind;
   SensitivityBase: SensitivityBase;

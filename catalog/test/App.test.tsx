@@ -91,10 +91,13 @@ describe("finance catalog through gen-ui's renderer", () => {
     const theme = await tokens(app);
     const event = (label: string) => app.shows(`${block("EventTimeline")} >> text:${label}`);
     const rise = () => app.spanStyle(`${block("KpiStrip")} >> text:▲ +1.23%`).color;
-    expect([event("Dividend"), rise()]).toEqual([true, theme.priceUp]);
+    // A security profile's frame names the security as its card does, in the catalog's language.
+    const profile = (subject: string) => app.shows(`${block("SecuritySummary")} >> text:${subject}`);
+    expect([event("Dividend"), rise(), profile("Harbour Lighthouse Holdings · HBLH")]).toEqual([true, theme.priceUp, true]);
     await app.host.send("settings", { locale: "zh-Hans" });
     await app.waitUntil(() => event("派息"));
     expect([event("Dividend"), rise()]).toEqual([false, theme.priceDown]);
+    await app.waitUntil(() => profile("港湾灯塔控股 · HBLH"));
     await app.host.send("settings", { locale: "zh-Hans", convention: "green_up" });
     await app.waitUntil(() => rise() === theme.priceUp);
   });

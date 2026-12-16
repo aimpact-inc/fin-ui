@@ -3090,5 +3090,22 @@ export const FIXTURES: Record<string, { component: string; props: any; snapshot:
       },
       "source": "HKEX filings"
     }
+  },
+  "security summary": {
+    "component": "security_summary",
+    "props": {},
+    "snapshot": {
+      "asOf": "2026-11-27",
+      "symbol": "HBLH",
+      "names": {
+        "en": "Harbour Lighthouse Holdings",
+        "zhHans": "港湾灯塔控股",
+        "zhHant": "港灣燈塔控股"
+      },
+      "exchange": "HKEX",
+      "market": "Main Board",
+      "currency": "HKD",
+      "source": "HKEX filings"
+    }
   }
 };

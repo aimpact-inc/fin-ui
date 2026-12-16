@@ -22,6 +22,7 @@ export declare const CATALOG_COMPONENTS: {
   readonly KpiStrip: 'kpi_strip';
   readonly ValuationSensitivity: 'valuation_sensitivity';
   readonly FigureChip: 'figure_chip';
+  readonly SecuritySummary: 'security_summary';
 };
 
 /** The catalog component that draws a finance widget component. */

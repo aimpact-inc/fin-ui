@@ -61,6 +61,9 @@ test('subject codes come only from the bound snapshot', () => {
   const { subject: _, ...figure } = fixture('figure_chip');
   assert.deepEqual(adapters.FigureChip.subjectCodes(fixture('figure_chip')), ['HBLH']);
   assert.deepEqual(adapters.FigureChip.subjectCodes(figure), []);
+  // A profile is of its symbol, and draws no figure.
+  assert.deepEqual(adapters.SecuritySummary.subjectCodes(fixture('security_summary')), ['HBLH']);
+  assert.deepEqual(adapters.SecuritySummary.extractEvidence(fixture('security_summary')), []);
   const exempt = subjectCodeExemption(['0700.HK']);
   const token = digits => ({ digits, signed: false, integer: true, unit: 'none' });
   assert.equal(exempt(token('700')), true);

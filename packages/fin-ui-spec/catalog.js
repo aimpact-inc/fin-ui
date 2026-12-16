@@ -806,6 +806,59 @@ export const FINANCE_CATALOG = {
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "SecuritySummary": {
+      "type": "object",
+      "description": "A security's profile: its name in the reader's language, symbol, exchange, market and currency, from a verified snapshot. It carries no price or other figure.",
+      "metadata": {
+        "extensions": {
+          "com_aimpact_genui": {
+            "hostBound": true,
+            "dataProp": "snapshot",
+            "evidence": [],
+            "citable": true,
+            "asOf": "/asOf"
+          }
+        }
+      },
+      "properties": {
+        "component": {
+          "const": "SecuritySummary"
+        },
+        "snapshot": {
+          "$ref": "common_types.json#/$defs/DataBinding"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain card title, written by the model. It draws as model text."
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ],
+          "description": "Requested size."
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "description": "Requested layout."
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/VisibleWhen"
+        }
+      },
+      "required": [
+        "component",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "functions": {},
@@ -853,6 +906,9 @@ export const FINANCE_CATALOG = {
         },
         {
           "$ref": "#/components/FigureChip"
+        },
+        {
+          "$ref": "#/components/SecuritySummary"
         }
       ],
       "discriminator": {

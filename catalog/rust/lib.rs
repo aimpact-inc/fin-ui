@@ -24,17 +24,19 @@ use std::sync::{Arc, LazyLock};
 
 use fin_ui::base::source_text;
 pub use fin_ui::base::{Locale, PriceConvention};
+use fin_ui::cards::data::security_name;
 use fin_ui::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, FinanceProps,
     FinancialTrendSnapshot, KpiSnapshot, MetricCompareProps, MetricCompareSnapshot,
     MetricTableSnapshot, PeerComparisonSnapshot, PriceChartSnapshot, PriceTrendSnapshot,
-    RelativeTrendSnapshot, ShareholdingSnapshot, StatementChartSnapshot, Subject,
-    ValuationSensitivitySnapshot,
+    RelativeTrendSnapshot, SecuritySummarySnapshot, ShareholdingSnapshot, StatementChartSnapshot,
+    Subject, ValuationSensitivitySnapshot,
 };
 use fin_ui::cards::{
     change_list::change_list_card, event_timeline::event_timeline_card, figure_chip::figure_chip,
     kpi_strip::kpi_strip, metric_compare::metric_compare_card, metric_table::metric_table_card,
-    shareholding::shareholding_card, valuation_sensitivity::valuation_sensitivity_card,
+    security_summary::security_summary_card, shareholding::shareholding_card,
+    valuation_sensitivity::valuation_sensitivity_card,
 };
 use fin_ui::charts::finance::{
     financial_trend_chart, peer_comparison_chart, price_chart, price_trend_chart,
@@ -133,7 +135,7 @@ fn chosen<T: JsValue>(ctx: &NativeRenderContext<'_>, name: &str) -> Result<Optio
     ctx.props.get(name).map(from_json).transpose()
 }
 
-const BODIES: [(&str, Body); 14] = [
+const BODIES: [(&str, Body); 15] = [
     ("MetricCompare", |ctx, o| {
         let s: MetricCompareSnapshot = snapshot(ctx)?;
         let props = MetricCompareProps {
@@ -305,6 +307,19 @@ const BODIES: [(&str, Body); 14] = [
                 .snapshot(s)
                 .locale(o.locale)
                 .convention(o.convention),
+        )
+    }),
+    ("SecuritySummary", |ctx, o| {
+        let s: SecuritySummarySnapshot = snapshot(ctx)?;
+        // The frame names the security as the card does: in the catalog's language.
+        let subject = Subject {
+            code: s.symbol.clone(),
+            name: security_name(&s.names, o.locale).to_owned().into(),
+        };
+        Drawn::new(
+            subject,
+            s.source.clone(),
+            security_summary_card().snapshot(s).locale(o.locale),
         )
     }),
 ];

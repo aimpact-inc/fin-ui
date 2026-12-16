@@ -71,6 +71,7 @@ const SUBJECT_CODES = {
   change_list: s => s.items.map(entry => entry.code),
   relative_trend: () => [],
   figure_chip: s => (s.subject === undefined ? [] : [s.subject.code]),
+  security_summary: s => [s.symbol],
 };
 
 /** The unescaped tokens of each value an evidence pointer (`*` for every item or member) selects, with the value. */

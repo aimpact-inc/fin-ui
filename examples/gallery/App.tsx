@@ -6,7 +6,7 @@ import type {
 import {
   AsOf, FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart, StatementChart,
   ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
-  SourceLine, ValuationSensitivityCard,
+  SecuritySummaryCard, SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
 import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
@@ -313,6 +313,7 @@ function App() {
   const kpis = fx("key figures");
   const figure = fx("figure");
   const figurePresses = signal(0);
+  const profile = fx("security summary");
   const grid = fx("valuation sensitivity");
   const holders = fx("w07");
   const table = fx("w09");
@@ -355,6 +356,9 @@ function App() {
         <Frame title="单个数值" source={figure.snapshot.source}>
           <FigureChip snapshot={figure.snapshot} locale={locale} pressable onPress={() => figurePresses.set(figurePresses() + 1)} />
           <Text class="text-xs text-muted-foreground">{`来源已打开 ${figurePresses()} 次`}</Text>
+        </Frame>
+        <Frame title="证券概况" asOf={profile.snapshot.asOf} source={profile.snapshot.source}>
+          <SecuritySummaryCard snapshot={profile.snapshot} locale={locale} />
         </Frame>
         <Frame title="估值敏感性" asOf={grid.snapshot.asOf}>
           <ValuationSensitivityCard snapshot={grid.snapshot} locale={locale} />

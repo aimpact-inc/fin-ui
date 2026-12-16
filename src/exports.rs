@@ -462,6 +462,8 @@ pub enum FinanceComponent {
     ValuationSensitivity,
     #[prop(rename = "figure_chip")]
     FigureChip,
+    #[prop(rename = "security_summary")]
+    SecuritySummary,
 }
 
 /// Owned finance widget item decoded from JS (`{ component, props, snapshot }`, ignoring Host envelope fields).
@@ -481,6 +483,7 @@ pub enum OwnedFinanceItem {
     KpiStrip(KpiStripProps, KpiSnapshot),
     ValuationSensitivity(ValuationSensitivityProps, ValuationSensitivitySnapshot),
     FigureChip(FigureChipProps, FigureChipSnapshot),
+    SecuritySummary(SecuritySummaryProps, SecuritySummarySnapshot),
 }
 
 impl OwnedFinanceItem {
@@ -502,6 +505,7 @@ impl OwnedFinanceItem {
             Self::KpiStrip(p, s) => FinanceItem::KpiStrip(p, s),
             Self::ValuationSensitivity(p, s) => FinanceItem::ValuationSensitivity(p, s),
             Self::FigureChip(p, s) => FinanceItem::FigureChip(p, s),
+            Self::SecuritySummary(p, s) => FinanceItem::SecuritySummary(p, s),
         }
     }
 }
@@ -580,6 +584,11 @@ impl JsValue for OwnedFinanceItem {
                     FigureChipProps::ts_type(types),
                     FigureChipSnapshot::ts_type(types),
                 ),
+                (
+                    FinanceComponent::SecuritySummary,
+                    SecuritySummaryProps::ts_type(types),
+                    SecuritySummarySnapshot::ts_type(types),
+                ),
             ];
             let body = branches
                 .into_iter()
@@ -641,6 +650,9 @@ impl JsValue for OwnedFinanceItem {
             ),
             FinanceComponent::FigureChip => {
                 Self::FigureChip(read_field(value, "props")?, read_field(value, "snapshot")?)
+            }
+            FinanceComponent::SecuritySummary => {
+                Self::SecuritySummary(read_field(value, "props")?, read_field(value, "snapshot")?)
             }
         })
     }
@@ -707,6 +719,11 @@ impl JsValue for OwnedFinanceItem {
             Self::FigureChip(p, s) => {
                 (FinanceComponent::FigureChip, p.to_js(host)?, s.to_js(host)?)
             }
+            Self::SecuritySummary(p, s) => (
+                FinanceComponent::SecuritySummary,
+                p.to_js(host)?,
+                s.to_js(host)?,
+            ),
         };
         host.set_field(obj, "component", host.new_string(component.js_name())?)?;
         host.set_field(obj, "props", props.into_raw())?;
@@ -750,6 +767,7 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
             kpi_strip,
             valuation_sensitivity,
             figure_chip,
+            security_summary,
         } = self.components;
         let components = string_object(
             host,
@@ -771,6 +789,10 @@ impl nsh_core::element::Ret for &'static FinanceLabels {
                     valuation_sensitivity,
                 ),
                 (FinanceComponent::FigureChip.js_name(), figure_chip),
+                (
+                    FinanceComponent::SecuritySummary.js_name(),
+                    security_summary,
+                ),
             ],
         )?;
 
@@ -1083,6 +1105,12 @@ impl FinanceExports {
         data::finance_missing_values(item.as_item())
     }
 
+    /// A security's name in `locale`, as a security summary and its frame write it: zh-HK reads the Traditional
+    /// Chinese name.
+    pub fn security_name(names: SecurityNames, locale: Locale) -> String {
+        data::security_name(&names, locale).to_owned()
+    }
+
     /// Returns the localized finance labels for `locale`.
     pub fn finance_labels(locale: Locale) -> &'static FinanceLabels {
         labels::labels(locale)
@@ -1100,9 +1128,9 @@ impl FinanceExports {
     }
 
     /// Draws an item's view as a self-contained SVG document, for print and any surface that does not run NSH: the
-    /// six charts, the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
-    /// `valuation_sensitivity`) and `figure_chip`. Throws for `metric_table` (its projection is its `financeTables`),
-    /// an out-of-range width or a snapshot the view cannot draw.
+    /// six charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`, `event_timeline`,
+    /// `valuation_sensitivity`, `security_summary`) and `figure_chip`. Throws for `metric_table` (its projection is its
+    /// `financeTables`), an out-of-range width or a snapshot the view cannot draw.
     pub fn render_chart_svg(
         item: OwnedFinanceItem,
         options: ChartSvgOptionsInput,

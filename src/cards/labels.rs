@@ -21,6 +21,7 @@ pub struct ComponentLabels {
     pub kpi_strip: &'static str,
     pub valuation_sensitivity: &'static str,
     pub figure_chip: &'static str,
+    pub security_summary: &'static str,
 }
 
 /// Localized report labels.
@@ -207,6 +208,7 @@ static EN: FinanceLabels = FinanceLabels {
         kpi_strip: "Key figures",
         valuation_sensitivity: "Valuation sensitivity",
         figure_chip: "Figure",
+        security_summary: "Security profile",
     },
     reports: ReportLabels {
         income_statement: "Income statement",
@@ -318,6 +320,7 @@ static ZH_HANS: FinanceLabels = FinanceLabels {
         kpi_strip: "关键指标",
         valuation_sensitivity: "估值敏感性",
         figure_chip: "数值",
+        security_summary: "证券概况",
     },
     reports: ReportLabels {
         income_statement: "利润表",
@@ -426,6 +429,7 @@ const ZH_HANT: FinanceLabels = FinanceLabels {
         kpi_strip: "關鍵指標",
         valuation_sensitivity: "估值敏感度",
         figure_chip: "數值",
+        security_summary: "證券概況",
     },
     reports: ReportLabels {
         income_statement: "損益表",
@@ -1422,5 +1426,55 @@ pub const fn figures(locale: Locale) -> &'static FigureLabels {
         Locale::En => &EN_FIGURE,
         Locale::ZhHans => &ZH_HANS_FIGURE,
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_FIGURE,
+    }
+}
+
+/// Localized names of a security profile's fields.
+#[derive(Debug)]
+pub struct SecurityLabels {
+    pub name: &'static str,
+    pub symbol: &'static str,
+    pub exchange: &'static str,
+    pub market: &'static str,
+    pub currency: &'static str,
+}
+
+static EN_SECURITY: SecurityLabels = SecurityLabels {
+    name: "Name",
+    symbol: "Symbol",
+    exchange: "Exchange",
+    market: "Market",
+    currency: "Currency",
+};
+
+static ZH_HANS_SECURITY: SecurityLabels = SecurityLabels {
+    name: "名称",
+    symbol: "代码",
+    exchange: "交易所",
+    market: "市场",
+    currency: "货币",
+};
+
+const ZH_HANT_SECURITY: SecurityLabels = SecurityLabels {
+    name: "名稱",
+    symbol: "代碼",
+    exchange: "交易所",
+    market: "市場",
+    currency: "貨幣",
+};
+
+static ZH_HK_SECURITY: SecurityLabels = SecurityLabels {
+    symbol: "代號",
+    ..ZH_HANT_SECURITY
+};
+
+/// Looks up a security profile's field names for a display locale.
+#[must_use]
+pub const fn securities(locale: Locale) -> &'static SecurityLabels {
+    match locale {
+        Locale::En => &EN_SECURITY,
+        Locale::ZhHans => &ZH_HANS_SECURITY,
+        Locale::ZhHant => &ZH_HANT_SECURITY,
+        Locale::ZhHk => &ZH_HK_SECURITY,
     }
 }

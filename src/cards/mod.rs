@@ -19,6 +19,7 @@ pub mod portfolio;
 pub mod position_table;
 pub mod print;
 pub mod research;
+pub mod security_summary;
 pub mod shareholding;
 pub mod signal_list;
 pub mod spec;

@@ -39,6 +39,7 @@ pub use crate::cards::research::news::{NewsFeed, NewsFeedProps};
 pub use crate::cards::research::peers::{PeerTable, PeerTableProps};
 pub use crate::cards::research::quote::{QuoteHeader, QuoteHeaderProps};
 pub use crate::cards::research::treemap::{Treemap, TreemapProps};
+pub use crate::cards::security_summary::{SecuritySummaryCard, SecuritySummaryCardProps};
 pub use crate::cards::shareholding::{ShareholdingCard, ShareholdingCardProps};
 pub use crate::cards::valuation_sensitivity::{
     ValuationSensitivityCard, ValuationSensitivityCardProps,
@@ -127,6 +128,7 @@ fn native(registry: &mut Registry) {
     registry.register::<KLine>();
     registry.register::<KpiStrip>();
     registry.register::<FigureChip>();
+    registry.register::<SecuritySummaryCard>();
     registry.register::<MetricCompareCard>();
     registry.register::<ShareholdingCard>();
     registry.register::<MetricTableCard>();

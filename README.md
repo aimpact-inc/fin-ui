@@ -121,6 +121,9 @@ Every snapshot may name its data `source` ("HKEX filings"): both registrations d
 (`SourceLine`) beside the as-of line. `FigureChip` is one verified figure on one line (what it is of, its value, its
 move with ▲/▼ and sign in the reader's price colors, its time) with no card frame or title; screen readers hear one
 sentence. Used directly, `<FigureChip pressable onPress={…} />` is a button that opens what the app decides.
+`SecuritySummary` is a security's profile, no price: its name in the catalog's language (a snapshot carries `en`,
+`zhHans` and `zhHant`; zh-HK reads `zhHant`), symbol, exchange, market and currency. Its frame's subject line uses the
+same name; `securityName(names, locale)` gives it to an app.
 
 The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-spec` on npm, below.
 
@@ -184,9 +187,9 @@ Reset clears the pin and returns to the latest sessions. The embedding view owns
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
 self-contained SVG: literal colors, no classes, no `id`s, every text escaped. Use it where NSH does not run or cannot
-capture what a canvas paints: print documents, shared report pages, email. It covers thirteen of the fourteen catalog
-components: the six charts, the six cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`,
-`event_timeline`, `valuation_sensitivity`) and the one-line `figure_chip`. `metric_table` is a table on screen too, so
+capture what a canvas paints: print documents, shared report pages, email. It covers fourteen of the fifteen catalog
+components: the six charts, the seven cards (`kpi_strip`, `metric_compare`, `shareholding`, `change_list`,
+`event_timeline`, `valuation_sensitivity`, `security_summary`) and the one-line `figure_chip`. `metric_table` is a table on screen too, so
 its projection is its `financeTables`, the Data table every component has. A snapshot that names its `source` ends its
 SVG, and gives each of its Data tables, the same "Source: …" line the catalog draws beside the as-of line on screen.
 
