@@ -135,6 +135,134 @@ impl Indicator {
     }
 }
 
+/// An indicator by name, as an app or an agent asks for it, with its parameters as a list of numbers (KLineChart's
+/// `calcParams`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IndicatorName {
+    /// `MA`: one line per period (default `5, 10, 20, 60`).
+    Ma,
+    /// `EMA`: one line per period (default `6, 12, 20`).
+    Ema,
+    /// `BOLL`: `period, multiplier` (default `20, 2`).
+    Boll,
+    /// `MACD`: `short, long, signal` (default `12, 26, 9`).
+    Macd,
+    /// `RSI`: one line per period (default `6, 12, 24`).
+    Rsi,
+    /// `KDJ`: `period, k_period, d_period` (default `9, 3, 3`).
+    Kdj,
+    /// `VOL` averages: one line per period (default `5, 10`).
+    VolMa,
+}
+
+impl IndicatorName {
+    /// Every name, in the order a menu lists them: price overlays, then sub-pane indicators, then volume.
+    pub const ALL: [Self; 7] = [
+        Self::Ma,
+        Self::Ema,
+        Self::Boll,
+        Self::Macd,
+        Self::Rsi,
+        Self::Kdj,
+        Self::VolMa,
+    ];
+
+    /// The name as KLineChart and traders write it: `MA`, `EMA`, `BOLL`, `MACD`, `RSI`, `KDJ`, `VOL`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ma => "MA",
+            Self::Ema => "EMA",
+            Self::Boll => "BOLL",
+            Self::Macd => "MACD",
+            Self::Rsi => "RSI",
+            Self::Kdj => "KDJ",
+            Self::VolMa => "VOL",
+        }
+    }
+
+    /// The name for `text`, ignoring case (`ma`, `Boll`, `VOL`); `None` for a name the chart does not know.
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|n| n.as_str().eq_ignore_ascii_case(text.trim()))
+    }
+
+    /// The default parameters.
+    pub const fn default_params(self) -> &'static [f64] {
+        match self {
+            Self::Ma => &[5.0, 10.0, 20.0, 60.0],
+            Self::Ema => &[6.0, 12.0, 20.0],
+            Self::Boll => &[20.0, 2.0],
+            Self::Macd => &[12.0, 26.0, 9.0],
+            Self::Rsi => &[6.0, 12.0, 24.0],
+            Self::Kdj => &[9.0, 3.0, 3.0],
+            Self::VolMa => &[5.0, 10.0],
+        }
+    }
+
+    /// Whether the indicator draws over the candles (`MA`, `EMA`, `BOLL`).
+    pub const fn is_main_overlay(self) -> bool {
+        matches!(self, Self::Ma | Self::Ema | Self::Boll)
+    }
+
+    /// The indicators `params` asks for. An empty list takes the defaults. A period that is not a whole number of at
+    /// least 1 bar, a multiplier that is not positive, or a missing fixed parameter takes its default; extra fixed
+    /// parameters are ignored. At most 8 periods are kept for the one-line-per-period indicators.
+    pub fn expand(self, params: &[f64]) -> Vec<Indicator> {
+        const MAX_LINES: usize = 8;
+        let defaults = self.default_params();
+        let params = if params.is_empty() { defaults } else { params };
+        let period = |v: f64| {
+            (v.is_finite() && v >= 1.0 && v.fract() == 0.0 && v <= 10_000.0).then_some(v as usize)
+        };
+        // A fixed parameter at `i`: the given one when valid, else the default.
+        let fixed = |i: usize| {
+            params
+                .get(i)
+                .copied()
+                .and_then(period)
+                .unwrap_or(defaults[i] as usize)
+        };
+        let lines = |make: fn(usize) -> Indicator| {
+            let mut out: Vec<Indicator> = Vec::new();
+            for p in params.iter().filter_map(|&v| period(v)) {
+                let next = make(p);
+                if !out.contains(&next) && out.len() < MAX_LINES {
+                    out.push(next);
+                }
+            }
+            if out.is_empty() {
+                out = defaults.iter().map(|&v| make(v as usize)).collect();
+            }
+            out
+        };
+        match self {
+            Self::Ma => lines(Indicator::Ma),
+            Self::Ema => lines(Indicator::Ema),
+            Self::Rsi => lines(Indicator::Rsi),
+            Self::VolMa => lines(Indicator::VolMa),
+            Self::Boll => vec![Indicator::Boll {
+                period: fixed(0),
+                multiplier: params
+                    .get(1)
+                    .copied()
+                    .filter(|m| m.is_finite() && *m > 0.0)
+                    .unwrap_or(defaults[1]),
+            }],
+            Self::Macd => vec![Indicator::Macd {
+                short: fixed(0),
+                long: fixed(1),
+                signal: fixed(2),
+            }],
+            Self::Kdj => vec![Indicator::Kdj {
+                period: fixed(0),
+                k_period: fixed(1),
+                d_period: fixed(2),
+            }],
+        }
+    }
+}
+
 /// Output series for Bollinger Bands (`BOLL`), aligned 1:1 with the input bars.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BollOutput {
@@ -604,5 +732,44 @@ mod tests {
                 matches!(compute(&bars, ind), IndicatorOutput::Line(v) if v.len() == bars.len())
             );
         }
+    }
+
+    #[test]
+    fn names_expand_to_indicators_with_defaults_for_bad_params() {
+        assert_eq!(IndicatorName::parse(" boll "), Some(IndicatorName::Boll));
+        assert_eq!(IndicatorName::parse("VOL"), Some(IndicatorName::VolMa));
+        assert_eq!(IndicatorName::parse("SAR"), None);
+
+        assert_eq!(IndicatorName::Ma.expand(&[]), Indicator::default_ma());
+        assert_eq!(
+            IndicatorName::Ma.expand(&[7.0, 7.0, 0.0, 2.5, 30.0]),
+            [Indicator::Ma(7), Indicator::Ma(30)]
+        );
+        assert_eq!(
+            IndicatorName::Rsi.expand(&[f64::NAN]),
+            Indicator::default_rsi()
+        );
+        assert_eq!(
+            IndicatorName::Boll.expand(&[26.0, -1.0]),
+            [Indicator::Boll {
+                period: 26,
+                multiplier: 2.0
+            }]
+        );
+        assert_eq!(
+            IndicatorName::Macd.expand(&[5.0]),
+            [Indicator::Macd {
+                short: 5,
+                long: 26,
+                signal: 9
+            }]
+        );
+        assert_eq!(IndicatorName::Kdj.expand(&[]), [Indicator::default_kdj()]);
+        assert_eq!(
+            IndicatorName::VolMa.expand(&[]),
+            Indicator::default_vol_ma()
+        );
+        let many: Vec<f64> = (1..=20).map(f64::from).collect();
+        assert_eq!(IndicatorName::Ema.expand(&many).len(), 8);
     }
 }

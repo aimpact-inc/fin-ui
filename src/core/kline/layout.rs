@@ -277,9 +277,34 @@ pub struct HistogramBar {
     pub sign: Sign,
 }
 
-/// Layout output for the optional indicator sub-pane (`MACD`, `RSI`, or `KDJ`).
+/// The indicator a sub-pane draws: lines of the same family share one pane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubPaneFamily {
+    /// `MACD`: `DIF` and `DEA` lines over a histogram and a zero line.
+    Macd,
+    /// `RSI`: one line per period.
+    Rsi,
+    /// `KDJ`: `K`, `D` and `J` lines.
+    Kdj,
+}
+
+impl SubPaneFamily {
+    /// The sub-pane family `indicator` draws in, or `None` for an overlay on the price or volume pane.
+    pub const fn of(indicator: &Indicator) -> Option<Self> {
+        match indicator {
+            Indicator::Macd { .. } => Some(Self::Macd),
+            Indicator::Rsi(_) => Some(Self::Rsi),
+            Indicator::Kdj { .. } => Some(Self::Kdj),
+            _ => None,
+        }
+    }
+}
+
+/// Layout output for one indicator sub-pane (`MACD`, `RSI`, or `KDJ`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct IndicatorPane {
+    /// Which indicator the pane draws.
+    pub family: SubPaneFamily,
     /// Pane rectangle, vertical scale, and value ticks.
     pub pane: Pane,
     /// Line series plotted in this pane (e.g. `DIF`/`DEA`, `RSI` lines, or `K`/`D`/`J`).
@@ -405,9 +430,10 @@ pub struct Frame {
     pub overlays: Vec<Polyline>,
     /// Volume sub-pane when requested (or when `VolMa` is selected).
     pub volume: Option<VolumePane>,
-    /// Single indicator sub-pane (`MACD`, `RSI`, or `KDJ`) when requested.
-    pub indicator: Option<IndicatorPane>,
-    /// One sub-pane per extra series, top to bottom under the indicator pane, in the order given to [`layout`].
+    /// One sub-pane per indicator family (`MACD`, `RSI`, `KDJ`), top to bottom in the order the families first appear
+    /// in the indicators given to [`layout`]; lines of one family (such as RSI 6, 12, 24) share a pane.
+    pub indicators: Vec<IndicatorPane>,
+    /// One sub-pane per extra series, top to bottom under the indicator panes, in the order given to [`layout`].
     pub series: Vec<SeriesPane>,
     /// Final bar's closing price marker on the main pane, or `None` if `bars` is empty.
     pub last_price: Option<LastPrice>,
@@ -432,11 +458,11 @@ impl Frame {
         readout(self, bar_index)
     }
 
-    /// Every pane top to bottom: main, volume, indicator, then the series panes.
+    /// Every pane top to bottom: main, volume, the indicator panes, then the series panes.
     pub fn panes(&self) -> impl Iterator<Item = &Pane> {
         std::iter::once(&self.main)
             .chain(self.volume.as_ref().map(|v| &v.pane))
-            .chain(self.indicator.as_ref().map(|i| &i.pane))
+            .chain(self.indicators.iter().map(|i| &i.pane))
             .chain(self.series.iter().map(|s| &s.pane))
     }
 }
@@ -494,20 +520,18 @@ pub fn readout(frame: &Frame, bar_index: usize) -> Option<Readout> {
     })
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SubPaneFamily {
-    Macd,
-    Rsi,
-    Kdj,
+/// One indicator sub-pane's series.
+struct SubGroup {
+    family: SubPaneFamily,
+    lines: Vec<(SeriesKind, Vec<Option<f64>>)>,
+    histogram: Option<Vec<Option<f64>>>,
 }
 
 /// Every series the panes draw: the indicators computed from the bars, and the extra series as given.
 struct ComputedIndicators<'a> {
     main_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
     volume_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
-    sub_family: Option<SubPaneFamily>,
-    sub_lines: Vec<(SeriesKind, Vec<Option<f64>>)>,
-    sub_histogram: Option<Vec<Option<f64>>>,
+    subs: Vec<SubGroup>,
     all_series: Vec<(SeriesKind, Vec<Option<f64>>)>,
     extra: &'a [PaneSeries],
 }
@@ -515,7 +539,7 @@ struct ComputedIndicators<'a> {
 struct PaneBands {
     main: (f32, f32),
     volume: Option<(f32, f32)>,
-    indicator: Option<(f32, f32)>,
+    indicators: Vec<(f32, f32)>,
     series: Vec<(f32, f32)>,
 }
 
@@ -523,8 +547,9 @@ struct PaneBands {
 /// (points), `options`, and a text-width measurement callback `measure` (returning width in points).
 ///
 /// Only the panes requested are allocated: the volume pane appears when `options.show_volume` is true or any
-/// [`Indicator::VolMa`] is included; at most one indicator sub-pane appears (matching the first sub-pane indicator
-/// family in `indicators`: `MACD`, `RSI`, or `KDJ`); each of `series` gets a pane of its own below those.
+/// [`Indicator::VolMa`] is included; each sub-pane indicator family in `indicators` (`MACD`, `RSI`, `KDJ`) gets a pane,
+/// in the order it first appears, with every line of that family in it (a family's second `MACD` or `KDJ` is
+/// ignored); each of `series` gets a pane of its own below those.
 pub fn layout(
     bars: &[Bar],
     viewport: &Viewport,
@@ -559,7 +584,7 @@ pub fn layout(
             close_line: None,
             overlays: Vec::new(),
             volume: None,
-            indicator: None,
+            indicators: Vec::new(),
             series: Vec::new(),
             last_price: None,
             date_ticks: Vec::new(),
@@ -571,7 +596,6 @@ pub fn layout(
 
     let computed = compute_all_indicators(bars, indicators, series);
     let has_volume = options.show_volume || !computed.volume_overlays.is_empty();
-    let has_indicator = computed.sub_family.is_some();
 
     let date_axis_height = options.date_axis_height.max(0.0).min(size.height);
     let panes_total_height = (size.height - date_axis_height).max(0.0);
@@ -580,7 +604,7 @@ pub fn layout(
         options.pane_ratios,
         options.pane_gap.max(0.0),
         has_volume,
-        has_indicator,
+        computed.subs.len(),
         series.len(),
     );
 
@@ -735,64 +759,70 @@ pub fn layout(
         }
     });
 
-    // Indicator sub-pane.
-    let indicator = bands.indicator.map(|(top, bottom)| {
-        let rect = Rect {
-            x: 0.0,
-            y: top,
-            width: plot_width,
-            height: (bottom - top).max(0.0),
-        };
-        let is_macd = computed.sub_family == Some(SubPaneFamily::Macd);
-        let scale = build_indicator_scale(
-            &visible,
-            &computed.sub_lines,
-            computed.sub_histogram.as_deref(),
-            is_macd,
-            below(rect.y, options.sub_legend_height, rect.bottom()),
-            rect.bottom(),
-        );
-        let ticks = build_value_ticks(&scale, false);
-        let lines = computed
-            .sub_lines
-            .iter()
-            .map(|(kind, values)| {
-                build_polyline(*kind, values, &visible, viewport, plot_width, &scale)
-            })
-            .collect();
-        let zero_y = is_macd.then(|| scale.value_to_y(0.0));
-        let histogram = match (computed.sub_histogram.as_deref(), zero_y) {
-            (Some(hist), Some(zy)) => visible
-                .clone()
-                .filter_map(|i| {
-                    let v = hist.get(i).copied().flatten()?;
-                    let vy = scale.value_to_y(v);
-                    let (bar_top, bar_bottom, sign) = if v > 0.0 {
-                        (vy, zy, Sign::Positive)
-                    } else if v < 0.0 {
-                        (zy, vy, Sign::Negative)
-                    } else {
-                        (zy, zy, Sign::Zero)
-                    };
-                    Some(HistogramBar {
-                        index: i,
-                        x: viewport.index_to_x(i, plot_width),
-                        width: bar_width,
-                        top: bar_top,
-                        bottom: bar_bottom,
-                        sign,
-                    })
+    // Indicator sub-panes.
+    let indicators: Vec<IndicatorPane> = computed
+        .subs
+        .iter()
+        .zip(&bands.indicators)
+        .map(|(sub, &(top, bottom))| {
+            let rect = Rect {
+                x: 0.0,
+                y: top,
+                width: plot_width,
+                height: (bottom - top).max(0.0),
+            };
+            let is_macd = sub.family == SubPaneFamily::Macd;
+            let scale = build_indicator_scale(
+                &visible,
+                &sub.lines,
+                sub.histogram.as_deref(),
+                is_macd,
+                below(rect.y, options.sub_legend_height, rect.bottom()),
+                rect.bottom(),
+            );
+            let ticks = build_value_ticks(&scale, false);
+            let lines = sub
+                .lines
+                .iter()
+                .map(|(kind, values)| {
+                    build_polyline(*kind, values, &visible, viewport, plot_width, &scale)
                 })
-                .collect(),
-            _ => Vec::new(),
-        };
-        IndicatorPane {
-            pane: Pane { rect, scale, ticks },
-            lines,
-            histogram,
-            zero_y,
-        }
-    });
+                .collect();
+            let zero_y = is_macd.then(|| scale.value_to_y(0.0));
+            let histogram = match (sub.histogram.as_deref(), zero_y) {
+                (Some(hist), Some(zy)) => visible
+                    .clone()
+                    .filter_map(|i| {
+                        let v = hist.get(i).copied().flatten()?;
+                        let vy = scale.value_to_y(v);
+                        let (bar_top, bar_bottom, sign) = if v > 0.0 {
+                            (vy, zy, Sign::Positive)
+                        } else if v < 0.0 {
+                            (zy, vy, Sign::Negative)
+                        } else {
+                            (zy, zy, Sign::Zero)
+                        };
+                        Some(HistogramBar {
+                            index: i,
+                            x: viewport.index_to_x(i, plot_width),
+                            width: bar_width,
+                            top: bar_top,
+                            bottom: bar_bottom,
+                            sign,
+                        })
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            IndicatorPane {
+                family: sub.family,
+                pane: Pane { rect, scale, ticks },
+                lines,
+                histogram,
+                zero_y,
+            }
+        })
+        .collect();
 
     let series_panes: Vec<SeriesPane> = series
         .iter()
@@ -896,7 +926,7 @@ pub fn layout(
         close_line,
         overlays,
         volume,
-        indicator,
+        indicators,
         series: series_panes,
         last_price,
         date_ticks,
@@ -913,9 +943,7 @@ fn compute_all_indicators<'a>(
 ) -> ComputedIndicators<'a> {
     let mut main_overlays = Vec::new();
     let mut volume_overlays = Vec::new();
-    let mut sub_family: Option<SubPaneFamily> = None;
-    let mut sub_lines = Vec::new();
-    let mut sub_histogram = None;
+    let mut subs: Vec<SubGroup> = Vec::new();
     let mut all_series = Vec::new();
 
     for &ind in indicators {
@@ -953,42 +981,51 @@ fn compute_all_indicators<'a>(
                     volume_overlays.push((kind, vals));
                 }
             }
-            Indicator::Macd { .. } => {
-                if sub_family.is_none() {
-                    sub_family = Some(SubPaneFamily::Macd);
-                    if let IndicatorOutput::Macd(out) = compute(bars, ind) {
+            Indicator::Macd { .. } | Indicator::Rsi(_) | Indicator::Kdj { .. } => {
+                let Some(family) = SubPaneFamily::of(&ind) else {
+                    continue;
+                };
+                let k = match subs.iter().position(|g| g.family == family) {
+                    // RSI lines share their pane; a second MACD or KDJ has no lines of its own to add.
+                    Some(k) if family == SubPaneFamily::Rsi => k,
+                    Some(_) => continue,
+                    None => {
+                        subs.push(SubGroup {
+                            family,
+                            lines: Vec::new(),
+                            histogram: None,
+                        });
+                        subs.len() - 1
+                    }
+                };
+                let group = &mut subs[k];
+                match compute(bars, ind) {
+                    IndicatorOutput::Macd(out) => {
                         all_series.push((SeriesKind::MacdDif, out.dif.clone()));
                         all_series.push((SeriesKind::MacdDea, out.dea.clone()));
                         all_series.push((SeriesKind::MacdHistogram, out.histogram.clone()));
-                        sub_lines.push((SeriesKind::MacdDif, out.dif));
-                        sub_lines.push((SeriesKind::MacdDea, out.dea));
-                        sub_histogram = Some(out.histogram);
+                        group.lines.push((SeriesKind::MacdDif, out.dif));
+                        group.lines.push((SeriesKind::MacdDea, out.dea));
+                        group.histogram = Some(out.histogram);
                     }
-                }
-            }
-            Indicator::Rsi(p) => {
-                if sub_family.is_none() || sub_family == Some(SubPaneFamily::Rsi) {
-                    sub_family = Some(SubPaneFamily::Rsi);
-                    if let IndicatorOutput::Line(vals) = compute(bars, ind) {
-                        let kind = SeriesKind::Rsi(p);
-                        all_series.push((kind, vals.clone()));
-                        sub_lines.push((kind, vals));
+                    IndicatorOutput::Line(vals) => {
+                        if let Indicator::Rsi(p) = ind {
+                            let kind = SeriesKind::Rsi(p);
+                            all_series.push((kind, vals.clone()));
+                            group.lines.push((kind, vals));
+                        }
                     }
-                }
-            }
-            Indicator::Kdj { .. } => {
-                if sub_family.is_none() {
-                    sub_family = Some(SubPaneFamily::Kdj);
-                    if let IndicatorOutput::Kdj(out) = compute(bars, ind) {
+                    IndicatorOutput::Kdj(out) => {
                         for (kind, vals) in [
                             (SeriesKind::KdjK, out.k),
                             (SeriesKind::KdjD, out.d),
                             (SeriesKind::KdjJ, out.j),
                         ] {
                             all_series.push((kind, vals.clone()));
-                            sub_lines.push((kind, vals));
+                            group.lines.push((kind, vals));
                         }
                     }
+                    IndicatorOutput::Boll(_) => {}
                 }
             }
         }
@@ -998,9 +1035,7 @@ fn compute_all_indicators<'a>(
         extra,
         main_overlays,
         volume_overlays,
-        sub_family,
-        sub_lines,
-        sub_histogram,
+        subs,
         all_series,
     }
 }
@@ -1011,7 +1046,7 @@ fn allocate_pane_bands(
     ratios: PaneRatios,
     gap: f32,
     has_volume: bool,
-    has_indicator: bool,
+    indicator_count: usize,
     series_count: usize,
 ) -> PaneBands {
     let weight = |w: f32, default: f32| if w.is_finite() && w > 0.0 { w } else { default };
@@ -1019,9 +1054,10 @@ fn allocate_pane_bands(
     if has_volume {
         weights.push(weight(ratios.volume, DEFAULT_VOLUME_RATIO));
     }
-    if has_indicator {
-        weights.push(weight(ratios.indicator, DEFAULT_INDICATOR_RATIO));
-    }
+    weights.extend(std::iter::repeat_n(
+        weight(ratios.indicator, DEFAULT_INDICATOR_RATIO),
+        indicator_count,
+    ));
     weights.extend(std::iter::repeat_n(
         weight(ratios.series, DEFAULT_SERIES_RATIO),
         series_count,
@@ -1042,11 +1078,11 @@ fn allocate_pane_bands(
     });
     let main = bands.next().unwrap_or((0.0, 0.0));
     let volume = if has_volume { bands.next() } else { None };
-    let indicator = if has_indicator { bands.next() } else { None };
+    let indicators = bands.by_ref().take(indicator_count).collect();
     PaneBands {
         main,
         volume,
-        indicator,
+        indicators,
         series: bands.collect(),
     }
 }
@@ -1091,12 +1127,12 @@ fn estimate_right_axis_width(
         }
     }
 
-    if let Some((top, bottom)) = bands.indicator {
-        let is_macd = computed.sub_family == Some(SubPaneFamily::Macd);
+    for (sub, &(top, bottom)) in computed.subs.iter().zip(&bands.indicators) {
+        let is_macd = sub.family == SubPaneFamily::Macd;
         let ind_scale = build_indicator_scale(
             &visible,
-            &computed.sub_lines,
-            computed.sub_histogram.as_deref(),
+            &sub.lines,
+            sub.histogram.as_deref(),
             is_macd,
             below(top, options.sub_legend_height, bottom),
             bottom,
@@ -1367,7 +1403,7 @@ mod tests {
 
         // Only main pane asked for: occupies full height above date axis.
         assert!(frame.volume.is_none());
-        assert!(frame.indicator.is_none());
+        assert!(frame.indicators.is_empty());
         assert!((frame.main.rect.height - (320.0 - opts.date_axis_height)).abs() < 1e-3);
 
         // Right axis width equals widest tick label + padding.
@@ -1483,7 +1519,7 @@ mod tests {
                 .iter()
                 .all(|b| b.top >= vol.pane.rect.y + 16.0 - 1e-3)
         );
-        let ind = frame.indicator.as_ref().expect("indicator pane");
+        let ind = frame.indicators.first().expect("indicator pane");
         assert!(
             ind.pane
                 .ticks
@@ -1521,7 +1557,7 @@ mod tests {
 
         // All three panes allocated with 0.70 / 0.15 / 0.15 ratio.
         let vol = frame.volume.as_ref().expect("volume pane");
-        let ind = frame.indicator.as_ref().expect("indicator pane");
+        let ind = frame.indicators.first().expect("indicator pane");
         assert!(frame.main.rect.height > vol.pane.rect.height * 4.0);
         assert!((vol.pane.rect.height - ind.pane.rect.height).abs() < 1e-2);
         // Bar 20 has volume == None, so 39 volume bars are emitted out of 40.
@@ -1678,6 +1714,55 @@ mod tests {
     }
 
     #[test]
+    fn each_indicator_family_gets_its_own_pane_in_order() {
+        let bars = sample_bars();
+        let vp = Viewport::fit_all(bars.len(), 500.0);
+        let size = Size {
+            width: 560.0,
+            height: 480.0,
+        };
+        let mut indicators = vec![Indicator::Rsi(6), Indicator::default_macd()];
+        indicators.extend(Indicator::default_ma());
+        indicators.push(Indicator::Rsi(12));
+        indicators.push(Indicator::default_kdj());
+        // A second MACD adds nothing: its lines are already in the MACD pane.
+        indicators.push(Indicator::default_macd());
+        let opts = LayoutOptions {
+            show_volume: true,
+            ..LayoutOptions::default()
+        };
+        let frame = layout(&bars, &vp, &indicators, &[], size, &opts, &fixed_measure);
+
+        let families: Vec<_> = frame.indicators.iter().map(|p| p.family).collect();
+        assert_eq!(
+            families,
+            [SubPaneFamily::Rsi, SubPaneFamily::Macd, SubPaneFamily::Kdj]
+        );
+        assert_eq!(frame.indicators[0].lines.len(), 2);
+        assert_eq!(frame.indicators[1].lines.len(), 2);
+        assert!(!frame.indicators[1].histogram.is_empty());
+        assert_eq!(frame.indicators[2].lines.len(), 3);
+        assert_eq!(frame.overlays.len(), 4);
+
+        // The panes stack top to bottom under the volume without overlapping, and every pane is the same height.
+        let panes: Vec<_> = frame.panes().map(|p| p.rect).collect();
+        assert_eq!(panes.len(), 5);
+        for pair in panes.windows(2) {
+            assert!(pair[0].bottom() <= pair[1].y + 1e-3);
+        }
+        let heights: Vec<f32> = frame
+            .indicators
+            .iter()
+            .map(|p| p.pane.rect.height)
+            .collect();
+        assert!(heights.windows(2).all(|h| (h[0] - h[1]).abs() < 1e-3));
+
+        // The readout carries every line of every pane, MACD's histogram included.
+        let r = frame.readout(bars.len() - 1).expect("readout");
+        assert_eq!(r.indicators.len(), 4 + 2 + 3 + 3);
+    }
+
+    #[test]
     fn rsi_kdj_subpanes_and_empty_inputs() {
         let bars = sample_bars();
         let vp = Viewport::fit_all(bars.len(), 500.0);
@@ -1696,7 +1781,7 @@ mod tests {
             &opts,
             &fixed_measure,
         );
-        let rsi_pane = rsi_frame.indicator.as_ref().expect("RSI pane");
+        let rsi_pane = rsi_frame.indicators.first().expect("RSI pane");
         assert_eq!(rsi_pane.lines.len(), 3);
         assert!(rsi_pane.histogram.is_empty());
         assert_eq!(rsi_pane.zero_y, None);
@@ -1714,7 +1799,7 @@ mod tests {
             &opts,
             &fixed_measure,
         );
-        let kdj_pane = kdj_frame.indicator.as_ref().expect("KDJ pane");
+        let kdj_pane = kdj_frame.indicators.first().expect("KDJ pane");
         assert_eq!(kdj_pane.lines.len(), 3);
         assert!(kdj_pane.histogram.is_empty());
 

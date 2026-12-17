@@ -195,6 +195,13 @@ new symbol or period) starts over. `onReachStart` fires with the oldest bar's `d
 once for each length of `data`: load an older page then and put it in front. The gallery's `KLine.tsx` does both with
 made-up ticks.
 
+`indicators` lists the studies to draw, each a `name` with optional `params`, for example
+`[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`.
+Names are `ma`, `ema`, `boll`, `macd`, `rsi`, `kdj` and `vol`. MA, EMA and BOLL draw on the price pane, VOL adds
+averages to the volume pane, and MACD, RSI and KDJ each get their own pane below in the order given. A missing or
+invalid parameter falls back to the usual default. When `indicators` is set it replaces `overlay`, `indicator` and the
+volume averages.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one

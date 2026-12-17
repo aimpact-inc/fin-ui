@@ -20,9 +20,9 @@ use crate::cards::spec::{KLineMarker, LiquidationLevels, SignalSide};
 use crate::core::book::visible_bands;
 use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
-    InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint, Readout, Rect,
-    SeriesChange, SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout,
-    marker_bar, readout, series_from_columns,
+    IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint,
+    Readout, Rect, SeriesChange, SeriesStyle, Session, Sign, SubPaneFamily, UtcDateTime, Viewport,
+    bars_from_columns, layout, marker_bar, readout, series_from_columns,
 };
 
 mod tools;
@@ -76,6 +76,51 @@ pub enum KLineIndicator {
     Rsi,
     /// KDJ 9, 3, 3.
     Kdj,
+}
+
+/// An indicator by name, for [`KLineIndicatorSpec`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineStudy {
+    /// Moving averages over the price; params are the periods (default 5, 10, 20, 60).
+    #[default]
+    Ma,
+    /// Exponential moving averages over the price; params are the periods (default 6, 12, 20).
+    Ema,
+    /// Bollinger bands over the price; params are the period and the multiplier (default 20, 2).
+    Boll,
+    /// MACD in its own pane; params are the short, long and signal periods (default 12, 26, 9).
+    Macd,
+    /// RSI in its own pane; params are the periods (default 6, 12, 24).
+    Rsi,
+    /// KDJ in its own pane; params are the period and the K and D smoothing (default 9, 3, 3).
+    Kdj,
+    /// Volume averages on the volume pane; params are the periods (default 5, 10).
+    Vol,
+}
+
+impl KLineStudy {
+    fn name(self) -> IndicatorName {
+        match self {
+            Self::Ma => IndicatorName::Ma,
+            Self::Ema => IndicatorName::Ema,
+            Self::Boll => IndicatorName::Boll,
+            Self::Macd => IndicatorName::Macd,
+            Self::Rsi => IndicatorName::Rsi,
+            Self::Kdj => IndicatorName::Kdj,
+            Self::Vol => IndicatorName::VolMa,
+        }
+    }
+}
+
+/// One indicator the chart draws, with its parameters.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineIndicatorSpec {
+    /// Which indicator.
+    pub name: KLineStudy,
+    /// Its parameters, KLineChart's `calcParams`: periods, or the fixed list the name takes. Left out or empty, the
+    /// defaults; a period that is not a whole number of at least 1, or a missing fixed parameter, takes its default.
+    pub params: Option<Vec<f64>>,
 }
 
 /// How the bars are keyed in time.
@@ -132,6 +177,11 @@ pub struct KLineProps {
     /// The indicator pane under the volume (none by default).
     #[prop(default)]
     pub indicator: Prop<KLineIndicator>,
+    /// Every indicator the chart draws, in place of `overlay`, `indicator` and the volume averages: any number of
+    /// price overlays (MA, EMA, BOLL) and of sub-panes (MACD, RSI, KDJ, each family in its own pane, top to bottom
+    /// in the order listed), with their parameters. An empty list draws none. Left out, `overlay` and `indicator`
+    /// decide.
+    pub indicators: Prop<Option<Vec<KLineIndicatorSpec>>>,
     /// Whether the volume pane shows (default true).
     #[prop(default = true)]
     pub volume: Prop<bool>,
@@ -350,12 +400,13 @@ pub(crate) fn kline_view(
     on_reach_start: Option<OnReachStart>,
 ) -> View {
     let size = signal(Size::<Points>::default());
-    let indicators = computed(move || {
-        indicators_of(
+    let indicators = computed(move || match props.indicators.get() {
+        Some(specs) => indicators_from(&specs, props.volume.get()),
+        None => indicators_of(
             props.overlay.get(),
             props.indicator.get(),
             props.volume.get(),
-        )
+        ),
     });
     let viewport = signal(Viewport::default());
     let frame = computed(move || {
@@ -728,6 +779,19 @@ fn series_of(rows: &Rows, panes: &[KLinePaneSpec]) -> Vec<PaneSeries> {
         .collect()
 }
 
+/// The indicators `specs` lists, in order. Volume averages draw only with the volume pane.
+pub(crate) fn indicators_from(specs: &[KLineIndicatorSpec], volume: bool) -> Vec<Indicator> {
+    specs
+        .iter()
+        .filter(|spec| volume || spec.name != KLineStudy::Vol)
+        .flat_map(|spec| {
+            spec.name
+                .name()
+                .expand(spec.params.as_deref().unwrap_or_default())
+        })
+        .collect()
+}
+
 pub(crate) fn indicators_of(
     overlay: KLineOverlay,
     indicator: KLineIndicator,
@@ -1094,7 +1158,7 @@ fn paint_direction(p: Painter, f: &Frame, which: Option<Direction>) -> Painter {
         return p;
     };
     let histograms = f
-        .indicator
+        .indicators
         .iter()
         .map(|pane| &pane.histogram)
         .chain(f.series.iter().map(|pane| &pane.bars));
@@ -1131,14 +1195,18 @@ fn paint_candle(p: Painter, c: &Candle) -> Painter {
     p.fill_rect(px(c.x - c.width / 2.0), px(top), px(c.width), px(height))
 }
 
-/// The lines of slot `i`: the overlay's line `i`, the indicator pane's line `i`, the volume's average `i` and the
+/// The lines of slot `i`: the overlay's line `i`, each indicator pane's line `i`, the volume's average `i` and the
 /// `i`th line pane's line. The close line, when shown, is slot 0's.
 fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
     let lines = f
         .overlays
         .get(i)
         .into_iter()
-        .chain(f.indicator.iter().filter_map(move |pane| pane.lines.get(i)))
+        .chain(
+            f.indicators
+                .iter()
+                .filter_map(move |pane| pane.lines.get(i)),
+        )
         .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)))
         .map(|line| &line.segments);
     let line_panes = f
@@ -1444,12 +1512,12 @@ fn legend(
                         items.extend(values(PaneOf::Volume));
                         lines.push(line(x, v.pane.rect.y + 1.0, width, items));
                     }
-                    if let Some(i) = &f.indicator {
+                    for i in &f.indicators {
                         lines.push(line(
                             x,
                             i.pane.rect.y + 1.0,
                             width,
-                            values(PaneOf::Indicator),
+                            values(PaneOf::Indicator(i.family)),
                         ));
                     }
                     panes.with(|specs| {
@@ -1472,7 +1540,7 @@ fn legend(
 enum PaneOf {
     Main,
     Volume,
-    Indicator,
+    Indicator(SubPaneFamily),
 }
 
 fn pane_of(kind: kline::SeriesKind) -> PaneOf {
@@ -1480,7 +1548,9 @@ fn pane_of(kind: kline::SeriesKind) -> PaneOf {
     match kind {
         K::Ma(_) | K::Ema(_) | K::BollUpper | K::BollMid | K::BollLower => PaneOf::Main,
         K::VolMa(_) => PaneOf::Volume,
-        _ => PaneOf::Indicator,
+        K::MacdDif | K::MacdDea | K::MacdHistogram => PaneOf::Indicator(SubPaneFamily::Macd),
+        K::Rsi(_) => PaneOf::Indicator(SubPaneFamily::Rsi),
+        K::KdjK | K::KdjD | K::KdjJ => PaneOf::Indicator(SubPaneFamily::Kdj),
     }
 }
 

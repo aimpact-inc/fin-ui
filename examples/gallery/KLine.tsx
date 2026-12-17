@@ -70,6 +70,7 @@ mount(() => {
         class="flex-1"
         data={rows()}
         onReachStart={loadOlder}
+        indicators={[{ name: "ma", params: [5, 10, 20] }, { name: "vol" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]}
         tools={platform.desktop || undefined}
         accessibilityLabel="Price history"
         upClass="fill-price-up stroke-price-up"

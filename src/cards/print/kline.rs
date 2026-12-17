@@ -140,7 +140,7 @@ fn draw(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64, locale: Locale) {
             );
         }
     }
-    if let Some(pane) = &frame.indicator {
+    for pane in &frame.indicators {
         let names: Vec<String> = pane.lines.iter().map(|l| series_name(l.kind)).collect();
         let name_y = Doc::baseline(y(pane.pane.rect.y));
         doc.text(0.0, name_y, &names.join(" "), Anchor::Start, &muted);
@@ -198,7 +198,7 @@ fn draw(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64, locale: Locale) {
         .enumerate()
         .chain(
             frame
-                .indicator
+                .indicators
                 .iter()
                 .flat_map(|p| p.lines.iter().enumerate()),
         )
