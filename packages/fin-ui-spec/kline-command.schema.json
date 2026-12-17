@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KLineCommand",
+  "description": "A change to the technical indicators a K-line chart shows, or a read of their values. Every op but list and clear needs `name`.",
+  "type": "object",
+  "properties": {
+    "op": { "type": "string", "enum": ["list", "add", "update", "remove", "clear", "compute"], "description": "list: read the indicators the chart shows and the catalog; add: show `name` with `params`; fails if it already shows; update: change the `params` of `name`, which must show; remove: stop showing `name`; clear: stop showing every indicator; compute: read the values of `name` over the chart's bars without changing what shows; `params` defaults to those it shows with; `last` limits the values to the latest bars" },
+    "name": { "type": "string", "enum": ["ma", "ema", "boll", "macd", "rsi", "kdj", "vol"], "description": "Which indicator." },
+    "params": { "type": "array", "items": { "type": "number" }, "maxItems": 8, "description": "The indicator's parameters. Leave out or [] for the defaults. Per indicator: ma (Moving averages of the close, main pane): 1 to 8 periods, one line each, whole numbers from 1 to 10000, default 5, 10, 20, 60; ema (Exponential moving averages of the close, main pane): 1 to 8 periods, one line each, whole numbers from 1 to 10000, default 6, 12, 20; boll (Bollinger bands, main pane): [period 1 to 10000, whole (default 20), multiplier 0.1 to 10 (default 2)], trailing ones may be left off; macd (MACD: DIF, DEA and the histogram, sub pane): [short 1 to 10000, whole (default 12), long 1 to 10000, whole (default 26), signal 1 to 10000, whole (default 9)], trailing ones may be left off; rsi (Relative strength index, sub pane): 1 to 8 periods, one line each, whole numbers from 1 to 10000, default 6, 12, 24; kdj (Stochastic KDJ, sub pane): [period 1 to 10000, whole (default 9), kPeriod 1 to 10000, whole (default 3), dPeriod 1 to 10000, whole (default 3)], trailing ones may be left off; vol (Moving averages of the volume, volume pane, needs volume): 1 to 8 periods, one line each, whole numbers from 1 to 10000, default 5, 10; MACD's short period must be below its long one." },
+    "last": { "type": "integer", "minimum": 1, "description": "compute only: how many of the latest bars to return values for; all bars when left out." }
+  },
+  "required": ["op"],
+  "additionalProperties": false
+}

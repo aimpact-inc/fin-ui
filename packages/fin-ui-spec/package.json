@@ -24,7 +24,8 @@
       "types": "./catalog.d.ts",
       "default": "./catalog.js"
     },
-    "./schema.json": "./schema.json"
+    "./schema.json": "./schema.json",
+    "./kline-command.schema.json": "./kline-command.schema.json"
   },
   "types": "./index.d.ts",
   "files": [
@@ -38,6 +39,7 @@
     "catalog.js",
     "catalog.d.ts",
     "schema.json",
+    "kline-command.schema.json",
     "README.md",
     "LICENSE",
     "NOTICE"

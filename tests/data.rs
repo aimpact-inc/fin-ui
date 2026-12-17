@@ -1187,6 +1187,8 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "qualifiedLabel",
             "chartPalette",
             "renderChartSvg",
+            "applyKLineCommand",
+            "kLineCommandSchema",
         ]
     );
     let declarations = nsh_core::element::declarations(&registry, &[]);
