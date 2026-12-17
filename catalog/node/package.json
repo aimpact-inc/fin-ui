@@ -2,5 +2,5 @@
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test catalog.test.ts" },
-  "dependencies": { "@aimpact-inc/gen-ui-host": "0.5.0" }
+  "dependencies": { "@aimpact-inc/gen-ui-host": "0.6.0" }
 }
