@@ -89,3 +89,69 @@ export declare function renderChartSvg(item: FinanceItem, options: ChartSvgOptio
 
 /** The item's Data tables, as fin-ui's NSH export gives them. */
 export declare function financeTables(item: FinanceItem, locale: Locale): DataTableModel[];
+
+/** One session of a K-line series: `date` as `YYYY-MM-DD`, or a UTC timestamp for a `continuous` session. */
+export interface KLineBar {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+/** The studies the K-line workbench draws; `params` overrides their periods. */
+export interface KLineIndicator {
+  name: 'ma' | 'ema' | 'boll' | 'macd' | 'rsi' | 'kdj' | 'vol';
+  params?: number[];
+}
+
+/** How the K-line chart looks, as the workbench saves it. */
+export interface KLineSettings {
+  chartType?: 'candle' | 'hollowCandle' | 'ohlc' | 'line' | 'area' | 'heikinAshi';
+  priceScale?: 'linear' | 'log' | 'percent';
+  /** The volume pane; on by default. */
+  volume?: boolean;
+  /** The highest and lowest prices' tags; on by default. */
+  extremes?: boolean;
+  period?: string;
+  indicators?: KLineIndicator[];
+}
+
+/** A drawing on the K-line chart, as a person or an agent left it. */
+export interface KLineDrawing {
+  id: string;
+  kind:
+    | 'trendLine' | 'ray' | 'extendedLine' | 'horizontalLine' | 'horizontalRay' | 'verticalLine'
+    | 'parallelChannel' | 'rectangle' | 'fibRetracement' | 'priceRange' | 'text';
+  points: { date: string; price: number }[];
+  text?: string;
+  /** Which of the drawing colors: an index, 0 by default. */
+  color?: number;
+  locked?: boolean;
+  source?: 'user' | 'agent';
+}
+
+/** Which sessions the picture shows, and how tall it is. */
+export interface KLineSvgView {
+  session?: 'trading' | 'continuous';
+  /** The first bar on or after this date; the oldest bar that fits by default. */
+  from?: string;
+  /** The last bar on or before this date; the newest bar by default. */
+  to?: string;
+  /** The chart's height in CSS pixels, without the legend (160 to 4096, 420 by default). */
+  height?: number;
+}
+
+/**
+ * The K-line workbench's chart as one self-contained SVG document, drawn by the same Rust as the NSH `KLine`: the
+ * bars, their indicators, the drawings and the legend. Throws a `TypeError` for empty data, a range with no bars or a
+ * width or height out of range.
+ */
+export declare function renderKLineSvg(
+  data: KLineBar[],
+  settings: KLineSettings | undefined,
+  drawings: KLineDrawing[] | undefined,
+  view: KLineSvgView | undefined,
+  options: ChartSvgOptions,
+): string;

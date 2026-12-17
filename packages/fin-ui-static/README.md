@@ -14,6 +14,10 @@ WebAssembly does.
 - `financeTables(item, locale)`: every component's Data tables. They are `metric_table`'s projection, since it is a
   table on screen too, and the figures under any other view. Each carries the snapshot's `source` line when it names
   one.
+- `renderKLineSvg(data, settings, drawings, view, options)`: the K-line workbench's chart, as its Screenshot pictures
+  it. `data` is the bars (`{ date, open, high, low, close, volume? }`, oldest first); `settings` and `drawings` are
+  what the workbench saves, so an agent's lines and indicators come out as the reader saw them; `view` picks the
+  sessions (`{ session?, from?, to?, height? }`). The three may be left out. `options` is `renderChartSvg`'s.
 
 ```js
 import { init, renderChartSvg, financeTables } from '@aimpact-inc/fin-ui-static';

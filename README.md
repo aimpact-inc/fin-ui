@@ -300,7 +300,9 @@ change beside its swatch, not on it, since the SVG cannot know the page behind a
 table's empty message instead.
 
 `packages/fin-ui-static` (`@aimpact-inc/fin-ui-static`) ships the same projection to apps that do not run NSH: this
-code compiled to a WebAssembly module with no imports, and a small loader. See its README.
+code compiled to a WebAssembly module with no imports, and a small loader. It also carries the workbench's
+`renderKLineSvg`, so a web page or a server can picture a K-line chart, with its indicators and drawings, without NSH.
+See its README.
 
 ## JS/TS contract package
 

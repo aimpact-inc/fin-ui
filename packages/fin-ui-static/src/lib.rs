@@ -11,8 +11,9 @@ use std::cell::RefCell;
 
 use fin_ui::base::Locale;
 use fin_ui::cards::data::DataTableModel;
-use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports, OwnedFinanceItem};
-use nsh_core::element::{JsError, JsValue, from_json};
+use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports, KLineSvgView, OwnedFinanceItem};
+use fin_ui::{KLineDrawing, KLineSettings};
+use nsh_core::element::{JsError, JsValue, Rows, from_json};
 use serde_json::{Map, Value, json};
 
 thread_local! {
@@ -80,10 +81,36 @@ fn reply(result: Result<String, String>) -> u32 {
 pub fn render_chart_svg(item: &Value, options: &Value) -> Result<String, String> {
     let item: OwnedFinanceItem = decode(item, "item")?;
     let options: ChartSvgOptionsInput = decode(options, "options")?;
-    FinanceExports::render_chart_svg(item, options).map_err(|e| match e {
+    FinanceExports::render_chart_svg(item, options).map_err(message)
+}
+
+/// `renderKLineSvg(data, settings, drawings, view, options)`: the K-line workbench's chart as one self-contained SVG,
+/// as fin-ui's NSH export draws it. `null` settings, drawings or view take their defaults.
+pub fn render_k_line_svg(
+    data: &Value,
+    settings: &Value,
+    drawings: &Value,
+    view: &Value,
+    options: &Value,
+) -> Result<String, String> {
+    let or_default = |v: &Value| if v.is_null() { json!({}) } else { v.clone() };
+    let data: Rows = decode(data, "data")?;
+    let settings: KLineSettings = decode(&or_default(settings), "settings")?;
+    let drawings: Vec<KLineDrawing> = if drawings.is_null() {
+        Vec::new()
+    } else {
+        decode(drawings, "drawings")?
+    };
+    let view: KLineSvgView = decode(&or_default(view), "view")?;
+    let options: ChartSvgOptionsInput = decode(options, "options")?;
+    FinanceExports::render_k_line_svg(data, settings, drawings, view, options).map_err(message)
+}
+
+fn message(e: JsError) -> String {
+    match e {
         JsError::Type(m) | JsError::Range(m) | JsError::Error(m) => m,
         other => format!("{other:?}"),
-    })
+    }
 }
 
 /// `financeTables(item, locale)`: the item's Data tables, as fin-ui's NSH export gives them.
@@ -167,5 +194,40 @@ pub unsafe extern "C" fn fin_ui_finance_tables(
         unsafe { request(item, item_len).and_then(|i| Ok((i, request(locale, locale_len)?))) }
             .and_then(|(i, l)| finance_tables(&i, &l))
             .map(|tables| tables.to_string());
+    reply(result)
+}
+
+/// [`render_k_line_svg`] over the byte ABI: the JSON of the bars, the settings, the drawings, the view and the options,
+/// each at its pointer and length; replies with the SVG.
+///
+/// # Safety
+///
+/// Every pair is memory the caller wrote, live for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_render_k_line_svg(
+    data: *const u8,
+    data_len: usize,
+    settings: *const u8,
+    settings_len: usize,
+    drawings: *const u8,
+    drawings_len: usize,
+    view: *const u8,
+    view_len: usize,
+    options: *const u8,
+    options_len: usize,
+) -> u32 {
+    // SAFETY: guaranteed by the caller.
+    let result = unsafe {
+        (|| {
+            Ok((
+                request(data, data_len)?,
+                request(settings, settings_len)?,
+                request(drawings, drawings_len)?,
+                request(view, view_len)?,
+                request(options, options_len)?,
+            ))
+        })()
+    }
+    .and_then(|(d, s, dr, v, o)| render_k_line_svg(&d, &s, &dr, &v, &o));
     reply(result)
 }
