@@ -117,6 +117,8 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+`RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
+
 ## 图表配色
 
 图表按名称从应用主题读取颜色：序列和线条用 `chart-1` 到 `chart-5`，热力图填色用 `heat-low` / `heat-high`。主题里缺少这两个热力图 token 时，`Heatmap` 会显示一行提示，写明缺哪个 token，不画表格。`chartPalette(name)` 返回一组内置的七个颜色，格式是 `{ light, dark }` token 表：`starlight`（蓝色序列，热力图从蓝到星光黄，默认）、`violet_teal`、`violet_blue` 和 `slate`。每组的序列色在白色或 `#222221` 卡片上对比度都至少 4.5:1。把配色叠在应用自己的 token 上，再传给 `setTheme`；主色、底色和涨跌色仍由应用决定。
