@@ -19,10 +19,11 @@ use crate::cards::data::{liquidation_bands, liquidation_size_text};
 use crate::cards::spec::{KLineMarker, LiquidationLevels, SignalSide};
 use crate::core::book::visible_bands;
 use crate::core::kline::{
-    self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
-    IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint,
-    Readout, Rect, SeriesChange, SeriesStyle, Session, Sign, SubPaneFamily, UtcDateTime, Viewport,
-    bars_from_columns, layout, marker_bar, readout, series_from_columns,
+    self, Action, Bar, Candle, ChartType, DateTickKind, Direction, Fling, Frame, GestureRecognizer,
+    Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries,
+    Point as CorePoint, PriceScale, Readout, Rect, Scale, SeriesChange, SeriesStyle, Session, Sign,
+    SubPaneFamily, UtcDateTime, Viewport, bars_from_columns, layout, marker_bar, readout,
+    series_from_columns,
 };
 
 mod tools;
@@ -148,6 +149,62 @@ pub enum KLineSession {
     Continuous,
 }
 
+/// How the price pane draws the sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineChartType {
+    /// Filled candlesticks.
+    #[default]
+    Candle,
+    /// Candlesticks with a rising session's body outlined and a falling one's filled.
+    HollowCandle,
+    /// OHLC bars: a high-low stem with the open ticked left and the close right.
+    Ohlc,
+    /// A line through the closes, in `lineClass`.
+    Line,
+    /// A line through the closes filled down to the pane's bottom, in `lineClass`.
+    Area,
+    /// Heikin-Ashi candlesticks, which smooth the sessions so a run reads as one color. The indicators, the last
+    /// price, the legend and the crosshair keep the real prices.
+    HeikinAshi,
+}
+
+impl KLineChartType {
+    fn core(self) -> ChartType {
+        match self {
+            Self::Candle => ChartType::Candle,
+            Self::HollowCandle => ChartType::HollowCandle,
+            Self::Ohlc => ChartType::Ohlc,
+            Self::Line => ChartType::Line,
+            Self::Area => ChartType::Area,
+            Self::HeikinAshi => ChartType::HeikinAshi,
+        }
+    }
+}
+
+/// How the price pane's value axis is spaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLinePriceScale {
+    /// Equal price steps take equal heights.
+    #[default]
+    Linear,
+    /// Equal ratios take equal heights, so a doubling looks the same at any price; a series with a price at or below
+    /// zero stays linear.
+    Log,
+    /// Labelled as the change from the first visible close, in percent; the axis, the last price and the
+    /// crosshair's tag read `+12.50%`.
+    Percent,
+}
+
+impl KLinePriceScale {
+    fn core(self) -> PriceScale {
+        match self {
+            Self::Linear => PriceScale::Linear,
+            Self::Log => PriceScale::Log,
+            Self::Percent => PriceScale::Percent,
+        }
+    }
+}
+
 /// How a sub-pane draws its field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
 pub enum KLinePaneKind {
@@ -199,6 +256,13 @@ pub struct KLineProps {
     /// Whether the volume pane shows (default true).
     #[prop(default = true)]
     pub volume: Prop<bool>,
+    /// How the price pane draws the sessions: candlesticks (default), hollow candlesticks, OHLC bars, a line, an
+    /// area or Heikin-Ashi candlesticks.
+    #[prop(default)]
+    pub chart_type: Prop<KLineChartType>,
+    /// How the price axis is spaced: linear (default), logarithmic, or in percent from the first visible close.
+    #[prop(default)]
+    pub price_scale: Prop<KLinePriceScale>,
     /// Show crosshair, zoom and reset buttons when there is room. Defaults to on for iOS and Android.
     pub tools: Prop<Option<bool>>,
     /// The language of the chart tools.
@@ -211,6 +275,9 @@ pub struct KLineProps {
     pub down_class: Prop<Option<SharedString>>,
     /// The classes of a session that closed at its open, and of a close-only session.
     pub flat_class: Prop<Option<SharedString>>,
+    /// The classes of the line and area charts' line and fill, such as `stroke-chart-1 fill-chart-1`; the area's
+    /// fill is drawn faint.
+    pub line_class: Prop<Option<SharedString>>,
     /// The classes of the lines, in order: the overlay's (MA5, MA10, …), and again from the first for the
     /// indicator pane's (DIF, DEA; K, D, J), the volume averages and the line panes'.
     #[prop(default)]
@@ -440,6 +507,8 @@ pub(crate) fn kline_view(
                 KLineSession::Trading => Session::TradingDay,
                 KLineSession::Continuous => Session::Continuous,
             },
+            chart_type: props.chart_type.get().core(),
+            price_scale: props.price_scale.get().core(),
             ..LayoutOptions::default()
         };
         let measure = |text: &str| measure_text(LABEL_FONT, text).0;
@@ -586,6 +655,7 @@ pub(crate) fn kline_view(
         .child(layer(props.flat_class, frame, |p, f| {
             paint_direction(p, f, None)
         }))
+        .child(layer(props.line_class, frame, paint_price_line))
         .children(
             (0..SERIES_SLOTS)
                 .map(|i| layer(series_class(i), frame, move |p, f| paint_series(p, f, i)))
@@ -1143,11 +1213,13 @@ fn paint_grid(p: Painter, f: &Frame) -> Painter {
 /// Candles, volume bars, MACD bars and pane bars of one direction; `None`: flat and close-only sessions.
 fn paint_direction(p: Painter, f: &Frame, which: Option<Direction>) -> Painter {
     let mine = |d: Option<Direction>| d.filter(|d| *d != Direction::Flat) == which;
-    let p = f
-        .candles
-        .iter()
-        .filter(|c| mine(c.direction))
-        .fold(p, paint_candle);
+    let candles = f.candles.iter().filter(|c| mine(c.direction));
+    let p = match f.chart_type {
+        ChartType::Line | ChartType::Area => p,
+        ChartType::Ohlc => candles.fold(p, paint_ohlc),
+        ChartType::HollowCandle if which == Some(Direction::Up) => candles.fold(p, paint_hollow),
+        _ => candles.fold(p, paint_candle),
+    };
     let p =
         match &f.volume {
             Some(volume) => volume.bars.iter().filter(|b| mine(b.direction)).fold(
@@ -1209,6 +1281,90 @@ fn paint_candle(p: Painter, c: &Candle) -> Painter {
     p.fill_rect(px(c.x - c.width / 2.0), px(top), px(c.width), px(height))
 }
 
+/// A rising session's body outlined, its wick from the body's edges, for hollow candlesticks.
+fn paint_hollow(p: Painter, c: &Candle) -> Painter {
+    let (top, bottom) = c.body;
+    let p = match c.wick {
+        Some((high, low)) => p
+            .begin_path()
+            .move_to(px(c.x), px(high))
+            .line_to(px(c.x), px(top))
+            .move_to(px(c.x), px(bottom))
+            .line_to(px(c.x), px(low))
+            .stroke(),
+        None => p,
+    };
+    if bottom - top < 1.0 {
+        return paint_candle(p, &Candle { wick: None, ..*c });
+    }
+    // Inset half a stroke so the outline keeps the filled body's width.
+    let (left, width) = (c.x - c.width / 2.0 + 0.5, (c.width - 1.0).max(0.0));
+    p.stroke_rect(Bounds::new(
+        Point {
+            x: px(left),
+            y: px(top + 0.5),
+        },
+        Size {
+            width: px(width),
+            height: px(bottom - top - 1.0),
+        },
+    ))
+}
+
+/// An OHLC bar: the high-low stem, the open ticked left, the close right. A close-only session is its close tick.
+fn paint_ohlc(p: Painter, c: &Candle) -> Painter {
+    let half = c.width / 2.0;
+    let Some((high, low)) = c.wick else {
+        let y = c.body.0;
+        return p
+            .begin_path()
+            .move_to(px(c.x - half), px(y))
+            .line_to(px(c.x + half), px(y))
+            .stroke();
+    };
+    // The body's top is the higher of open and close: the close for a rise.
+    let (open, close) = match c.direction {
+        Some(Direction::Up) => (c.body.1, c.body.0),
+        _ => (c.body.0, c.body.1),
+    };
+    p.begin_path()
+        .move_to(px(c.x), px(high))
+        .line_to(px(c.x), px(low))
+        .move_to(px(c.x - half), px(open))
+        .line_to(px(c.x), px(open))
+        .move_to(px(c.x), px(close))
+        .line_to(px(c.x + half), px(close))
+        .stroke()
+}
+
+/// The line chart's close line, and for an area its faint fill down to the price pane's bottom.
+fn paint_price_line(p: Painter, f: &Frame) -> Painter {
+    let (true, Some(points)) = (f.chart_type.is_line(), &f.close_line) else {
+        return p;
+    };
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
+        return p;
+    };
+    let p = if f.chart_type == ChartType::Area {
+        let bottom = f.main.rect.bottom();
+        points
+            .iter()
+            .fold(
+                p.global_alpha(0.15)
+                    .begin_path()
+                    .move_to(px(first.x), px(bottom)),
+                |p, q| p.line_to(px(q.x), px(q.y)),
+            )
+            .line_to(px(last.x), px(bottom))
+            .close_path()
+            .fill()
+            .global_alpha(1.0)
+    } else {
+        p
+    };
+    stroke_segments(p.line_width(px(1.5)), std::iter::once(points.as_slice()))
+}
+
 /// The lines of slot `i`: the overlay's line `i`, each indicator pane's line `i`, the volume's average `i` and the
 /// `i`th line pane's line. The close line, when shown, is slot 0's.
 fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
@@ -1236,7 +1392,10 @@ fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
             stroke_segments(p, segments.iter().map(Vec::as_slice))
         });
     match (&f.close_line, i) {
-        (Some(points), 0) => stroke_segments(p, std::iter::once(points.as_slice())),
+        // A line or area chart draws its close line in its own class.
+        (Some(points), 0) if !f.chart_type.is_line() => {
+            stroke_segments(p, std::iter::once(points.as_slice()))
+        }
         _ => p,
     }
 }
@@ -1367,7 +1526,7 @@ fn labels(
                 out.push(Label {
                     x,
                     y: last.y - 7.0,
-                    text: number(last.value).into(),
+                    text: price(&f.main.scale, last.value).into(),
                 });
             }
             let y = f.date_axis_rect.y + 3.0;
@@ -1608,6 +1767,14 @@ pub(crate) fn series_name(kind: kline::SeriesKind) -> String {
     }
 }
 
+/// A value on `scale`'s axis as its label reads: the change in percent on a percent scale, else the number.
+fn price(scale: &Scale, v: f64) -> String {
+    match scale.percent(v) {
+        Some(pct) => kline::layout::format_percent(pct, 2),
+        None => number(v),
+    }
+}
+
 fn number(v: f64) -> String {
     let digits = if v.abs() >= 1000.0 {
         0
@@ -1655,7 +1822,7 @@ fn tag_spots(
                 out.push(Label {
                     x: f.size.width - f.right_axis_width + 1.0,
                     y: at.y - 9.0,
-                    text: number(value).into(),
+                    text: price(&pane.scale, value).into(),
                 });
             }
             if let Some(date) = f.date(index) {

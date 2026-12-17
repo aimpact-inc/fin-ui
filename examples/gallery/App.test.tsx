@@ -21,9 +21,8 @@ test("KLine retains the zoomed window through a landscape round trip", async () 
   const app = await open("./KLine.tsx", { platform: "macos", width: 390, height: 844 });
   const dates = () => app.texts().filter((s) => /^(\d{4}-)?\d{2}-\d{2}$|^\d{4}-\d{2}$/.test(s));
   const initial = dates();
-  // The first stop is the live/pause button above the chart.
-  await app.keyboard.press("tab");
-  await app.keyboard.press("tab");
+  // The first stops are the chart type, price scale and live/pause buttons above the chart.
+  for (let i = 0; i < 4; i += 1) await app.keyboard.press("tab");
   await app.keyboard.press("=");
   await app.keyboard.press("=");
   const zoomed = dates();
@@ -31,6 +30,20 @@ test("KLine retains the zoomed window through a landscape round trip", async () 
   await app.setViewport(844, 390);
   await app.setViewport(390, 844);
   expect(dates()).toEqual(zoomed);
+});
+
+test("KLine switches its chart type and price scale", async () => {
+  const app = await open("./KLine.tsx", { platform: "macos", width: 390, height: 844 });
+  const percents = () => app.texts().filter((s) => /^[+-]?\d+(\.\d+)?%$/.test(s));
+  expect(percents()).toEqual([]);
+  await app.press("role:button[linear]");
+  expect(app.texts()).toContain("log");
+  await app.press("role:button[log]");
+  expect(app.texts()).toContain("percent");
+  // The axis and the last price read as changes from the first visible close.
+  expect(percents().length).toBeGreaterThan(2);
+  await app.press("role:button[candle]");
+  expect(app.texts()).toContain("hollowCandle");
 });
 
 test("KLine docks touch controls outside the plot and keeps the inspected session", async () => {

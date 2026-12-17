@@ -202,7 +202,14 @@ averages to the volume pane, and MACD, RSI and KDJ each get their own pane below
 invalid parameter falls back to the usual default. When `indicators` is set it replaces `overlay`, `indicator` and the
 volume averages.
 
-An app or an agent changes that list with `applyKLineCommand(indicators, command, data)`, exported from `fin-ui`. The
+`chartType` sets how the price pane draws the sessions: `candle` (default), `hollowCandle`, `ohlc`, `line`, `area` or
+`heikinAshi`. Line and area charts take `lineClass`, and the area's fill is drawn faint. Heikin-Ashi smooths only the
+candles: indicators, the last price, the legend and the crosshair keep the real prices. `priceScale` spaces the price
+axis: `linear` (default), `log`, where equal ratios take equal heights (a series with a price at or below zero stays
+linear), or `percent`, which labels the axis, the last price and the crosshair's tag as the change from the first
+visible close.
+
+An app or an agent changes the `indicators` list with `applyKLineCommand(indicators, command, data)`, exported from `fin-ui`. The
 command is `{ op, name?, params?, last? }`: `list`, `add`, `update`, `remove`, `clear`, or `compute`, which reads an
 indicator's values over `data` without changing what shows. Commands check parameters strictly and never throw: the
 result is `{ ok, indicators, catalog?, lines?, dates?, error? }`, where `indicators` is the list to hand back to the

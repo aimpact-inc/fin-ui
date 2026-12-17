@@ -713,7 +713,10 @@ mod tests {
 
 use crate::base::segmented;
 use crate::cards::spec::{PriceIndicator, PriceOverlay, PriceTrendSnapshot};
-use crate::charts::kline::{KLineIndicator, KLineOverlay, KLineProps, KLineSession, kline_view};
+use crate::charts::kline::{
+    KLineChartType, KLineIndicator, KLineOverlay, KLinePriceScale, KLineProps, KLineSession,
+    kline_view,
+};
 
 /// The props of [`PriceTrendChart`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -854,11 +857,14 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     indicator: Prop::bind(move || pane_of(PANES[pane.get()])),
                     indicators: Prop::new(None),
                     volume: Prop::new(true),
+                    chart_type: Prop::new(KLineChartType::Candle),
+                    price_scale: Prop::new(KLinePriceScale::Linear),
                     tools: Prop::new(None),
                     locale: props.locale,
                     up_class: Prop::bind(move || mark(true)),
                     down_class: Prop::bind(move || mark(false)),
                     flat_class: Prop::new(cls("fill-muted-foreground stroke-muted-foreground")),
+                    line_class: Prop::new(None),
                     series_classes: Prop::new(
                         SERIES
                             .iter()

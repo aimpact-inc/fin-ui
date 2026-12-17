@@ -7,11 +7,14 @@
 
 use std::ops::Range;
 
+use std::borrow::Cow;
+
 use super::{
     Bar, Direction, Point,
     axis::{DateTickKind, Session, date_ticks, time_ticks},
+    bars::heikin_ashi,
     indicators::{Indicator, IndicatorOutput, compute},
-    scale::{DEFAULT_PADDING, Scale},
+    scale::{DEFAULT_PADDING, Scale, ScaleMode},
     viewport::Viewport,
 };
 
@@ -97,6 +100,43 @@ impl Default for PaneRatios {
     }
 }
 
+/// How the main pane draws the sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChartType {
+    /// Filled candlesticks.
+    #[default]
+    Candle,
+    /// Candlesticks with a rising session's body outlined, a falling one's filled.
+    HollowCandle,
+    /// OHLC bars: a high-low stem with the open ticked left and the close right.
+    Ohlc,
+    /// A line through the closes.
+    Line,
+    /// A line through the closes, filled down to the pane's bottom.
+    Area,
+    /// Heikin-Ashi candlesticks ([`heikin_ashi`]); indicators, the last price and the readout keep the real prices.
+    HeikinAshi,
+}
+
+impl ChartType {
+    /// Whether the sessions draw as the close line rather than as candles or bars.
+    pub fn is_line(self) -> bool {
+        matches!(self, Self::Line | Self::Area)
+    }
+}
+
+/// How the main pane's value axis is spaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PriceScale {
+    /// Equal price steps take equal heights.
+    #[default]
+    Linear,
+    /// Equal ratios take equal heights; a series with a price at or below zero stays linear.
+    Log,
+    /// Linear, labelled as the change from the first visible close, in percent.
+    Percent,
+}
+
 /// Configuration controlling which panes, overlays, and spacing are produced by [`layout`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LayoutOptions {
@@ -121,6 +161,10 @@ pub struct LayoutOptions {
     pub sub_legend_height: f32,
     /// How the bars are keyed in time, which decides the date axis ticks.
     pub session: Session,
+    /// How the main pane draws the sessions.
+    pub chart_type: ChartType,
+    /// How the main pane's value axis is spaced.
+    pub price_scale: PriceScale,
 }
 
 impl Default for LayoutOptions {
@@ -136,6 +180,8 @@ impl Default for LayoutOptions {
             main_legend_height: 0.0,
             sub_legend_height: 0.0,
             session: Session::TradingDay,
+            chart_type: ChartType::Candle,
+            price_scale: PriceScale::Linear,
         }
     }
 }
@@ -422,9 +468,13 @@ pub struct Frame {
     pub date_axis_rect: Rect,
     /// Main price pane rectangle, scale, and value ticks.
     pub main: Pane,
-    /// Candlesticks for bars in `visible` only.
+    /// How the main pane draws the sessions, from [`LayoutOptions::chart_type`].
+    pub chart_type: ChartType,
+    /// Candlesticks for bars in `visible` only, Heikin-Ashi ones for [`ChartType::HeikinAshi`]. Kept for a line or
+    /// area chart too, where they place markers but are not drawn.
     pub candles: Vec<Candle>,
-    /// Optional close-price polyline across bars in `visible` when `options.show_close_line` is set.
+    /// Close-price polyline across bars in `visible` when `options.show_close_line` is set or the chart is a line or
+    /// an area.
     pub close_line: Option<Vec<Point>>,
     /// Main-pane overlay polylines (`MA`, `EMA`, `BOLL`) broken across warm-up gaps.
     pub overlays: Vec<Polyline>,
@@ -580,6 +630,7 @@ pub fn layout(
                 scale: Scale::new(0.0, 1.0, 0.0, 0.0),
                 ticks: Vec::new(),
             },
+            chart_type: options.chart_type,
             candles: Vec::new(),
             close_line: None,
             overlays: Vec::new(),
@@ -595,6 +646,11 @@ pub fn layout(
     }
 
     let computed = compute_all_indicators(bars, indicators, series);
+    // The bars the candles draw: Heikin-Ashi ones for that chart type, else the sessions themselves.
+    let shape: Cow<[Bar]> = match options.chart_type {
+        ChartType::HeikinAshi => Cow::Owned(heikin_ashi(bars)),
+        _ => Cow::Borrowed(bars),
+    };
     let has_volume = options.show_volume || !computed.volume_overlays.is_empty();
 
     let date_axis_height = options.date_axis_height.max(0.0).min(size.height);
@@ -611,13 +667,14 @@ pub fn layout(
     // Two-pass right-axis width convergence:
     // Pass 1 estimates ticks over `size.width`; Pass 2 re-evaluates visible range and ticks on `plot_width`.
     let mut right_axis_width = estimate_right_axis_width(
-        bars, viewport, size.width, &computed, &bands, options, measure,
+        bars, &shape, viewport, size.width, &computed, &bands, options, measure,
     )
     .min(size.width);
 
     let plot_width_pass2 = (size.width - right_axis_width).max(0.0);
     let refined_axis = estimate_right_axis_width(
         bars,
+        &shape,
         viewport,
         plot_width_pass2,
         &computed,
@@ -641,8 +698,10 @@ pub fn layout(
     };
     let main_scale = build_main_scale(
         bars,
+        &shape,
         &visible,
         &computed.main_overlays,
+        options.price_scale,
         below(main_rect.y, options.main_legend_height, main_rect.bottom()),
         main_rect.bottom(),
     );
@@ -656,7 +715,7 @@ pub fn layout(
     let candles: Vec<Candle> = visible
         .clone()
         .map(|i| {
-            let bar = &bars[i];
+            let bar = &shape[i];
             let x = viewport.index_to_x(i, plot_width);
             let close_only = !bar.is_ohlc();
             if close_only {
@@ -691,7 +750,7 @@ pub fn layout(
         })
         .collect();
 
-    let close_line = if options.show_close_line {
+    let close_line = if options.show_close_line || options.chart_type.is_line() {
         Some(
             visible
                 .clone()
@@ -922,6 +981,7 @@ pub fn layout(
         right_axis_width,
         date_axis_rect,
         main: main_pane,
+        chart_type: options.chart_type,
         candles,
         close_line,
         overlays,
@@ -1087,8 +1147,10 @@ fn allocate_pane_bands(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn estimate_right_axis_width(
     bars: &[Bar],
+    shape: &[Bar],
     viewport: &Viewport,
     probe_width: f32,
     computed: &ComputedIndicators,
@@ -1105,8 +1167,10 @@ fn estimate_right_axis_width(
 
     let main_scale = build_main_scale(
         bars,
+        shape,
         &visible,
         &computed.main_overlays,
+        options.price_scale,
         below(bands.main.0, options.main_legend_height, bands.main.1),
         bands.main.1,
     );
@@ -1166,17 +1230,22 @@ fn below(top: f32, inset: f32, bottom: f32) -> f32 {
     (top + inset.max(0.0)).min(bottom)
 }
 
+/// The main pane's scale over the visible `shape` bars (what the candles draw), the sessions' closes and the
+/// overlays, spaced as `price_scale` asks; a percent scale reads from the first visible session's close.
 fn build_main_scale(
     bars: &[Bar],
+    shape: &[Bar],
     visible: &Range<usize>,
     overlays: &[(SeriesKind, Vec<Option<f64>>)],
+    price_scale: PriceScale,
     top: f32,
     bottom: f32,
 ) -> Scale {
-    let mut values = Vec::with_capacity(visible.len() * (4 + overlays.len()));
+    let mut values = Vec::with_capacity(visible.len() * (5 + overlays.len()));
     for i in visible.clone() {
-        let bar = &bars[i];
+        let bar = &shape[i];
         values.push(bar.close);
+        values.push(bars[i].close);
         if bar.is_ohlc() {
             if let Some(o) = bar.open {
                 values.push(o);
@@ -1194,7 +1263,14 @@ fn build_main_scale(
             }
         }
     }
-    Scale::from_values(values, top, bottom)
+    match price_scale {
+        PriceScale::Linear => Scale::from_values(values, top, bottom),
+        PriceScale::Log => Scale::log_from_values(values, top, bottom),
+        PriceScale::Percent => {
+            let base = bars.get(visible.start).map_or(f64::NAN, |b| b.close);
+            Scale::from_values(values, top, bottom).percent_from(base)
+        }
+    }
 }
 
 fn build_volume_scale(
@@ -1261,10 +1337,16 @@ fn is_large(scale: &Scale) -> bool {
 
 fn build_value_ticks(scale: &Scale, compact_volume: bool) -> Vec<ValueTick> {
     let raw = scale.ticks();
-    let step = if raw.len() >= 2 {
-        (raw[1] - raw[0]).abs()
-    } else {
-        (scale.max - scale.min).abs()
+    // A percent scale's labels are its percentages, with as many decimals as their step needs.
+    let read = |v: f64| scale.percent(v).unwrap_or(v);
+    let step = match raw.as_slice() {
+        [a, b, ..] => (read(*b) - read(*a)).abs(),
+        // A log scale's ticks are uneven: its smallest tick decides.
+        _ => (read(scale.max) - read(scale.min)).abs(),
+    };
+    let step = match (scale.mode, raw.first()) {
+        (ScaleMode::Log, Some(first)) => step.min(first.abs() / 10.0),
+        _ => step,
     };
     let decimals = decimals_for_step(step);
     raw.into_iter()
@@ -1273,11 +1355,23 @@ fn build_value_ticks(scale: &Scale, compact_volume: bool) -> Vec<ValueTick> {
             y: scale.value_to_y(value),
             label: if compact_volume {
                 format_volume(value)
+            } else if let Some(pct) = scale.percent(value) {
+                format_percent(pct, decimals)
             } else {
                 format_number(value, decimals)
             },
         })
         .collect()
+}
+
+/// A change in percent with its sign: `+12.5%`, `-3%`, `0%`.
+pub fn format_percent(value: f64, decimals: usize) -> String {
+    let text = format_number(value, decimals);
+    if text.parse::<f64>().is_ok_and(|shown| shown > 0.0) {
+        format!("+{text}%")
+    } else {
+        format!("{text}%")
+    }
 }
 
 fn decimals_for_step(step: f64) -> usize {
@@ -1819,5 +1913,91 @@ mod tests {
         assert!(empty.candles.is_empty());
         assert_eq!(empty.last_price, None);
         assert_eq!(empty.readout(0), None);
+    }
+
+    fn frame_with(chart_type: ChartType, price_scale: PriceScale) -> (Vec<Bar>, Frame) {
+        let bars = sample_bars();
+        let vp = Viewport::fit_last(bars.len(), 20, 400.0);
+        let opts = LayoutOptions {
+            chart_type,
+            price_scale,
+            ..Default::default()
+        };
+        let frame = layout(
+            &bars,
+            &vp,
+            &[Indicator::Ma(5)],
+            &[],
+            Size {
+                width: 460.0,
+                height: 320.0,
+            },
+            &opts,
+            &fixed_measure,
+        );
+        (bars, frame)
+    }
+
+    #[test]
+    fn heikin_ashi_candles_draw_the_smoothed_bars_and_keep_the_real_last_price() {
+        let (bars, frame) = frame_with(ChartType::HeikinAshi, PriceScale::Linear);
+        let ha = heikin_ashi(&bars);
+        assert_eq!(frame.chart_type, ChartType::HeikinAshi);
+        let candle = frame.candles.last().expect("a candle");
+        let bar = &ha[candle.index];
+        let scale = frame.main.scale;
+        let top = scale.value_to_y(bar.open.unwrap().max(bar.close));
+        assert!((candle.body.0 - top).abs() < 1e-3);
+        assert_eq!(candle.direction, bar.direction());
+        let last = frame.last_price.expect("last price");
+        assert_eq!(last.value, bars.last().unwrap().close);
+        assert!(frame.close_line.is_none());
+    }
+
+    #[test]
+    fn line_and_area_charts_carry_the_close_line_and_keep_the_candles() {
+        for chart_type in [ChartType::Line, ChartType::Area] {
+            let (_, frame) = frame_with(chart_type, PriceScale::Linear);
+            let line = frame.close_line.as_ref().expect("close line");
+            assert_eq!(line.len(), frame.visible.len());
+            assert_eq!(frame.candles.len(), frame.visible.len());
+        }
+    }
+
+    #[test]
+    fn log_and_percent_price_scales_reach_the_main_pane_only() {
+        let (_, log) = frame_with(ChartType::Candle, PriceScale::Log);
+        assert_eq!(log.main.scale.mode, ScaleMode::Log);
+        for tick in &log.main.ticks {
+            assert!((log.main.scale.value_to_y(tick.value) - tick.y).abs() < 1e-3);
+        }
+
+        let (bars, pct) = frame_with(ChartType::Candle, PriceScale::Percent);
+        let base = bars[pct.visible.start].close;
+        assert_eq!(pct.main.scale.mode, ScaleMode::Percent { base });
+        assert!(pct.main.ticks.iter().all(|t| t.label.ends_with('%')));
+        assert!(
+            pct.main
+                .ticks
+                .iter()
+                .filter(|t| t.value > base * 1.0001)
+                .all(|t| t.label.starts_with('+'))
+        );
+        let (_, linear) = frame_with(ChartType::Candle, PriceScale::Linear);
+        // Same heights as linear; only the labels change (and with them the axis width).
+        for candle in &pct.candles {
+            let twin = linear.candles.iter().find(|c| c.index == candle.index);
+            assert_eq!(
+                twin.map(|c| (c.body, c.wick)),
+                Some((candle.body, candle.wick))
+            );
+        }
+    }
+
+    #[test]
+    fn percent_labels_carry_their_sign() {
+        assert_eq!(format_percent(12.5, 1), "+12.5%");
+        assert_eq!(format_percent(-3.0, 0), "-3%");
+        assert_eq!(format_percent(0.0, 2), "0.00%");
     }
 }

@@ -49,6 +49,36 @@ impl Bar {
     }
 }
 
+/// The Heikin-Ashi bars of `bars`, one for one, smoothing the candles so a run reads as one color: each close is
+/// the bar's average price `(open + high + low + close) / 4`, each open the midpoint of the previous Heikin-Ashi body,
+/// and the high and low stretch to cover the new body. A close-only session passes through as it is and seeds the
+/// next open with its close. Dates and volumes are kept.
+pub fn heikin_ashi(bars: &[Bar]) -> Vec<Bar> {
+    let mut previous: Option<(f64, f64)> = None;
+    bars.iter()
+        .map(|bar| {
+            let (Some(open), Some(high), Some(low)) = (bar.open, bar.high, bar.low) else {
+                previous = Some((bar.close, bar.close));
+                return bar.clone();
+            };
+            let close = (open + high + low + bar.close) / 4.0;
+            let open = match previous {
+                Some((o, c)) => (o + c) / 2.0,
+                None => (open + bar.close) / 2.0,
+            };
+            previous = Some((open, close));
+            Bar {
+                date: bar.date.clone(),
+                open: Some(open),
+                high: Some(high.max(open).max(close)),
+                low: Some(low.min(open).min(close)),
+                close,
+                volume: bar.volume,
+            }
+        })
+        .collect()
+}
+
 /// Bars from columns as the view reads them: a `NaN` is a missing value. A row without a finite close is left out.
 pub fn bars_from_columns(
     dates: &[String],
@@ -112,5 +142,39 @@ mod tests {
             series_from_columns(&[1.5, 2.0, nan], &[0.1, nan, 0.3]),
             vec![Some(0.1), None]
         );
+    }
+
+    #[test]
+    fn heikin_ashi_averages_and_chains_the_bodies() {
+        let bar = |o: f64, h: f64, l: f64, c: f64| Bar {
+            date: String::new(),
+            open: Some(o),
+            high: Some(h),
+            low: Some(l),
+            close: c,
+            volume: Some(1.0),
+        };
+        let close_only = Bar {
+            open: None,
+            high: None,
+            low: None,
+            ..bar(0.0, 0.0, 0.0, 12.0)
+        };
+        let ha = heikin_ashi(&[
+            bar(10.0, 12.0, 9.0, 11.0),
+            bar(11.0, 14.0, 10.0, 13.0),
+            close_only.clone(),
+            bar(12.0, 13.0, 11.0, 12.0),
+        ]);
+        assert_eq!(ha[0].close, 10.5);
+        assert_eq!(ha[0].open, Some(10.5));
+        assert_eq!(ha[1].close, 12.0);
+        assert_eq!(ha[1].open, Some(10.5));
+        assert_eq!(ha[1].high, Some(14.0));
+        assert_eq!(ha[1].low, Some(10.0));
+        assert_eq!(ha[2], close_only);
+        assert_eq!(ha[3].open, Some(12.0));
+        assert_eq!(ha[3].close, 12.0);
+        assert_eq!(ha[3].volume, Some(1.0));
     }
 }
