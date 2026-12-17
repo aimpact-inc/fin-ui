@@ -162,7 +162,15 @@ const STUDY_GROUPS: [(&str, &str, &str, &[KLineStudy]); 3] = [
         "Main chart",
         "主图",
         "主圖",
-        &[KLineStudy::Ma, KLineStudy::Ema, KLineStudy::Boll],
+        &[
+            KLineStudy::Ma,
+            KLineStudy::Ema,
+            KLineStudy::Sma,
+            KLineStudy::Boll,
+            KLineStudy::Bbi,
+            KLineStudy::Sar,
+            KLineStudy::Avp,
+        ],
     ),
     (
         "Sub chart",

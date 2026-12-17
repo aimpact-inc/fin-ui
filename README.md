@@ -197,9 +197,11 @@ made-up ticks.
 
 `indicators` lists the studies to draw, each a `name` with optional `params`, for example
 `[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`.
-Names are `ma`, `ema`, `boll`, `macd`, `rsi`, `kdj` and `vol`. MA, EMA and BOLL draw on the price pane, VOL adds
-averages to the volume pane, and MACD, RSI and KDJ each get their own pane below in the order given. A missing or
-invalid parameter falls back to the usual default. When `indicators` is set it replaces `overlay`, `indicator` and the
+Names are `ma`, `ema`, `sma`, `boll`, `bbi`, `sar`, `avp`, `macd`, `rsi`, `kdj` and `vol`. MA, EMA, SMA, BOLL, BBI,
+SAR (a dot per bar) and AVP draw on the price pane, VOL adds averages to the volume pane, and MACD, RSI and KDJ each
+get their own pane below in the order given. They compute as KLineChart's built-ins do, with the same defaults; AVP
+weights each close by its volume, since the bars carry no turnover. A missing or invalid parameter falls back to the
+usual default. When `indicators` is set it replaces `overlay`, `indicator` and the
 volume averages.
 
 `chartType` sets how the price pane draws the sessions: `candle` (default), `hollowCandle`, `ohlc`, `line`, `area` or

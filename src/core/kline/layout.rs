@@ -13,7 +13,7 @@ use super::{
     Bar, Direction, Point,
     axis::{DateTickKind, Session, date_ticks, time_ticks},
     bars::heikin_ashi,
-    indicators::{Indicator, IndicatorOutput, compute},
+    indicators::{Indicator, IndicatorName, IndicatorOutput, compute},
     scale::{DEFAULT_PADDING, Scale, ScaleMode},
     viewport::Viewport,
 };
@@ -256,6 +256,43 @@ pub enum SeriesKind {
     KdjD,
     /// KDJ `J` line.
     KdjJ,
+    /// Line `line` of a [`crate::core::kline::StudySpec`]; `period` is that line's own period for the indicators
+    /// that draw one line per period, else `0`.
+    Study {
+        /// The indicator.
+        name: IndicatorName,
+        /// Which of its lines, from `0`.
+        line: u8,
+        /// The line's own period, or `0`.
+        period: u16,
+    },
+}
+
+impl SeriesKind {
+    /// Whether the series draws one dot per bar rather than a line (`SAR`).
+    pub const fn is_dots(self) -> bool {
+        matches!(self, Self::Study { name, .. } if name.is_dots())
+    }
+
+    /// The legend's name for the series: `MA5`, `UP`, `DIF`, `SAR`.
+    pub fn label(self) -> String {
+        match self {
+            Self::Ma(n) => format!("MA{n}"),
+            Self::Ema(n) => format!("EMA{n}"),
+            Self::BollUpper => "UP".into(),
+            Self::BollMid => "MID".into(),
+            Self::BollLower => "DN".into(),
+            Self::VolMa(n) => format!("VOL MA{n}"),
+            Self::MacdDif => "DIF".into(),
+            Self::MacdDea => "DEA".into(),
+            Self::MacdHistogram => "MACD".into(),
+            Self::Rsi(n) => format!("RSI{n}"),
+            Self::KdjK => "K".into(),
+            Self::KdjD => "D".into(),
+            Self::KdjJ => "J".into(),
+            Self::Study { name, line, period } => name.line_label(line.into(), period.into()),
+        }
+    }
 }
 
 /// A plotted line series split into contiguous point segments across missing (`None`) warm-up or gap values.
@@ -1041,6 +1078,16 @@ fn compute_all_indicators<'a>(
                     volume_overlays.push((kind, vals));
                 }
             }
+            Indicator::Study(spec) if spec.name().is_main_overlay() => {
+                if let IndicatorOutput::Study(lines) = compute(bars, ind) {
+                    for (i, vals) in lines.into_iter().enumerate() {
+                        let kind = study_kind(spec, i);
+                        all_series.push((kind, vals.clone()));
+                        main_overlays.push((kind, vals));
+                    }
+                }
+            }
+            Indicator::Study(_) => {}
             Indicator::Macd { .. } | Indicator::Rsi(_) | Indicator::Kdj { .. } => {
                 let Some(family) = SubPaneFamily::of(&ind) else {
                     continue;
@@ -1085,7 +1132,7 @@ fn compute_all_indicators<'a>(
                             group.lines.push((kind, vals));
                         }
                     }
-                    IndicatorOutput::Boll(_) => {}
+                    IndicatorOutput::Boll(_) | IndicatorOutput::Study(_) => {}
                 }
             }
         }
@@ -1097,6 +1144,19 @@ fn compute_all_indicators<'a>(
         volume_overlays,
         subs,
         all_series,
+    }
+}
+
+/// The series kind of line `line` of `spec`.
+fn study_kind(spec: crate::core::kline::StudySpec, line: usize) -> SeriesKind {
+    SeriesKind::Study {
+        name: spec.name(),
+        line: line.min(u8::MAX as usize) as u8,
+        period: if spec.name().per_period_lines() {
+            u16::try_from(spec.period(line)).unwrap_or(u16::MAX)
+        } else {
+            0
+        },
     }
 }
 
@@ -1531,6 +1591,49 @@ mod tests {
         let lp = frame.last_price.expect("last price");
         assert_eq!(lp.value, bars.last().unwrap().close);
         assert!((lp.y - frame.main.scale.value_to_y(lp.value)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn price_studies_overlay_the_candles_and_sar_draws_dots() {
+        let bars = sample_bars();
+        let vp = Viewport::fit_all(bars.len(), 500.0);
+        let mut indicators = Vec::new();
+        for name in [
+            IndicatorName::Sma,
+            IndicatorName::Bbi,
+            IndicatorName::Sar,
+            IndicatorName::Avp,
+        ] {
+            indicators.extend(name.expand(&[]));
+        }
+        let frame = layout(
+            &bars,
+            &vp,
+            &indicators,
+            &[],
+            Size {
+                width: 560.0,
+                height: 300.0,
+            },
+            &LayoutOptions::default(),
+            &fixed_measure,
+        );
+        assert!(frame.indicators.is_empty());
+        let labels: Vec<String> = frame.overlays.iter().map(|p| p.kind.label()).collect();
+        assert_eq!(labels, ["SMA", "BBI", "SAR", "AVP"]);
+        let dots: Vec<bool> = frame.overlays.iter().map(|p| p.kind.is_dots()).collect();
+        assert_eq!(dots, [false, false, true, false]);
+        // SAR has a value from the first bar on, and every one is read out.
+        assert_eq!(frame.overlays[2].segments.concat().len(), bars.len());
+        let readout = frame.readout(bars.len() - 1).expect("last bar");
+        assert_eq!(
+            readout
+                .indicators
+                .iter()
+                .filter(|v| v.value.is_some())
+                .count(),
+            4
+        );
     }
 
     #[test]

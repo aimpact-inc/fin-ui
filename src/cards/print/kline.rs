@@ -211,7 +211,11 @@ fn draw(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64, locale: Locale) {
     for (i, line) in lines {
         for segment in &line.segments {
             let points: Vec<(f64, f64)> = segment.iter().map(|p| (f(p.x), y(p.y))).collect();
-            doc.polyline(&points, ink.series(i), 1.25, false);
+            if line.kind.is_dots() {
+                doc.dots(&points, ink.series(i), 1.75);
+            } else {
+                doc.polyline(&points, ink.series(i), 1.25, false);
+            }
         }
     }
     let date_y = y(frame.date_axis_rect.y) + 3.0 + FONT;

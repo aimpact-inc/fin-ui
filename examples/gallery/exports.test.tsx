@@ -244,7 +244,7 @@ test("applyKLineCommand changes the indicator list and reads values for an agent
   const bad = applyKLineCommand(shown, { op: "update", name: "ma", params: [0] }, data);
   expect(bad.error?.code).toBe("badParams");
 
-  const unknown = applyKLineCommand(shown, { op: "add", name: "sar" } as never, data);
+  const unknown = applyKLineCommand(shown, { op: "add", name: "zigzag" } as never, data);
   expect(unknown.error?.code).toBe("badCommand");
 
   const ma = applyKLineCommand(shown, { op: "compute", name: "ma", last: 3 }, data);
@@ -254,8 +254,17 @@ test("applyKLineCommand changes the indicator list and reads values for an agent
   expect(ma.lines?.[0].values).toEqual([125.5, 126.5, 127.5]);
 
   const list = applyKLineCommand(shown, { op: "list" }, data);
-  expect(list.catalog?.map((c: { name: string }) => c.name)).toEqual(["ma", "ema", "boll", "macd", "rsi", "kdj", "vol"]);
-  expect(list.catalog?.[2].params.map((p: { name: string }) => p.name)).toEqual(["period", "multiplier"]);
+  expect(list.catalog?.map((c: { name: string }) => c.name)).toEqual([
+    "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj", "vol",
+  ]);
+  expect(list.catalog?.[3].params.map((p: { name: string }) => p.name)).toEqual(["period", "multiplier"]);
+  expect(list.catalog?.[5].params.map((p: { name: string }) => p.name)).toEqual([
+    "startPercent", "stepPercent", "maxPercent",
+  ]);
+
+  const sar = applyKLineCommand(shown, { op: "compute", name: "sar", last: 2 }, data);
+  expect(sar.lines?.map((l: { label: string }) => l.label)).toEqual(["SAR"]);
+  expect(sar.lines?.[0].values.length).toBe(2);
 
   const schema = JSON.parse(kLineCommandSchema());
   expect(schema.required).toEqual(["op"]);
@@ -340,7 +349,7 @@ test("applyKLineViewCommand changes how the chart looks for an agent", () => {
   expect(reset.settings).toEqual({ ...start, period: "1W" });
 
   const restored = restoreKLineSettings(
-    { chartType: "ohlc", priceScale: "log", period: "4h", indicators: [{ name: "rsi", params: [14] }, { name: "sar" }] },
+    { chartType: "ohlc", priceScale: "log", period: "4h", indicators: [{ name: "rsi", params: [14] }, { name: "zigzag" }] },
     periods,
   );
   expect(restored.settings).toEqual({

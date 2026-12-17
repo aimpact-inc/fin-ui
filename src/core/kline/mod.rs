@@ -14,6 +14,7 @@ pub mod indicators;
 pub mod layout;
 pub mod markers;
 pub mod scale;
+pub mod studies;
 pub mod update;
 pub mod view;
 pub mod viewport;
@@ -41,7 +42,8 @@ pub use axis::{DateTick, DateTickKind, Session, UtcDateTime, date_ticks, time_ti
 pub use bars::{Bar, Direction, bars_from_columns, heikin_ashi, series_from_columns};
 pub use gesture::{Action, Claim, GestureOutput, GestureRecognizer, InputEvent, Key};
 pub use indicators::{
-    BollOutput, Indicator, IndicatorName, IndicatorOutput, KdjOutput, MacdOutput, compute,
+    BollOutput, Indicator, IndicatorName, IndicatorOutput, KdjOutput, MacdOutput, StudySpec,
+    compute,
 };
 pub use layout::{
     Candle, ChartType, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice,

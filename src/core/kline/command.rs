@@ -49,6 +49,16 @@ pub struct ParamSpec {
     pub integer: bool,
 }
 
+impl ParamSpec {
+    /// Whether `value` is in range, and whole where it must be.
+    pub fn accepts(&self, value: f64) -> bool {
+        value.is_finite()
+            && value >= self.min
+            && value <= self.max
+            && (!self.integer || value.fract() == 0.0)
+    }
+}
+
 /// What an indicator is and which parameters it takes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StudyInfo {
@@ -110,9 +120,39 @@ const KDJ: &[ParamSpec] = &[
     period("kPeriod", 3.0),
     period("dPeriod", 3.0),
 ];
+const SMA: &[ParamSpec] = &[
+    period("period", 12.0),
+    ParamSpec {
+        name: "weight",
+        default: 2.0,
+        min: 1.0,
+        max: MAX_PERIOD,
+        integer: false,
+    },
+];
+const BBI: &[ParamSpec] = &[
+    period("period1", 3.0),
+    period("period2", 6.0),
+    period("period3", 12.0),
+    period("period4", 24.0),
+];
+const fn percent(name: &'static str, default: f64) -> ParamSpec {
+    ParamSpec {
+        name,
+        default,
+        min: 0.01,
+        max: 100.0,
+        integer: false,
+    }
+}
+const SAR: &[ParamSpec] = &[
+    percent("startPercent", 2.0),
+    percent("stepPercent", 2.0),
+    percent("maxPercent", 20.0),
+];
 
 /// Every indicator, in the order of [`IndicatorName::ALL`].
-pub fn catalog() -> [StudyInfo; 7] {
+pub fn catalog() -> [StudyInfo; IndicatorName::ALL.len()] {
     IndicatorName::ALL.map(info)
 }
 
@@ -131,7 +171,31 @@ pub const fn info(name: IndicatorName) -> StudyInfo {
             PERIOD,
             true,
         ),
+        IndicatorName::Sma => (
+            "KLineChart's weighted moving average of the close",
+            StudyPane::Main,
+            SMA,
+            false,
+        ),
         IndicatorName::Boll => ("Bollinger bands", StudyPane::Main, BOLL, false),
+        IndicatorName::Bbi => (
+            "Bull and bear index: the mean of four moving averages",
+            StudyPane::Main,
+            BBI,
+            false,
+        ),
+        IndicatorName::Sar => (
+            "Parabolic stop and reverse, one dot per bar",
+            StudyPane::Main,
+            SAR,
+            false,
+        ),
+        IndicatorName::Avp => (
+            "Average price since the first bar, weighted by volume",
+            StudyPane::Main,
+            &[],
+            false,
+        ),
         IndicatorName::Macd => (
             "MACD: DIF, DEA and the histogram",
             StudyPane::Sub,
@@ -153,7 +217,7 @@ pub const fn info(name: IndicatorName) -> StudyInfo {
         pane,
         params,
         repeats,
-        needs_volume: matches!(name, IndicatorName::VolMa),
+        needs_volume: matches!(name, IndicatorName::VolMa | IndicatorName::Avp),
     }
 }
 
@@ -494,6 +558,15 @@ pub fn compute_lines(bars: &[Bar], name: IndicatorName, params: &[f64]) -> Vec<S
                 line("J".into(), k.j),
             ]),
             (_, IndicatorOutput::Line(v)) => out.push(line(name.as_str().into(), v)),
+            (Indicator::Study(spec), IndicatorOutput::Study(lines)) => {
+                out.extend(
+                    lines
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, v)| line(spec.name().line_label(i, spec.period(i)), v)),
+                );
+            }
+            (_, IndicatorOutput::Study(_)) => {}
         }
     }
     out
@@ -863,6 +936,26 @@ mod tests {
         assert_eq!(
             labels,
             ["DIF", "DEA", "MACD", "K", "D", "J", "VOL MA5", "VOL MA10"]
+        );
+        assert_eq!(
+            code(compute(IndicatorName::Avp, &bars(10, false))),
+            ErrorCode::NoVolume
+        );
+        let labels: Vec<String> = [
+            IndicatorName::Sma,
+            IndicatorName::Bbi,
+            IndicatorName::Sar,
+            IndicatorName::Avp,
+        ]
+        .into_iter()
+        .flat_map(|n| compute_lines(&b, n, &[]))
+        .map(|l| l.label)
+        .collect();
+        assert_eq!(labels, ["SMA", "BBI", "SAR", "AVP"]);
+        assert!(check_params(IndicatorName::Avp, &[5.0]).is_err());
+        assert_eq!(
+            check_params(IndicatorName::Sar, &[1.5, 1.5, 15.0]).unwrap(),
+            [1.5, 1.5, 15.0]
         );
     }
 
