@@ -35,6 +35,7 @@ fn package_matches_the_rust_spec() {
         files.push((name, text));
     }
     files.push(("catalog.js", catalog_module()));
+    files.push(("kline-command.schema.json", command_schema()));
     let bless = std::env::var_os("FIN_UI_BLESS").is_some();
     let mut stale = Vec::new();
     for (name, text) in files {
@@ -54,6 +55,44 @@ fn package_matches_the_rust_spec() {
         "packages/fin-ui-spec/{{{}}} differ from src/cards/spec: run `{REGEN}`",
         stale.join(",")
     );
+}
+
+#[test]
+fn kline_command_schema_parses_and_names_every_indicator() {
+    let schema: Value = serde_json::from_str(&command_schema()).expect("the schema is JSON");
+    let names: Vec<&str> = schema["properties"]["name"]["enum"]
+        .as_array()
+        .expect("a name enum")
+        .iter()
+        .map(|v| v.as_str().expect("a string"))
+        .collect();
+    assert_eq!(names, ["ma", "ema", "boll", "macd", "rsi", "kdj", "vol"]);
+    // Every operation the schema lists, with every name it lists, decodes as `applyKLineCommand`'s command.
+    for op in schema["properties"]["op"]["enum"]
+        .as_array()
+        .expect("an op enum")
+    {
+        for name in &names {
+            let mut command = json!({ "op": op });
+            if !matches!(op.as_str(), Some("list" | "clear")) {
+                command["name"] = json!(name);
+            }
+            from_json::<fin_ui::exports::KLineCommand>(&command)
+                .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+        }
+    }
+    assert!(
+        from_json::<fin_ui::exports::KLineCommand>(&json!({ "op": "add", "name": "sar" })).is_err()
+    );
+    assert_eq!(schema["required"], json!(["op"]));
+    assert_eq!(
+        schema["properties"]["op"]["enum"],
+        json!(["list", "add", "update", "remove", "clear", "compute"])
+    );
+}
+
+fn command_schema() -> String {
+    fin_ui::core::kline::command::command_schema()
 }
 
 /// `catalog/catalog.json` as the package's ES module, for Host code that cannot import JSON.

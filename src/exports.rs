@@ -4,7 +4,7 @@
 //! [`crate::cards::labels`], registered into the `fin-ui` native module set in [`crate`].
 
 use nsh_core::element::{
-    JsError, JsHost, JsIn, JsKind, JsOwned, JsRaw, JsValue, PropError, TsTypes,
+    JsError, JsHost, JsIn, JsKind, JsOwned, JsRaw, JsValue, PropError, Rows, TsTypes,
 };
 use nsh_core::prelude::{JsObject, PropEnum, SharedString, module};
 
@@ -16,7 +16,9 @@ use crate::cards::labels::{
 };
 use crate::cards::print::{self, ChartSvgOptions};
 use crate::cards::spec::*;
+use crate::charts::kline::{KLineIndicatorSpec, KLineStudy, bars_of};
 use crate::core::format::{self, AmountUnit, Comparison, Delta, Direction, Figure, Measure};
+use crate::core::kline::command::{self as kline_command, Command, ErrorCode, StudyPane};
 
 fn expect_object(value: JsIn<'_>) -> Result<(), PropError> {
     if value.kind() != JsKind::Object {
@@ -1174,6 +1176,341 @@ impl FinanceExports {
     ) -> Result<String, JsError> {
         print::render_chart_svg(item.as_item(), &options.into_options()?)
             .map_err(|error| JsError::Type(error.to_string()))
+    }
+
+    /// Applies an indicator command to a K-line chart's `indicators` list over its `data` rows, the same rows the
+    /// chart draws. The result holds the new list to hand back to the chart, and for `compute` the values. A command
+    /// that fails does not throw: `ok` is false, `error` says why and `indicators` is the list unchanged. This is the
+    /// call an agent's indicator tool makes; `kLineCommandSchema` is that tool's input schema.
+    pub fn apply_k_line_command(
+        indicators: Vec<KLineIndicatorSpec>,
+        command: KLineCommandArg,
+        data: Rows,
+    ) -> KLineCommandResult {
+        apply_kline_command(&indicators, command.0, &data)
+    }
+
+    /// The JSON schema of `applyKLineCommand`'s command object, for an agent's tool definition: the operations, the
+    /// indicator names and each indicator's parameters with their ranges and defaults.
+    pub fn k_line_command_schema() -> String {
+        kline_command::command_schema()
+    }
+}
+
+/// A command to `applyKLineCommand`: change the indicators a K-line chart shows, or read their values.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+#[prop(tag = "op", exact)]
+pub enum KLineCommand {
+    /// Changes nothing; the result carries the catalog of every indicator.
+    List,
+    /// Shows `name`; fails if it already shows.
+    Add {
+        /// Which indicator.
+        name: KLineStudy,
+        /// Its parameters; the defaults when left out or empty.
+        #[prop(skip_none)]
+        params: Option<Vec<f64>>,
+    },
+    /// Changes the parameters of `name`, which must show.
+    Update {
+        /// Which indicator.
+        name: KLineStudy,
+        /// The new parameters; the defaults when left out or empty.
+        #[prop(skip_none)]
+        params: Option<Vec<f64>>,
+    },
+    /// Stops showing `name`.
+    Remove {
+        /// Which indicator.
+        name: KLineStudy,
+    },
+    /// Stops showing every indicator.
+    Clear,
+    /// Computes `name` over the rows without changing what shows.
+    Compute {
+        /// Which indicator.
+        name: KLineStudy,
+        /// Its parameters; those it shows with, or the defaults, when left out.
+        #[prop(skip_none)]
+        params: Option<Vec<f64>>,
+        /// How many of the latest bars to return values for; all of them when left out.
+        #[prop(skip_none)]
+        last: Option<f64>,
+    },
+}
+
+impl KLineCommand {
+    fn into_core(self) -> Result<Command, kline_command::CommandError> {
+        let params = |p: Option<Vec<f64>>| p.unwrap_or_default();
+        Ok(match self {
+            Self::List => Command::List,
+            Self::Clear => Command::Clear,
+            Self::Add { name, params: p } => Command::Add {
+                name: name.name(),
+                params: params(p),
+            },
+            Self::Update { name, params: p } => Command::Update {
+                name: name.name(),
+                params: params(p),
+            },
+            Self::Remove { name } => Command::Remove { name: name.name() },
+            Self::Compute {
+                name,
+                params: p,
+                last,
+            } => Command::Compute {
+                name: name.name(),
+                params: p,
+                last: match last {
+                    None => None,
+                    Some(n) if n.is_finite() && n >= 1.0 && n.fract() == 0.0 => Some(n as usize),
+                    Some(n) => {
+                        return Err(kline_command::CommandError::new(
+                            ErrorCode::BadCommand,
+                            format!("`last` must be a whole number of at least 1, got {n}"),
+                        ));
+                    }
+                },
+            },
+        })
+    }
+}
+
+/// `applyKLineCommand`'s command as given: a command object that does not parse becomes a `badCommand` result
+/// rather than a thrown error, so that an agent reads what it got wrong.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KLineCommandArg(Result<KLineCommand, String>);
+
+impl JsValue for KLineCommandArg {
+    fn ts_type(types: &mut TsTypes) -> String {
+        KLineCommand::ts_type(types)
+    }
+
+    fn from_js(value: JsIn<'_>) -> Result<Self, PropError> {
+        Ok(Self(KLineCommand::from_js(value).map_err(|error| error.0)))
+    }
+
+    fn to_js<'a>(&self, host: &'a dyn JsHost) -> Result<JsOwned<'a>, PropError> {
+        match &self.0 {
+            Ok(command) => command.to_js(host),
+            Err(error) => Err(PropError(error.clone())),
+        }
+    }
+}
+
+/// Why a K-line command failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineCommandErrorCode {
+    /// The command object is not one the chart knows, names an indicator the chart does not know, or is missing a
+    /// field.
+    #[default]
+    BadCommand,
+    /// A parameter is missing, out of range, not a whole number, or there are too many.
+    BadParams,
+    /// The indicator already shows; update it instead.
+    AlreadyShown,
+    /// The indicator does not show.
+    NotShown,
+    /// There are no bars to compute over.
+    NoBars,
+    /// The indicator reads volume and no bar has any.
+    NoVolume,
+}
+
+impl From<ErrorCode> for KLineCommandErrorCode {
+    fn from(code: ErrorCode) -> Self {
+        match code {
+            ErrorCode::BadCommand => Self::BadCommand,
+            ErrorCode::BadParams => Self::BadParams,
+            ErrorCode::AlreadyShown => Self::AlreadyShown,
+            ErrorCode::NotShown => Self::NotShown,
+            ErrorCode::NoBars => Self::NoBars,
+            ErrorCode::NoVolume => Self::NoVolume,
+        }
+    }
+}
+
+/// A failed K-line command.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineCommandError {
+    /// Why it failed.
+    pub code: KLineCommandErrorCode,
+    /// What went wrong, for a person or a model to read.
+    pub message: String,
+}
+
+/// Where an indicator draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineStudyPane {
+    /// Over the candles.
+    #[default]
+    Main,
+    /// Over the volume bars.
+    Volume,
+    /// In a pane of its own under the price.
+    Sub,
+}
+
+/// One parameter an indicator takes.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineStudyParam {
+    /// What it is, such as `period` or `multiplier`.
+    pub name: String,
+    /// The smallest value accepted.
+    pub min: f64,
+    /// The largest value accepted.
+    pub max: f64,
+    /// Whether it must be a whole number.
+    pub integer: bool,
+}
+
+/// What an indicator is and which parameters it takes, from `applyKLineCommand`'s `list`.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineStudyInfo {
+    /// The indicator.
+    pub name: KLineStudy,
+    /// What it shows, in a few words.
+    pub title: String,
+    /// Where it draws.
+    pub pane: KLineStudyPane,
+    /// Its parameters. With `repeats`, the one entry describes each period of the list.
+    pub params: Vec<KLineStudyParam>,
+    /// Whether the parameters are a list of periods, one line each.
+    pub repeats: bool,
+    /// The parameters it takes when given none.
+    pub defaults: Vec<f64>,
+    /// Whether it reads volume.
+    pub needs_volume: bool,
+}
+
+/// One computed line of an indicator.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineStudyLine {
+    /// Its name as the legend writes it: `MA5`, `UP`, `DIF`, `K`, `VOL MA5`.
+    pub label: String,
+    /// One value per date of the result's `dates`; `null` while the indicator warms up.
+    pub values: Vec<Option<f64>>,
+}
+
+/// What `applyKLineCommand` gives back.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineCommandResult {
+    /// Whether the command applied.
+    pub ok: bool,
+    /// The chart's indicator list after the command, each indicator once with its parameters filled in; unchanged
+    /// when the command failed.
+    pub indicators: Vec<KLineIndicatorSpec>,
+    /// Every indicator the chart knows, for `list`.
+    #[prop(skip_none)]
+    pub catalog: Option<Vec<KLineStudyInfo>>,
+    /// The computed lines, for `compute`.
+    #[prop(skip_none)]
+    pub lines: Option<Vec<KLineStudyLine>>,
+    /// The dates the lines' values belong to, for `compute`.
+    #[prop(skip_none)]
+    pub dates: Option<Vec<String>>,
+    /// Why the command failed.
+    #[prop(skip_none)]
+    pub error: Option<KLineCommandError>,
+}
+
+fn apply_kline_command(
+    indicators: &[KLineIndicatorSpec],
+    command: Result<KLineCommand, String>,
+    data: &Rows,
+) -> KLineCommandResult {
+    let studies: Vec<kline_command::Study> = indicators
+        .iter()
+        .map(|spec| {
+            kline_command::Study::new(spec.name.name(), spec.params.clone().unwrap_or_default())
+        })
+        .collect();
+    let specs = |studies: &[kline_command::Study]| {
+        studies
+            .iter()
+            .map(|s| KLineIndicatorSpec {
+                name: KLineStudy::of(s.name),
+                params: Some(s.params.clone()),
+            })
+            .collect()
+    };
+    let fail = |error: kline_command::CommandError| KLineCommandResult {
+        ok: false,
+        indicators: indicators.to_vec(),
+        error: Some(KLineCommandError {
+            code: error.code.into(),
+            message: error.message,
+        }),
+        ..KLineCommandResult::default()
+    };
+    let command = match command {
+        Ok(command) => command,
+        Err(message) => {
+            return fail(kline_command::CommandError::new(
+                ErrorCode::BadCommand,
+                format!("{message}. See kLineCommandSchema()"),
+            ));
+        }
+    };
+    let listing = matches!(command, KLineCommand::List);
+    let computing = matches!(command, KLineCommand::Compute { .. });
+    let command = match command.into_core() {
+        Ok(command) => command,
+        Err(error) => return fail(error),
+    };
+    // Only `compute` reads the rows.
+    let bars = if computing { bars_of(data) } else { Vec::new() };
+    let applied = match kline_command::apply(&studies, &command, &bars) {
+        Ok(applied) => applied,
+        Err(error) => return fail(error),
+    };
+    KLineCommandResult {
+        ok: true,
+        indicators: specs(&applied.studies),
+        catalog: listing.then(|| {
+            kline_command::catalog()
+                .into_iter()
+                .map(|info| KLineStudyInfo {
+                    name: KLineStudy::of(info.name),
+                    title: info.title.to_owned(),
+                    pane: match info.pane {
+                        StudyPane::Main => KLineStudyPane::Main,
+                        StudyPane::Volume => KLineStudyPane::Volume,
+                        StudyPane::Sub => KLineStudyPane::Sub,
+                    },
+                    params: info
+                        .params
+                        .iter()
+                        .map(|p| KLineStudyParam {
+                            name: p.name.to_owned(),
+                            min: p.min,
+                            max: p.max,
+                            integer: p.integer,
+                        })
+                        .collect(),
+                    repeats: info.repeats,
+                    defaults: info.defaults().to_vec(),
+                    needs_volume: info.needs_volume,
+                })
+                .collect()
+        }),
+        lines: computing.then(|| {
+            applied
+                .lines
+                .into_iter()
+                .map(|l| KLineStudyLine {
+                    label: l.label,
+                    values: l.values,
+                })
+                .collect()
+        }),
+        dates: computing.then(|| {
+            bars[applied.from..]
+                .iter()
+                .map(|b| b.date.clone())
+                .collect()
+        }),
+        error: None,
     }
 }
 

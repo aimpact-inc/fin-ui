@@ -55,7 +55,7 @@ pub use crate::charts::finance::{
 pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
 pub use crate::charts::kline::{
     KLine, KLineEvent, KLineIndicator, KLineIndicatorSpec, KLineOverlay, KLinePaneKind,
-    KLinePaneSpec, KLineProps, KLineSession,
+    KLinePaneSpec, KLineProps, KLineSession, KLineStudy,
 };
 pub use crate::charts::more::{
     DividendHistory, DividendHistoryProps, Intraday, IntradayProps, MoneyFlow, MoneyFlowProps,

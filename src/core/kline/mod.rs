@@ -6,6 +6,7 @@
 
 pub mod axis;
 pub mod bars;
+pub mod command;
 pub mod gesture;
 pub mod indicators;
 pub mod layout;

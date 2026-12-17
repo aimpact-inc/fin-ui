@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
 import {
+  applyKLineCommand,
   chartPalette,
   countText,
   currencyText,
@@ -11,6 +12,7 @@ import {
   formatDifference,
   formatFigure,
   formatPercentChange,
+  kLineCommandSchema,
   metricFigure,
   percentText,
   periodText,
@@ -209,4 +211,47 @@ test("chart palettes are token maps for setTheme", () => {
   expect(Object.keys(starlight.dark)).toEqual(Object.keys(starlight.light));
   expect(starlight.light["heat-high"]).toBe("#f2b705");
   expect(chartPalette("slate").dark["chart-1"]).toBe("#8fb0ff");
+});
+
+test("applyKLineCommand changes the indicator list and reads values for an agent", () => {
+  const data = Array.from({ length: 30 }, (_, i) => ({
+    date: `2026-11-${String(i + 1).padStart(2, "0")}`,
+    open: 100 + i,
+    high: 101 + i,
+    low: 99 + i,
+    close: 100.5 + i,
+    volume: 1000 + i,
+  }));
+  const shown = [{ name: "ma" as const, params: [5, 10] }];
+
+  const added = applyKLineCommand(shown, { op: "add", name: "macd" }, data);
+  expect(added.ok).toBe(true);
+  expect(added.indicators).toEqual([
+    { name: "ma", params: [5, 10] },
+    { name: "macd", params: [12, 26, 9] },
+  ]);
+
+  const again = applyKLineCommand(added.indicators, { op: "add", name: "macd" }, data);
+  expect(again.ok).toBe(false);
+  expect(again.error?.code).toBe("alreadyShown");
+  expect(again.indicators).toEqual(added.indicators);
+
+  const bad = applyKLineCommand(shown, { op: "update", name: "ma", params: [0] }, data);
+  expect(bad.error?.code).toBe("badParams");
+
+  const unknown = applyKLineCommand(shown, { op: "add", name: "sar" } as never, data);
+  expect(unknown.error?.code).toBe("badCommand");
+
+  const ma = applyKLineCommand(shown, { op: "compute", name: "ma", last: 3 }, data);
+  expect(ma.dates).toEqual(["2026-11-28", "2026-11-29", "2026-11-30"]);
+  expect(ma.lines?.map((l: { label: string }) => l.label)).toEqual(["MA5", "MA10"]);
+  // Closes rise by 1 a day, so the 5-day mean trails the close by 2.
+  expect(ma.lines?.[0].values).toEqual([125.5, 126.5, 127.5]);
+
+  const list = applyKLineCommand(shown, { op: "list" }, data);
+  expect(list.catalog?.map((c: { name: string }) => c.name)).toEqual(["ma", "ema", "boll", "macd", "rsi", "kdj", "vol"]);
+  expect(list.catalog?.[2].params.map((p: { name: string }) => p.name)).toEqual(["period", "multiplier"]);
+
+  const schema = JSON.parse(kLineCommandSchema());
+  expect(schema.required).toEqual(["op"]);
 });

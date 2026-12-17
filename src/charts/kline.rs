@@ -99,7 +99,8 @@ pub enum KLineStudy {
 }
 
 impl KLineStudy {
-    fn name(self) -> IndicatorName {
+    /// The core indicator this names.
+    pub(crate) fn name(self) -> IndicatorName {
         match self {
             Self::Ma => IndicatorName::Ma,
             Self::Ema => IndicatorName::Ema,
@@ -108,6 +109,19 @@ impl KLineStudy {
             Self::Rsi => IndicatorName::Rsi,
             Self::Kdj => IndicatorName::Kdj,
             Self::Vol => IndicatorName::VolMa,
+        }
+    }
+
+    /// The prop value naming `name`.
+    pub(crate) fn of(name: IndicatorName) -> Self {
+        match name {
+            IndicatorName::Ma => Self::Ma,
+            IndicatorName::Ema => Self::Ema,
+            IndicatorName::Boll => Self::Boll,
+            IndicatorName::Macd => Self::Macd,
+            IndicatorName::Rsi => Self::Rsi,
+            IndicatorName::Kdj => Self::Kdj,
+            IndicatorName::VolMa => Self::Vol,
         }
     }
 }
@@ -748,7 +762,7 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
 }
 
 /// The bars of the rows: a `date` text column and number columns.
-fn bars_of(rows: &Rows) -> Vec<Bar> {
+pub(crate) fn bars_of(rows: &Rows) -> Vec<Bar> {
     let column = |key: &str| rows.column(key).map(<[f64]>::to_vec).unwrap_or_default();
     let dates: Vec<String> = RowText::key("date")
         .texts_now(rows)

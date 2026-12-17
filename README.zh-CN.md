@@ -145,6 +145,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 `indicators` 列出要画的指标，每项是一个 `name` 加可选的 `params`，例如 `[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`。可用名称有 `ma`、`ema`、`boll`、`macd`、`rsi`、`kdj` 和 `vol`。MA、EMA、BOLL 画在主图上，VOL 在成交量窗格里加均线，MACD、RSI、KDJ 按给出的顺序各占下方一个窗格。参数缺失或无效时用常用默认值。设置 `indicators` 后，它会取代 `overlay`、`indicator` 和成交量均线。
 
+app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, data)` 修改这个列表。命令是 `{ op, name?, params?, last? }`：`list`、`add`、`update`、`remove`、`clear`，或 `compute`（在 `data` 上算出某个指标的数值，不改变图上显示的内容）。命令严格校验参数，不抛异常：返回 `{ ok, indicators, catalog?, lines?, dates?, error? }`，其中 `indicators` 是交回给图表的新列表，`error` 是 `{ code, message }`。`kLineCommandSchema()` 返回由指标目录生成的命令 JSON schema，可直接注册成 agent 的工具；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-command.schema.json`。
+
 ## 静态投影
 
 `renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。

@@ -202,6 +202,14 @@ averages to the volume pane, and MACD, RSI and KDJ each get their own pane below
 invalid parameter falls back to the usual default. When `indicators` is set it replaces `overlay`, `indicator` and the
 volume averages.
 
+An app or an agent changes that list with `applyKLineCommand(indicators, command, data)`, exported from `fin-ui`. The
+command is `{ op, name?, params?, last? }`: `list`, `add`, `update`, `remove`, `clear`, or `compute`, which reads an
+indicator's values over `data` without changing what shows. Commands check parameters strictly and never throw: the
+result is `{ ok, indicators, catalog?, lines?, dates?, error? }`, where `indicators` is the list to hand back to the
+chart and `error` is `{ code, message }`. `kLineCommandSchema()` returns the command's JSON schema, built from the
+indicator catalog, to register as an agent's tool; `@aimpact-inc/fin-ui-spec` ships the same file as
+`kline-command.schema.json`.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
