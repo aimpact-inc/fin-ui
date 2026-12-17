@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KLineViewCommand",
+  "description": "A change to how a K-line chart looks, or a read of it. The indicators change through the indicator command and the drawings through the drawing command.",
+  "type": "object",
+  "properties": {
+    "op": { "type": "string", "enum": ["get", "setChartType", "setPriceScale", "setPeriod", "setVolume", "reset"], "description": "get: read the chart type, price scale, volume pane, period and indicators, and the periods the app offers; setChartType: draw the sessions as `chartType`; setPriceScale: space the price axis by `priceScale`; setPeriod: show the bars of `period`, one of the periods get lists; setVolume: show (`volume` true) or hide the volume pane; reset: take back the default chart type, scale, volume pane and indicators; the period stays" },
+    "chartType": { "type": "string", "enum": ["candle", "hollowCandle", "ohlc", "line", "area", "heikinAshi"], "description": "setChartType only: candle (filled candlesticks), hollowCandle (a rising session's body outlined), ohlc (OHLC bars), line (a line through the closes), area (that line filled), heikinAshi (smoothed candlesticks; the readouts keep the real prices)." },
+    "priceScale": { "type": "string", "enum": ["linear", "log", "percent"], "description": "setPriceScale only: linear, log (equal ratios take equal heights) or percent (the change from the first visible close)." },
+    "period": { "type": "string", "description": "setPeriod only: a period exactly as get lists it, such as 1D." },
+    "volume": { "type": "boolean", "description": "setVolume only." }
+  },
+  "required": ["op"],
+  "additionalProperties": false
+}

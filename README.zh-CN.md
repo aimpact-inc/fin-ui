@@ -153,6 +153,8 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 用户也能直接画。把 `drawingTool` 设为某种画线，点一下（或点击）放一个点，拖一下一次放两个点；工具会一直开着，直到应用把它清掉，通常在 `onDrawingComplete` 里。没有工具时，按在画线上会选中它（`onDrawingSelect`）并显示端点，拖动可以移动整条画线或某个端点，Escape 取消选中，Delete 删除；锁定的画线能选中但不能移动。每次改动都通过 `onDrawingsChange` 给出完整列表，应用保存后再传回 `drawings`，所以用户和 agent 的画线是同一个列表。
 
+`KLineToolbar` 是工作台的工具栏：应用给的每个 `periods` 一个按钮，再加几个菜单：图表类型和价格坐标（含成交量开关）、按主图和副图分组的指标、按类分组的画线工具，以及“更多”（清除画线、恢复默认）。它自己不存状态：应用保存 `settings`（`{ chartType, priceScale, volume, period?, indicators? }`）和 `drawingTool`，传给 `KLine` 也传回工具栏，再根据 `onSettingsChange`、`onPeriodChange`（加载该周期的 K 线）、`onDrawingToolChange` 和 `onClearDrawings` 更新。agent 用 `applyKLineViewCommand(settings, command, periods)` 改同一份设置：`get`、`setChartType`、`setPriceScale`、`setPeriod`（必须是 `periods` 之一，否则返回 `unknownPeriod`）、`setVolume` 和 `reset`（周期保留不变）。它不抛异常：返回 `{ ok, settings, periods?, error? }`。`kLineViewCommandSchema()` 返回它的 JSON schema；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-view-command.schema.json`。要在下次打开时恢复设置，把它存成 JSON 放进应用自己的存储，再用 `restoreKLineSettings(saved, periods)` 读回：每个字段单独检查，图表已经不认的类型、周期或指标会回到默认值并列在 `dropped` 里，其他字段照常保留。`examples/gallery/Workbench.tsx` 把工具栏、图表和 agent 的三种命令放在一起演示。
+
 ## 静态投影
 
 `renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。

@@ -3,6 +3,7 @@
 //! Each function is a thin wrapper over [`crate::core::format`], [`crate::cards::data`] or
 //! [`crate::cards::labels`], registered into the `fin-ui` native module set in [`crate`].
 
+use nsh_core::JsonValue;
 use nsh_core::element::{
     JsError, JsHost, JsIn, JsKind, JsOwned, JsRaw, JsValue, PropError, Rows, TsTypes,
 };
@@ -16,6 +17,10 @@ use crate::cards::labels::{
 };
 use crate::cards::print::{self, ChartSvgOptions};
 use crate::cards::spec::*;
+use crate::charts::kline::view::{
+    self as kline_view, KLineSettings, KLineSettingsRestored, KLineViewCommandArg,
+    KLineViewCommandResult,
+};
 use crate::charts::kline::{
     KLineDrawing, KLineDrawingKind, KLineDrawingSource, KLineIndicatorSpec, KLineStudy, bars_of,
 };
@@ -1217,6 +1222,36 @@ impl FinanceExports {
     /// operations, the drawing kinds with the points each takes, and the fields.
     pub fn k_line_drawing_command_schema() -> String {
         kline_drawing::command_schema()
+    }
+
+    /// Applies a view command to a K-line workbench's `settings`, with the bar `periods` the app offers: the chart
+    /// type, the price scale, the volume pane, the period, or a reset to the defaults. The result holds the new
+    /// settings to keep and hand to the chart, and for `get` the periods. A command that fails does not throw: `ok`
+    /// is false, `error` says why and `settings` is unchanged. This is the call an agent's view tool makes;
+    /// `kLineViewCommandSchema` is that tool's input schema. The indicators inside `settings` change through
+    /// `applyKLineCommand`.
+    pub fn apply_k_line_view_command(
+        settings: KLineSettings,
+        command: KLineViewCommandArg,
+        periods: Vec<String>,
+    ) -> KLineViewCommandResult {
+        kline_view::apply_view_command(&settings, command.0, &periods)
+    }
+
+    /// The JSON schema of `applyKLineViewCommand`'s command object, for an agent's tool definition.
+    pub fn k_line_view_command_schema() -> String {
+        crate::core::kline::view::command_schema()
+    }
+
+    /// Reads saved K-line workbench settings back, such as from local storage, given the `periods` the app offers
+    /// now. Each field is checked on its own: a missing one takes its default, and one the chart no longer accepts
+    /// (an unknown chart type, a period no longer offered, an indicator with bad parameters) takes its default and is
+    /// listed in `dropped`, so a stale field never loses the rest. Anything that is not an object gives the defaults.
+    pub fn restore_k_line_settings(
+        saved: JsonValue,
+        periods: Vec<String>,
+    ) -> KLineSettingsRestored {
+        kline_view::restore_settings(&saved, &periods)
     }
 }
 

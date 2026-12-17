@@ -30,7 +30,9 @@ use crate::core::kline::{
     series_from_columns,
 };
 
+pub mod toolbar;
 mod tools;
+pub mod view;
 
 /// The bars shown when the data first arrives (fewer when the chart is narrow).
 const INITIAL_BARS: usize = 90;

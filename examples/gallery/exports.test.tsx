@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import {
   applyKLineCommand,
   applyKLineDrawingCommand,
+  applyKLineViewCommand,
   chartPalette,
   countText,
   currencyText,
@@ -15,6 +16,7 @@ import {
   formatPercentChange,
   kLineCommandSchema,
   kLineDrawingCommandSchema,
+  kLineViewCommandSchema,
   metricFigure,
   percentText,
   periodText,
@@ -23,6 +25,7 @@ import {
   rebased,
   relativeChange,
   renderChartSvg,
+  restoreKLineSettings,
   type FinanceItem,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures";
@@ -307,4 +310,40 @@ test("applyKLineDrawingCommand draws on the chart for an agent and reads the dra
 
   const schema = JSON.parse(kLineDrawingCommandSchema());
   expect(schema.properties.kind.enum).toContain("fibRetracement");
+});
+
+test("applyKLineViewCommand changes how the chart looks for an agent", () => {
+  const periods = ["1D", "1W"];
+  const start = restoreKLineSettings(null, periods).settings;
+  expect(start).toEqual({ chartType: "candle", priceScale: "linear", volume: true, indicators: [{ name: "ma", params: null }] });
+
+  const area = applyKLineViewCommand(start, { op: "setChartType", chartType: "area" }, periods);
+  expect(area.ok).toBe(true);
+  expect(area.settings.chartType).toBe("area");
+  const week = applyKLineViewCommand(area.settings, { op: "setPeriod", period: "1W" }, periods);
+  expect(week.settings.period).toBe("1W");
+  const got = applyKLineViewCommand(week.settings, { op: "get" }, periods);
+  expect(got.periods).toEqual(periods);
+
+  const hour = applyKLineViewCommand(week.settings, { op: "setPeriod", period: "1h" }, periods);
+  expect(hour.ok).toBe(false);
+  expect(hour.error?.code).toBe("unknownPeriod");
+  expect(hour.settings).toEqual(week.settings);
+  const renko = applyKLineViewCommand(start, { op: "setChartType", chartType: "renko" } as never, periods);
+  expect(renko.error?.code).toBe("badCommand");
+
+  const reset = applyKLineViewCommand(week.settings, { op: "reset" }, periods);
+  expect(reset.settings).toEqual({ ...start, period: "1W" });
+
+  const restored = restoreKLineSettings(
+    { chartType: "ohlc", priceScale: "log", period: "4h", indicators: [{ name: "rsi", params: [14] }, { name: "sar" }] },
+    periods,
+  );
+  expect(restored.settings).toEqual({
+    chartType: "ohlc", priceScale: "log", volume: true, indicators: [{ name: "rsi", params: [14] }],
+  });
+  expect(restored.dropped.map((d: { field: string }) => d.field)).toEqual(["period", "indicators"]);
+
+  const schema = JSON.parse(kLineViewCommandSchema());
+  expect(schema.properties.op.enum).toContain("setPriceScale");
 });

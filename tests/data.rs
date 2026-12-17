@@ -1191,6 +1191,9 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "kLineCommandSchema",
             "applyKLineDrawingCommand",
             "kLineDrawingCommandSchema",
+            "applyKLineViewCommand",
+            "kLineViewCommandSchema",
+            "restoreKLineSettings",
         ]
     );
     let declarations = nsh_core::element::declarations(&registry, &[]);

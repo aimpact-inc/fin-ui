@@ -15,6 +15,7 @@ pub mod layout;
 pub mod markers;
 pub mod scale;
 pub mod update;
+pub mod view;
 pub mod viewport;
 
 /// A 2D point in chart-local coordinates, in points from the top-left corner.
