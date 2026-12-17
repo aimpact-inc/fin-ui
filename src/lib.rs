@@ -56,7 +56,7 @@ pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
 pub use crate::charts::kline::{
     KLine, KLineChartType, KLineDrawing, KLineDrawingKind, KLineDrawingPoint, KLineDrawingSource,
     KLineEvent, KLineIndicator, KLineIndicatorSpec, KLineOverlay, KLinePaneKind, KLinePaneSpec,
-    KLinePriceScale, KLineProps, KLineSession, KLineStudy,
+    KLinePriceScale, KLineProps, KLineRange, KLineSession, KLineStudy,
     tape::{KLineTrade, KLineTradeSide, KLineTradeTape, KLineTradeTapeProps},
     toolbar::{KLineToolbar, KLineToolbarEvent, KLineToolbarProps},
     view::{KLineSettings, KLineSettingsRestored, KLineViewCommand, KLineViewCommandResult},

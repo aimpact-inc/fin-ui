@@ -302,6 +302,17 @@ impl KLineDrawingSource {
     }
 }
 
+/// A stretch of sessions, `from` its oldest bar's date to `to` its newest's: what a chart's `onRangeChange` sends, for
+/// another chart's `linkedRange`.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineRange {
+    /// The oldest date.
+    pub from: SharedString,
+    /// The newest date.
+    pub to: SharedString,
+}
+
 /// A drawing's point: a bar's `date` and a price.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
 #[prop(exact)]
@@ -510,6 +521,13 @@ pub struct KLineProps {
     /// The classes of the extremes' and the cutoff's lines and labels: a stroke and a text color, such as
     /// `stroke-muted-foreground text-muted-foreground`. The axis labels' classes without.
     pub reference_class: Prop<Option<SharedString>>,
+    /// The dates another chart shows, as its `onRangeChange` sent them: this chart shows the same stretch, from its
+    /// first bar on or after `from` to its last on or before `to`, so a grid of charts pans and zooms together. Taking
+    /// it sends no `onRangeChange`; the reader's own pan and zoom do. A range this chart sent itself changes nothing.
+    pub linked_range: Prop<Option<KLineRange>>,
+    /// The date under another chart's crosshair, as its `onCrosshairChange` sent it: this chart shows its crosshair on
+    /// its last bar on or before that date while the reader's pointer is elsewhere. None, no linked crosshair.
+    pub linked_crosshair: Prop<Option<SharedString>>,
     /// What screen readers say of the chart.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -537,6 +555,10 @@ pub enum KLineEvent {
     /// what the reader sees, or to another chart to show the same dates.
     #[args(from, to)]
     RangeChange(SharedString, SharedString),
+    /// The reader's crosshair moved to another bar: its date, or none (`null`) once it leaves. Hand it to the other
+    /// charts of a grid as `linkedCrosshair`. A linked crosshair sends nothing.
+    #[args(date)]
+    CrosshairChange(Option<SharedString>),
 }
 
 /// A tap fixes a point, while the toolbar follows the closing price at the cursor.
@@ -562,12 +584,25 @@ struct Ctx {
     /// Where the pointer or the finger shows the crosshair, in points.
     crosshair: Signal<Option<CorePoint>>,
     pinned: Signal<Option<Pin>>,
+    /// The bar a linked chart's crosshair is on, shown when the reader's own pointer is not.
+    linked: Signal<Option<usize>>,
     plot_width: Memo<f32>,
     len: Memo<usize>,
 }
 
 impl Ctx {
     fn cursor(self) -> Option<Pin> {
+        self.own_cursor().or_else(|| {
+            let x = self
+                .viewport
+                .get()
+                .index_to_x(self.linked.get()?, self.plot_width.get());
+            Some(Pin { x, y: None })
+        })
+    }
+
+    /// The reader's own crosshair: the pointer's, or the one a tap pinned.
+    fn own_cursor(self) -> Option<Pin> {
         self.crosshair
             .get()
             .map(Pin::from)
@@ -690,6 +725,8 @@ pub(crate) struct Callbacks {
     pub drawing_complete: Option<Rc<dyn Fn(SharedString)>>,
     /// The oldest and newest dates on screen, when they change.
     pub range_change: Option<Rc<dyn Fn(SharedString, SharedString)>>,
+    /// The date under the reader's crosshair, when it changes.
+    pub crosshair_change: Option<Rc<dyn Fn(Option<SharedString>)>>,
 }
 
 /// The pointer's drawings: the editor and what it works on.
@@ -797,6 +834,9 @@ pub fn KLine(props: KLineProps, cx: Scope<KLineEvent>) -> impl IntoElement {
         range_change: Some(Rc::new(move |from, to| {
             cx.emit(KLineEvent::RangeChange(from, to));
         })),
+        crosshair_change: Some(Rc::new(move |date| {
+            cx.emit(KLineEvent::CrosshairChange(date));
+        })),
     };
     kline_view(
         computed(move || bars_of(&data.get())),
@@ -808,6 +848,21 @@ pub fn KLine(props: KLineProps, cx: Scope<KLineEvent>) -> impl IntoElement {
 
 /// The chart of `bars` and the sub-panes' `series`, with `props`' options (its `data` and `panes` unread): for Rust
 /// callers that hold sessions, not rows. `callbacks` hear what the reader does.
+/// The bars a linked range covers: the first on or after `from` to the last on or before `to`, when any.
+fn linked_span(bars: &[Bar], from: &str, to: &str) -> Option<(usize, usize)> {
+    let first = bars.partition_point(|b| b.date.as_str() < from);
+    let last = bars
+        .partition_point(|b| b.date.as_str() <= to)
+        .checked_sub(1)?;
+    (first <= last).then_some((first, last))
+}
+
+/// The bar a linked crosshair's date falls on: the last on or before it.
+fn linked_bar(bars: &[Bar], date: &str) -> Option<usize> {
+    bars.partition_point(|b| b.date.as_str() <= date)
+        .checked_sub(1)
+}
+
 pub(crate) fn kline_view(
     bars: Memo<Vec<Bar>>,
     series: Memo<Vec<PaneSeries>>,
@@ -870,6 +925,7 @@ pub(crate) fn kline_view(
         viewport,
         crosshair: signal(None),
         pinned: signal(None),
+        linked: signal(None),
         plot_width: computed(move || frame.with(|f| f.main.rect.width)),
         len: computed(move || bars.with(Vec::len)),
     };
@@ -900,8 +956,69 @@ pub(crate) fn kline_view(
             }
         });
     }
+    // The last range told, or taken from a linked chart: what need not be told again.
+    let told = Rc::new(RefCell::new(None::<(String, String)>));
+    {
+        let told = told.clone();
+        let applied = Rc::new(RefCell::new(None::<(KLineRange, f32)>));
+        effect(move || {
+            let Some(range) = props.linked_range.get() else {
+                return;
+            };
+            let width = ctx.plot_width.get();
+            if width <= 0.0 || applied.borrow().as_ref() == Some(&(range.clone(), width)) {
+                return;
+            }
+            applied.replace(Some((range.clone(), width)));
+            let wanted = (range.from.to_string(), range.to.to_string());
+            if told.borrow().as_ref() == Some(&wanted) {
+                return;
+            }
+            let fitted = untracked(|| {
+                bars.with(|bars| {
+                    let (from, to) = linked_span(bars, &range.from, &range.to)?;
+                    let viewport = Viewport::new(width / (to - from + 1) as f32, to as f64 + 0.5);
+                    let shown = viewport.visible(width, bars.len());
+                    let first = bars.get(shown.start)?;
+                    let last = bars.get(shown.end.checked_sub(1)?)?;
+                    Some((viewport, (first.date.clone(), last.date.clone())))
+                })
+            });
+            if let Some((viewport, shown)) = fitted {
+                told.replace(Some(shown));
+                ctx.viewport.set(viewport);
+            }
+        });
+    }
+    effect(move || {
+        let date = props.linked_crosshair.get();
+        let index = bars.with(|bars| linked_bar(bars, date.as_deref()?));
+        ctx.linked.set(index);
+    });
+    if let Some(on_crosshair_change) = callbacks.crosshair_change.clone() {
+        let own = computed(move || {
+            let point = ctx.own_cursor()?;
+            ctx.viewport
+                .get()
+                .bar_at(point.x, ctx.plot_width.get(), ctx.len.get())
+        });
+        let said = Rc::new(RefCell::new(None::<Option<String>>));
+        effect(move || {
+            let date = own
+                .get()
+                .and_then(|i| bars.with(|b| b.get(i).map(|b| b.date.clone())));
+            if said.borrow().as_ref() == Some(&date) {
+                return;
+            }
+            let first = said.replace(Some(date.clone())).is_none();
+            if first && date.is_none() {
+                return;
+            }
+            let on_crosshair_change = on_crosshair_change.clone();
+            spawn(async move { on_crosshair_change(date.map(SharedString::from)) });
+        });
+    }
     if let Some(on_range_change) = callbacks.range_change.clone() {
-        let told = Rc::new(RefCell::new(None::<(String, String)>));
         effect(move || {
             let visible = frame.with(|f| f.visible.clone());
             let range = bars.with(|b| {
@@ -2818,4 +2935,48 @@ fn marker_labels(
                     .collect::<Vec<_>>()
             })
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bars(dates: &[&str]) -> Vec<Bar> {
+        dates
+            .iter()
+            .map(|d| Bar {
+                date: (*d).to_owned(),
+                open: None,
+                high: None,
+                low: None,
+                close: 1.0,
+                volume: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_linked_range_covers_the_bars_inside_it() {
+        // A weekly chart takes a daily chart's dates.
+        let weeks = bars(&["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"]);
+        assert_eq!(
+            linked_span(&weeks, "2026-11-05", "2026-11-20"),
+            Some((1, 2))
+        );
+        assert_eq!(
+            linked_span(&weeks, "2026-11-02", "2026-11-23"),
+            Some((0, 3))
+        );
+        assert_eq!(linked_span(&weeks, "2026-11-10", "2026-11-12"), None);
+        assert_eq!(linked_span(&weeks, "2026-10-01", "2026-10-30"), None);
+    }
+
+    #[test]
+    fn a_linked_crosshair_falls_on_the_last_bar_on_or_before_its_date() {
+        let weeks = bars(&["2026-11-02", "2026-11-09", "2026-11-16"]);
+        assert_eq!(linked_bar(&weeks, "2026-11-11"), Some(1));
+        assert_eq!(linked_bar(&weeks, "2026-11-16"), Some(2));
+        assert_eq!(linked_bar(&weeks, "2026-12-31"), Some(2));
+        assert_eq!(linked_bar(&weeks, "2026-10-31"), None);
+    }
 }

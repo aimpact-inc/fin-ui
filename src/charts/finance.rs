@@ -886,6 +886,8 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     extremes: Prop::new(false),
                     adjustment_cutoff: Prop::new(None),
                     reference_class: Prop::new(None),
+                    linked_range: Prop::new(None),
+                    linked_crosshair: Prop::new(None),
                     accessibility_label: Prop::bind(move || props.accessibility_label.get()),
                 },
                 Callbacks::default(),

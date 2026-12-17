@@ -109,6 +109,10 @@ mount(() => {
   // The dates on screen, for the screenshot; full screen hides the header and the status line.
   const range = signal<{ from: string; to: string } | null>(null);
   const fullscreen = signal(false);
+  // How many charts, and what each last told the others: the dates it shows and the date under its crosshair.
+  const layout = signal(1);
+  const linkedRange = signal<{ chart: number; from: string; to: string } | null>(null);
+  const linkedCross = signal<{ chart: number; date: string | null } | null>(null);
   const shot = signal("");
 
   const rows = () => {
@@ -129,6 +133,74 @@ mount(() => {
     );
     setDrawings(drawn.drawings);
     agentSaid.set(`agent: area · log · BOLL · ${drawn.id ?? "no line"}`);
+  };
+
+  // The first chart is the workbench's; the others show the other symbols, then the first symbol as a line, all
+  // following the first chart's settings and each other's dates and crosshair.
+  const symbolOf = (i: number) => {
+    if (i === 0 || i === 3) return symbol();
+    const others = SYMBOLS.map((s) => s.symbol).filter((s) => s !== symbol());
+    return others[i - 1]!;
+  };
+  const rowsOf = (i: number) => {
+    if (i === 0) return rows();
+    const bars = BARS_BY[symbolOf(i)]!;
+    return bars.slice(bars.length - SLICE[settings().period ?? PERIODS[0]!]!);
+  };
+  const chart = (i: number) => (
+    <View class="flex-1" testID={`chart-${i + 1}`}>
+      {layout() > 1 && <Text class="px-2 pt-1 text-xs text-muted-foreground">{symbolOf(i)}</Text>}
+      <KLine
+        class="flex-1"
+        data={rowsOf(i)}
+        chartType={i === 3 ? "line" : settings().chartType}
+        priceScale={settings().priceScale}
+        volume={settings().volume}
+        indicators={settings().indicators}
+        extremes={settings().extremes}
+        markers={i === 0 ? MARKERS : []}
+        adjustmentCutoff={i === 0 ? ADJUSTED_TO : undefined}
+        accessibilityLabel={i === 0 ? "Workbench chart" : `Chart ${i + 1}`}
+        upClass="fill-price-up stroke-price-up"
+        downClass="fill-price-down stroke-price-down"
+        flatClass="fill-muted-foreground stroke-muted-foreground"
+        lineClass="fill-chart-1 stroke-chart-1"
+        drawings={i === 0 ? drawings() : []}
+        drawingTool={i === 0 ? tool() ?? undefined : undefined}
+        onDrawingsChange={(e) => i === 0 && setDrawings(e.drawings)}
+        onDrawingComplete={() => tool.set(null)}
+        onRangeChange={(e) => {
+          if (i === 0) range.set({ from: e.from, to: e.to });
+          if (layout() > 1) linkedRange.set({ chart: i, from: e.from, to: e.to });
+        }}
+        onCrosshairChange={(e) => linkedCross.set({ chart: i, date: e.date ?? null })}
+        linkedRange={linkedRange() && linkedRange()!.chart !== i
+          ? { from: linkedRange()!.from, to: linkedRange()!.to }
+          : undefined}
+        linkedCrosshair={linkedCross() && linkedCross()!.chart !== i ? linkedCross()!.date ?? undefined : undefined}
+        drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
+        seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+        gridClass="stroke-border"
+        crosshairClass="stroke-muted-foreground"
+        labelClass="text-xs text-muted-foreground"
+        tagClass="bg-muted px-1 rounded-sm"
+        markerClass="fill-chart-3 text-chart-3"
+        riskClass="fill-muted-foreground text-muted-foreground"
+        referenceClass="stroke-muted-foreground text-xs text-muted-foreground"
+      />
+    </View>
+  );
+  // One chart, two side by side, or four in a two-by-two grid.
+  const grid = () => {
+    const n = layout();
+    if (n === 1) return chart(0);
+    if (n === 2) return <View class="flex-1 flex-row">{chart(0)}{chart(1)}</View>;
+    return (
+      <View class="flex-1">
+        <View class="flex-1 flex-row">{chart(0)}{chart(1)}</View>
+        <View class="flex-1 flex-row">{chart(2)}{chart(3)}</View>
+      </View>
+    );
   };
 
   // What an app's Screenshot does: picture what the reader sees, then save or share the SVG.
@@ -155,6 +227,13 @@ mount(() => {
         settings={settings()}
         drawingTool={tool() ?? undefined}
         fullscreen={fullscreen()}
+        layouts={wide() ? [1, 2, 4] : []}
+        layout={layout()}
+        onLayoutChange={(e) => {
+          layout.set(e.charts);
+          linkedRange.set(null);
+          linkedCross.set(null);
+        }}
         onFullscreenChange={(e) => fullscreen.set(e.fullscreen)}
         onScreenshot={screenshot}
         onSettingsChange={(e) => keep(e.settings)}
@@ -169,6 +248,8 @@ mount(() => {
           dropped() ? `restored without ${dropped()}` : "",
           agentSaid(),
           shot(),
+          layout() > 1 ? `${layout()} charts` : "",
+          linkedCross()?.date ? `crosshair ${linkedCross()!.date} on chart ${linkedCross()!.chart + 1}` : "",
         ].filter(Boolean).join(" · ")}
       </Text>}
       <View class="flex-1 flex-row">
@@ -179,36 +260,7 @@ mount(() => {
           accessibilityLabel="Watchlist"
           onSelect={(e) => symbol.set(e.symbol)}
         />}
-        <KLine
-          class="flex-1"
-          data={rows()}
-          chartType={settings().chartType}
-          priceScale={settings().priceScale}
-          volume={settings().volume}
-          indicators={settings().indicators}
-          extremes={settings().extremes}
-          markers={MARKERS}
-          adjustmentCutoff={ADJUSTED_TO}
-          accessibilityLabel="Workbench chart"
-          upClass="fill-price-up stroke-price-up"
-          downClass="fill-price-down stroke-price-down"
-          flatClass="fill-muted-foreground stroke-muted-foreground"
-          lineClass="fill-chart-1 stroke-chart-1"
-          drawings={drawings()}
-          drawingTool={tool() ?? undefined}
-          onDrawingsChange={(e) => setDrawings(e.drawings)}
-          onDrawingComplete={() => tool.set(null)}
-          onRangeChange={(e) => range.set({ from: e.from, to: e.to })}
-          drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
-          seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
-          gridClass="stroke-border"
-          crosshairClass="stroke-muted-foreground"
-          labelClass="text-xs text-muted-foreground"
-          tagClass="bg-muted px-1 rounded-sm"
-          markerClass="fill-chart-3 text-chart-3"
-          riskClass="fill-muted-foreground text-muted-foreground"
-          referenceClass="stroke-muted-foreground text-xs text-muted-foreground"
-        />
+        {grid()}
         {wide() && !fullscreen() && <View class="w-56 gap-3 border-l border-border p-2">
           <OrderBook snapshot={book(symbol())} levels={5} accessibilityLabel="Order book" />
           <KLineTradeTape class="flex-1" trades={trades(symbol())} rows={12} accessibilityLabel="Trades" />
