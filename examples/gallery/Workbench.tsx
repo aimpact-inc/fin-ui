@@ -1,18 +1,70 @@
-import { mount, safeArea, signal, Text, View } from "nsh";
+import { mount, safeArea, signal, Text, View, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import {
-  applyKLineCommand, applyKLineDrawingCommand, applyKLineViewCommand, KLine, KLineToolbar, renderKLineSvg,
-  restoreKLineSettings,
-  type KLineDrawing, type KLineDrawingKind, type KLineMarker, type KLineSettings,
+  applyKLineCommand, applyKLineDrawingCommand, applyKLineViewCommand, KLine, KLineToolbar, KLineTradeTape,
+  KLineWatchlist, OrderBook, renderKLineSvg, restoreKLineSettings,
+  type KLineDrawing, type KLineDrawingKind, type KLineMarker, type KLineSettings, type KLineTrade,
+  type KLineWatchItem, type OrderBookSnapshot,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import "./palette";
 
-const { subject, currency, bars } = FIXTURES["w04"]!.snapshot;
+const { subject, currency, bars: BARS } = FIXTURES["w04"]!.snapshot;
+type Bar = { date: string; open: number; high: number; low: number; close: number; volume: number };
+
+/**
+ * The watchlist. The fixture has one stock's bars, so the other two are stand-ins made from them: scaled, and bent by
+ * a slow wave so their lines differ.
+ */
+const SYMBOLS: { symbol: string; name: string; scale: number; bend: number }[] = [
+  { symbol: subject.code, name: subject.name, scale: 1, bend: 0 },
+  { symbol: "HBPT", name: "Harbour Port Group", scale: 0.62, bend: 0.06 },
+  { symbol: "LHTX", name: "Lighthouse Telecom", scale: 1.8, bend: -0.05 },
+];
+const round = (v: number) => Math.round(v * 100) / 100;
+const BARS_BY: Record<string, Bar[]> = Object.fromEntries(SYMBOLS.map(({ symbol, scale, bend }) => [
+  symbol,
+  (BARS as Bar[]).map((b, i) => {
+    const k = scale * (1 + bend * Math.sin(i / 9));
+    return { ...b, open: round(b.open * k), high: round(b.high * k), low: round(b.low * k), close: round(b.close * k) };
+  }),
+]));
+const WATCH: KLineWatchItem[] = SYMBOLS.map(({ symbol, name }) => {
+  const bars = BARS_BY[symbol]!;
+  const [prev, last] = [bars[bars.length - 2]!.close, bars[bars.length - 1]!.close];
+  return { symbol, name, last, changePercent: ((last - prev) / prev) * 100, closes: bars.slice(-30).map((b) => b.close) };
+});
+
+/** The book and the tape around a symbol's last close, as a quote feed would send them, a tick of 0.01 apart. */
+const book = (symbol: string): OrderBookSnapshot => {
+  const last = BARS_BY[symbol]!.at(-1)!.close;
+  const level = (i: number, side: number) => ({
+    price: round(last + side * (0.01 + 0.01 * i)),
+    quantity: 2_000 + 1_300 * ((i * 7 + (side > 0 ? 3 : 0)) % 5),
+  });
+  return {
+    asOf: "2026-11-27T08:00:00Z",
+    pair: { base: symbol, quote: currency, venue: "HKEX", contract: "spot" },
+    priceDigits: 6,
+    baseDecimals: 0,
+    quoteDecimals: 2,
+    bids: Array.from({ length: 10 }, (_, i) => level(i, -1)),
+    asks: Array.from({ length: 10 }, (_, i) => level(i, 1)),
+  };
+};
+const trades = (symbol: string): KLineTrade[] => {
+  const last = BARS_BY[symbol]!.at(-1)!.close;
+  return Array.from({ length: 40 }, (_, i) => ({
+    time: `15:${String(20 + Math.floor(i / 2)).padStart(2, "0")}:${String((i * 17) % 60).padStart(2, "0")}`,
+    price: round(last + 0.01 * ((i % 5) - 2)),
+    quantity: 400 * (1 + ((i * 3) % 7)),
+    side: i % 3 === 0 ? "sell" : "buy",
+  }));
+};
 
 /** The periods the app offers. The fixture has daily bars only, so the others show a slice of them as a stand-in. */
 const PERIODS = ["1D", "1W", "1M"];
-const SLICE: Record<string, number> = { "1D": bars.length, "1W": 120, "1M": 60 };
+const SLICE: Record<string, number> = { "1D": BARS.length, "1W": 120, "1M": 60 };
 
 /**
  * What a previous visit saved, as an app would read it from its storage: the chart type and the indicators come back,
@@ -45,7 +97,13 @@ mount(() => {
     settings.set(next);
     saved.set(JSON.stringify(next));
   };
-  const drawings = signal<KLineDrawing[]>([]);
+  // The symbol on the chart, and each symbol's own drawings.
+  const symbol = signal(subject.code);
+  const drawingsBy = signal<Record<string, KLineDrawing[]>>({});
+  const drawings = () => drawingsBy()[symbol()] ?? [];
+  const setDrawings = (next: KLineDrawing[]) => drawingsBy.set({ ...drawingsBy(), [symbol()]: next });
+  // The watchlist and the book sit beside the chart when the window is wide enough.
+  const wide = () => windowSize().width >= 760;
   const tool = signal<KLineDrawingKind | null>(null);
   const agentSaid = signal("");
   // The dates on screen, for the screenshot; full screen hides the header and the status line.
@@ -55,6 +113,7 @@ mount(() => {
 
   const rows = () => {
     const period = settings().period ?? PERIODS[0]!;
+    const bars = BARS_BY[symbol()]!;
     return bars.slice(bars.length - SLICE[period]!);
   };
 
@@ -68,7 +127,7 @@ mount(() => {
     const drawn = applyKLineDrawingCommand(
       drawings(), { op: "add", kind: "horizontalLine", points: [{ price: last.close }], text: "Last close" }, rows(),
     );
-    drawings.set(drawn.drawings);
+    setDrawings(drawn.drawings);
     agentSaid.set(`agent: area · log · BOLL · ${drawn.id ?? "no line"}`);
   };
 
@@ -86,7 +145,7 @@ mount(() => {
       paddingLeft: safeArea().left, paddingRight: safeArea().right,
     }}>
       {!fullscreen() && <View class="flex-row items-center justify-between px-3 pt-2">
-        <Text class="text-sm font-semibold text-foreground">{subject.code} · {currency}</Text>
+        <Text class="text-sm font-semibold text-foreground">{symbol()} · {currency}</Text>
         <Button class="rounded-md px-2 py-1" onPress={agentTurn}>
           <Text class="text-xs text-muted-foreground">Ask agent</Text>
         </Button>
@@ -100,7 +159,7 @@ mount(() => {
         onScreenshot={screenshot}
         onSettingsChange={(e) => keep(e.settings)}
         onDrawingToolChange={(e) => tool.set(e.tool ?? null)}
-        onClearDrawings={() => drawings.set(applyKLineDrawingCommand(drawings(), { op: "clear" }, rows()).drawings)}
+        onClearDrawings={() => setDrawings(applyKLineDrawingCommand(drawings(), { op: "clear" }, rows()).drawings)}
       />
       {!fullscreen() && <Text class="px-3 pb-1 text-xs text-muted-foreground">
         {[
@@ -112,36 +171,49 @@ mount(() => {
           shot(),
         ].filter(Boolean).join(" · ")}
       </Text>}
-      <KLine
-        class="flex-1"
-        data={rows()}
-        chartType={settings().chartType}
-        priceScale={settings().priceScale}
-        volume={settings().volume}
-        indicators={settings().indicators}
-        extremes={settings().extremes}
-        markers={MARKERS}
-        adjustmentCutoff={ADJUSTED_TO}
-        accessibilityLabel="Workbench chart"
-        upClass="fill-price-up stroke-price-up"
-        downClass="fill-price-down stroke-price-down"
-        flatClass="fill-muted-foreground stroke-muted-foreground"
-        lineClass="fill-chart-1 stroke-chart-1"
-        drawings={drawings()}
-        drawingTool={tool() ?? undefined}
-        onDrawingsChange={(e) => drawings.set(e.drawings)}
-        onDrawingComplete={() => tool.set(null)}
-        onRangeChange={(e) => range.set({ from: e.from, to: e.to })}
-        drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
-        seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
-        gridClass="stroke-border"
-        crosshairClass="stroke-muted-foreground"
-        labelClass="text-xs text-muted-foreground"
-        tagClass="bg-muted px-1 rounded-sm"
-        markerClass="fill-chart-3 text-chart-3"
-        riskClass="fill-muted-foreground text-muted-foreground"
-        referenceClass="stroke-muted-foreground text-xs text-muted-foreground"
-      />
+      <View class="flex-1 flex-row">
+        {wide() && !fullscreen() && <KLineWatchlist
+          class="w-48 border-r border-border"
+          items={WATCH}
+          selected={symbol()}
+          accessibilityLabel="Watchlist"
+          onSelect={(e) => symbol.set(e.symbol)}
+        />}
+        <KLine
+          class="flex-1"
+          data={rows()}
+          chartType={settings().chartType}
+          priceScale={settings().priceScale}
+          volume={settings().volume}
+          indicators={settings().indicators}
+          extremes={settings().extremes}
+          markers={MARKERS}
+          adjustmentCutoff={ADJUSTED_TO}
+          accessibilityLabel="Workbench chart"
+          upClass="fill-price-up stroke-price-up"
+          downClass="fill-price-down stroke-price-down"
+          flatClass="fill-muted-foreground stroke-muted-foreground"
+          lineClass="fill-chart-1 stroke-chart-1"
+          drawings={drawings()}
+          drawingTool={tool() ?? undefined}
+          onDrawingsChange={(e) => setDrawings(e.drawings)}
+          onDrawingComplete={() => tool.set(null)}
+          onRangeChange={(e) => range.set({ from: e.from, to: e.to })}
+          drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
+          seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+          gridClass="stroke-border"
+          crosshairClass="stroke-muted-foreground"
+          labelClass="text-xs text-muted-foreground"
+          tagClass="bg-muted px-1 rounded-sm"
+          markerClass="fill-chart-3 text-chart-3"
+          riskClass="fill-muted-foreground text-muted-foreground"
+          referenceClass="stroke-muted-foreground text-xs text-muted-foreground"
+        />
+        {wide() && !fullscreen() && <View class="w-56 gap-3 border-l border-border p-2">
+          <OrderBook snapshot={book(symbol())} levels={5} accessibilityLabel="Order book" />
+          <KLineTradeTape class="flex-1" trades={trades(symbol())} rows={12} accessibilityLabel="Trades" />
+        </View>}
+      </View>
     </View>
   );
 });

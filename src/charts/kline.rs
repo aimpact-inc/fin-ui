@@ -31,9 +31,11 @@ use crate::core::kline::{
 };
 
 mod marks;
+pub mod tape;
 pub mod toolbar;
 mod tools;
 pub mod view;
+pub mod watchlist;
 
 /// The bars shown when the data first arrives (fewer when the chart is narrow).
 const INITIAL_BARS: usize = 90;

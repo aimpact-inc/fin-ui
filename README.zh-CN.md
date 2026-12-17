@@ -157,6 +157,8 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 “更多”里还有“截图”，工具栏最后是全屏按钮。NSH 截不到 canvas 画的内容，所以 `onScreenshot` 只是请应用出图，由 `renderKLineSvg(data, settings, drawings, view, options)` 画：同样的 K 线、设置和画线，画成一个自包含的 SVG，范围由 `view`（`{ session?, from?, to?, height? }`）指定，`options` 和 `renderChartSvg` 的一样。`KLine` 的 `onRangeChange` 会在读者平移、缩放时发出屏幕上最早和最新的日期，把它们作为 `from` 和 `to` 传入，就是读者眼前的这一段。应用保存这个 SVG，需要 PNG 时自己转换；agent 也可以调用它，把自己画的线给人看。`onFullscreenChange` 请求铺满窗口或退出：应用保存 `fullscreen`，传回工具栏，并把工作台排成铺满窗口，图表不会重建。桌面端还可以把窗口本身设为全屏（`nsh/desktop` 的 `toggleFullScreen`）。
 
+图表旁边，`<KLineWatchlist items={…} selected={symbol} onSelect={…} />` 列出读者关注的代码，每行有最新价、涨跌幅（保留两位小数）和 `closes` 画的走势小图；点一行发出带代码的 `onSelect`，应用加载它的 K 线，再作为 `selected` 传回。`<KLineTradeTape trades={…} />` 显示最新成交，`trades` 按到达顺序从旧到新传入，最新的排在最上面，主动买入的价格用上涨色，主动卖出用下跌色；`rows`、`priceDecimals`、`quantityDecimals` 控制行数和小数位。再配上 `OrderBook` 盘口，就是工作台的侧栏。示例里的 Workbench 按代码分别保存画线，窗口够宽时才显示侧栏。
+
 另有三种标记帮读者定位 K 线。`markers` 里带 `risk: true` 的一项是风险提示（停牌、警示标记等），画成 K 线低点下方的小方块，颜色用 `riskClass`，宜用中性色。`extremes` 在屏幕上可见 K 线的最高价和最低价旁边标出价格；图宽至少 480 点时，再在价格区画一条横穿的虚线。它对应设置里的 `extremes`，工具栏和 `setExtremes` 都能开关。`adjustmentCutoff` 是复权截止的日期，图上在它之前的那根 K 和它当天（或之后第一根）K 之间画一条竖虚线，标注“复权截点”。这些参考线和标签都用 `referenceClass`。
 
 ## 静态投影
