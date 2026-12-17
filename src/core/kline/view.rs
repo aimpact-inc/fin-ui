@@ -70,6 +70,8 @@ pub struct Settings {
     pub price_scale: PriceScale,
     /// Whether the volume pane shows.
     pub volume: bool,
+    /// Whether the highest and lowest prices on screen are labeled.
+    pub extremes: bool,
     /// The bar period, one of the app's periods, such as `1D`; `None` for the app's first.
     pub period: Option<String>,
     /// The indicators, each once, with their parameters.
@@ -77,12 +79,14 @@ pub struct Settings {
 }
 
 impl Default for Settings {
-    /// Candlesticks on a linear scale with volume, the app's first period and the moving averages.
+    /// Candlesticks on a linear scale with volume and the high and low labeled, the app's first period and the moving
+    /// averages.
     fn default() -> Self {
         Self {
             chart_type: ChartType::default(),
             price_scale: PriceScale::default(),
             volume: true,
+            extremes: true,
             period: None,
             studies: default_studies(),
         }
@@ -112,6 +116,8 @@ pub struct Saved {
     pub price_scale: Option<String>,
     /// Whether the volume pane shows.
     pub volume: Option<bool>,
+    /// Whether the highest and lowest prices on screen are labeled.
+    pub extremes: Option<bool>,
     /// The period.
     pub period: Option<String>,
     /// The indicators; `None` when the list was missing or not a list.
@@ -155,6 +161,9 @@ impl Settings {
         }
         if let Some(volume) = saved.volume {
             out.volume = volume;
+        }
+        if let Some(extremes) = saved.extremes {
+            out.extremes = extremes;
         }
         if let Some(period) = &saved.period {
             if periods.is_empty() || periods.contains(period) {
@@ -217,7 +226,9 @@ pub enum ViewCommand {
     SetPeriod(String),
     /// Shows or hides the volume pane.
     SetVolume(bool),
-    /// Takes the default chart type, scale, volume pane and indicators back, and keeps the period.
+    /// Labels the highest and lowest prices on screen, or stops.
+    SetExtremes(bool),
+    /// Takes the default chart type, scale, volume pane, labels and indicators back, and keeps the period.
     Reset,
 }
 
@@ -278,6 +289,7 @@ pub fn apply(
             out.period = Some(p.clone());
         }
         ViewCommand::SetVolume(v) => out.volume = *v,
+        ViewCommand::SetExtremes(on) => out.extremes = *on,
         ViewCommand::Reset => {
             out = Settings {
                 period: settings.period.clone(),
@@ -288,7 +300,7 @@ pub fn apply(
     Ok(out)
 }
 
-/// The JSON schema of the view command `{ op, chartType?, priceScale?, period?, volume? }`, for an agent's tool
+/// The JSON schema of the view command `{ op, chartType?, priceScale?, period?, volume?, extremes? }`, for an agent's tool
 /// definition.
 pub fn command_schema() -> String {
     let types: Vec<String> = CHART_TYPES
@@ -302,7 +314,7 @@ pub fn command_schema() -> String {
     let ops = [
         (
             "get",
-            "read the chart type, price scale, volume pane, period and indicators, and the periods the app offers",
+            "read the chart type, price scale, volume pane, high and low labels, period and indicators, and the periods the app offers",
         ),
         ("setChartType", "draw the sessions as `chartType`"),
         ("setPriceScale", "space the price axis by `priceScale`"),
@@ -312,8 +324,12 @@ pub fn command_schema() -> String {
         ),
         ("setVolume", "show (`volume` true) or hide the volume pane"),
         (
+            "setExtremes",
+            "label (`extremes` true) or stop labeling the highest and lowest prices on screen",
+        ),
+        (
             "reset",
-            "take back the default chart type, scale, volume pane and indicators; the period stays",
+            "take back the default chart type, scale, volume pane, labels and indicators; the period stays",
         ),
     ];
     let op_doc: Vec<String> = ops.iter().map(|(op, doc)| format!("{op}: {doc}")).collect();
@@ -330,7 +346,8 @@ pub fn command_schema() -> String {
             "    \"chartType\": {{ \"type\": \"string\", \"enum\": [{}], \"description\": {} }},\n",
             "    \"priceScale\": {{ \"type\": \"string\", \"enum\": [{}], \"description\": {} }},\n",
             "    \"period\": {{ \"type\": \"string\", \"description\": {} }},\n",
-            "    \"volume\": {{ \"type\": \"boolean\", \"description\": {} }}\n",
+            "    \"volume\": {{ \"type\": \"boolean\", \"description\": {} }},\n",
+            "    \"extremes\": {{ \"type\": \"boolean\", \"description\": {} }}\n",
             "  }},\n",
             "  \"required\": [\"op\"],\n",
             "  \"additionalProperties\": false\n",
@@ -351,6 +368,7 @@ pub fn command_schema() -> String {
         ),
         json_string("setPeriod only: a period exactly as get lists it, such as 1D."),
         json_string("setVolume only."),
+        json_string("setExtremes only."),
     )
 }
 
@@ -379,6 +397,7 @@ mod tests {
             chart_type: Some("area".into()),
             price_scale: Some("cubic".into()),
             volume: Some(false),
+            extremes: Some(false),
             period: Some("2h".into()),
             studies: Some(vec![
                 SavedStudy {
@@ -411,6 +430,7 @@ mod tests {
         assert_eq!(s.chart_type, ChartType::Area);
         assert_eq!(s.price_scale, PriceScale::Linear);
         assert!(!s.volume);
+        assert!(!s.extremes);
         assert_eq!(s.period, None);
         assert_eq!(
             s.studies,
@@ -459,6 +479,8 @@ mod tests {
         assert_eq!(s.price_scale, PriceScale::Log);
         let s = apply(&s, &ViewCommand::SetVolume(false), &[]).unwrap();
         assert!(!s.volume);
+        let s = apply(&s, &ViewCommand::SetExtremes(false), &[]).unwrap();
+        assert!(!s.extremes);
         let s = apply(&s, &ViewCommand::SetPeriod("5m".into()), &periods()).unwrap();
         assert_eq!(s.period.as_deref(), Some("5m"));
         let err = apply(&s, &ViewCommand::SetPeriod("2h".into()), &periods()).unwrap_err();

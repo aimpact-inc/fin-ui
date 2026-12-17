@@ -1225,7 +1225,7 @@ impl FinanceExports {
     }
 
     /// Applies a view command to a K-line workbench's `settings`, with the bar `periods` the app offers: the chart
-    /// type, the price scale, the volume pane, the period, or a reset to the defaults. The result holds the new
+    /// type, the price scale, the volume pane, the high and low labels, the period, or a reset to the defaults. The result holds the new
     /// settings to keep and hand to the chart, and for `get` the periods. A command that fails does not throw: `ok`
     /// is false, `error` says why and `settings` is unchanged. This is the call an agent's view tool makes;
     /// `kLineViewCommandSchema` is that tool's input schema. The indicators inside `settings` change through

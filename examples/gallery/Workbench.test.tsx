@@ -52,3 +52,20 @@ test("Workbench takes an agent's view, indicator and drawing commands", async ()
   expect(status(app)).toContain("agent: area · log · BOLL · d1");
   expect(status(app)).toContain("1 drawings");
 });
+
+test("Workbench marks the high, the low, a risk note and the adjustment cutoff", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 900, height: 700 });
+  const high = () => app.texts().find((t) => /^High \d/.test(t));
+  const low = () => app.texts().find((t) => /^Low \d/.test(t));
+  expect(high()).toBeTruthy();
+  expect(low()).toBeTruthy();
+  expect(app.texts()).toContain("Halt");
+  expect(app.texts()).toContain("Div 0.85");
+  expect(app.texts()).toContain("Adj. cutoff");
+  await app.press("label:Chart type");
+  await app.press("role:menuitemcheckbox[High and low]");
+  expect(high()).toBeUndefined();
+  expect(low()).toBeUndefined();
+  // The cutoff and the markers stay.
+  expect(app.texts()).toContain("Adj. cutoff");
+});

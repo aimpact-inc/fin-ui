@@ -315,13 +315,17 @@ test("applyKLineDrawingCommand draws on the chart for an agent and reads the dra
 test("applyKLineViewCommand changes how the chart looks for an agent", () => {
   const periods = ["1D", "1W"];
   const start = restoreKLineSettings(null, periods).settings;
-  expect(start).toEqual({ chartType: "candle", priceScale: "linear", volume: true, indicators: [{ name: "ma", params: null }] });
+  expect(start).toEqual({
+    chartType: "candle", priceScale: "linear", volume: true, extremes: true, indicators: [{ name: "ma", params: null }],
+  });
 
   const area = applyKLineViewCommand(start, { op: "setChartType", chartType: "area" }, periods);
   expect(area.ok).toBe(true);
   expect(area.settings.chartType).toBe("area");
   const week = applyKLineViewCommand(area.settings, { op: "setPeriod", period: "1W" }, periods);
   expect(week.settings.period).toBe("1W");
+  const plain = applyKLineViewCommand(week.settings, { op: "setExtremes", extremes: false }, periods);
+  expect(plain.settings.extremes).toBe(false);
   const got = applyKLineViewCommand(week.settings, { op: "get" }, periods);
   expect(got.periods).toEqual(periods);
 
@@ -340,7 +344,7 @@ test("applyKLineViewCommand changes how the chart looks for an agent", () => {
     periods,
   );
   expect(restored.settings).toEqual({
-    chartType: "ohlc", priceScale: "log", volume: true, indicators: [{ name: "rsi", params: [14] }],
+    chartType: "ohlc", priceScale: "log", volume: true, extremes: true, indicators: [{ name: "rsi", params: [14] }],
   });
   expect(restored.dropped.map((d: { field: string }) => d.field)).toEqual(["period", "indicators"]);
 

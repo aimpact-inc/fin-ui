@@ -30,6 +30,7 @@ use crate::core::kline::{
     series_from_columns,
 };
 
+mod marks;
 pub mod toolbar;
 mod tools;
 pub mod view;
@@ -492,6 +493,21 @@ pub struct KLineProps {
     /// The classes of the event markers and their labels: a fill and a text color, such as
     /// `fill-chart-3 text-chart-3`.
     pub marker_class: Prop<Option<SharedString>>,
+    /// The classes of the risk notes (markers with `risk`) and their labels: a fill and a text color, such as a
+    /// neutral `fill-muted-foreground text-muted-foreground`. The axis labels' classes without.
+    pub risk_class: Prop<Option<SharedString>>,
+    /// Label the highest high and the lowest low among the bars on screen beside their wicks, with their prices. A
+    /// chart at least 480 points wide also draws a dashed level across the price pane at each; a narrow one keeps to
+    /// the labels. Off by default.
+    #[prop(default)]
+    pub extremes: Prop<bool>,
+    /// The date the price adjustment stops at: a dashed line across the price pane between the bar before it and
+    /// the bar on or after it, labeled `Adj. cutoff`, so the reader sees which bars are adjusted. A `YYYY-MM-DD`
+    /// date, or for a continuous session a UTC timestamp. Nothing drawn when all bars fall on one side of it.
+    pub adjustment_cutoff: Prop<Option<SharedString>>,
+    /// The classes of the extremes' and the cutoff's lines and labels: a stroke and a text color, such as
+    /// `stroke-muted-foreground text-muted-foreground`. The axis labels' classes without.
+    pub reference_class: Prop<Option<SharedString>>,
     /// What screen readers say of the chart.
     pub accessibility_label: Prop<Option<SharedString>>,
 }
@@ -930,6 +946,22 @@ pub(crate) fn kline_view(
         })
     });
     let placed = place_markers(frame, on_bars, ctx);
+    let extremes = marks::place_extremes(props.extremes, bars, frame, ctx, props.locale);
+    let cutoff = marks::place_cutoff(
+        props.adjustment_cutoff,
+        session,
+        bars,
+        frame,
+        ctx,
+        props.locale,
+    );
+    let risk_class = move || props.risk_class.get().or_else(|| props.label_class.get());
+    let reference_class = move || {
+        props
+            .reference_class
+            .get()
+            .or_else(|| props.label_class.get())
+    };
     // The reader's edits show until the app passes a new list.
     let edited = signal(None::<Vec<Drawing>>);
     let shown = computed(move || {
@@ -1059,10 +1091,20 @@ pub(crate) fn kline_view(
         .child(marker_layer(marker_class, placed, Glyph::Event))
         .child(marker_layer(props.up_class, placed, Glyph::Long))
         .child(marker_layer(props.down_class, placed, Glyph::Short))
+        .child(marker_layer(risk_class, placed, Glyph::Risk))
         .child(marker_labels(
             placed,
             marker_class,
+            props.risk_class,
             props.label_class,
+            props.tag_class,
+        ))
+        .child(marks::cutoff_layer(reference_class, cutoff, frame))
+        .child(marks::extreme_layer(reference_class, extremes, frame))
+        .child(marks::mark_labels(
+            extremes,
+            cutoff,
+            reference_class,
             props.tag_class,
         ))
         .children(
@@ -2554,6 +2596,8 @@ enum Glyph {
     Long,
     /// A short signal: an arrow down.
     Short,
+    /// A risk note: a square under the bar.
+    Risk,
 }
 
 /// A marker placed on its bar: its glyph's center and its label, if it has one with room for it.
@@ -2570,7 +2614,7 @@ const MARKER_GAP: f32 = 8.0;
 /// A marker glyph's half size, in points.
 const MARKER_RADIUS: f32 = 3.5;
 
-/// Each marker on a visible bar, its glyph off the bar's high (an event, a short) or low (a long), further out for
+/// Each marker on a visible bar, its glyph off the bar's high (an event, a short) or low (a long, a risk note), further out for
 /// each marker on that side of the bar before it. A glyph with no room on its side inside the price pane, under its
 /// legend, goes to the other side; a label that would cross the plot's edge or another label is left out.
 fn place_markers(
@@ -2598,6 +2642,7 @@ fn place_markers(
                         let glyph = match marker.signal {
                             Some(SignalSide::Long) => Glyph::Long,
                             Some(SignalSide::Short) => Glyph::Short,
+                            None if marker.risk == Some(true) => Glyph::Risk,
                             None => Glyph::Event,
                         };
                         let at = |above: bool, stacked: &[(usize, bool)]| {
@@ -2605,7 +2650,7 @@ fn place_markers(
                             let out = MARKER_GAP + n as f32 * (MARKER_RADIUS * 2.0 + 3.0);
                             if above { top - out } else { bottom + out }
                         };
-                        let mut above = glyph != Glyph::Long;
+                        let mut above = !matches!(glyph, Glyph::Long | Glyph::Risk);
                         let mut y = at(above, &stacked);
                         if !(floor..=ceiling).contains(&y) {
                             above = !above;
@@ -2688,6 +2733,9 @@ where
                                 .line_to(px(m.x - r - 0.5), px(m.y - r))
                                 .close_path()
                                 .fill(),
+                            Glyph::Risk => {
+                                p.fill_rect(px(m.x - r), px(m.y - r), px(r * 2.0), px(r * 2.0))
+                            }
                         })
                 })
             })
@@ -2697,10 +2745,11 @@ where
 }
 
 /// The markers' labels, boxed in `tag_class` like the crosshair's tags: an event's in `event_class`'s text color, a
-/// signal's in the axis labels' classes.
+/// risk note's in `risk_class`'s, a signal's in the axis labels' classes.
 fn marker_labels(
     placed: Memo<Vec<PlacedMarker>>,
     event_class: Prop<Option<SharedString>>,
+    risk_class: Prop<Option<SharedString>>,
     label_class: Prop<Option<SharedString>>,
     tag_class: Prop<Option<SharedString>>,
 ) -> impl IntoElement {
@@ -2714,10 +2763,10 @@ fn marker_labels(
                     .iter()
                     .filter_map(|m| {
                         let l = m.label.as_ref()?;
-                        let class = if m.glyph == Glyph::Event {
-                            event_class
-                        } else {
-                            label_class
+                        let class = match m.glyph {
+                            Glyph::Event => event_class.get(),
+                            Glyph::Risk => risk_class.get().or_else(|| label_class.get()),
+                            Glyph::Long | Glyph::Short => label_class.get(),
                         };
                         Some(
                             view()

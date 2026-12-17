@@ -2,7 +2,7 @@ import { mount, safeArea, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import {
   applyKLineCommand, applyKLineDrawingCommand, applyKLineViewCommand, KLine, KLineToolbar, restoreKLineSettings,
-  type KLineDrawing, type KLineDrawingKind, type KLineSettings,
+  type KLineDrawing, type KLineDrawingKind, type KLineMarker, type KLineSettings,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import "./palette";
@@ -24,6 +24,15 @@ const SAVED = JSON.stringify({
   period: "1D",
   indicators: [{ name: "ma", params: [5, 20] }, { name: "macd" }],
 });
+
+/** A dividend, and a risk note the way an exchange's trading halt would come in. */
+const MARKERS: KLineMarker[] = [
+  { date: "2026-09-21", event: "dividend", label: "Div 0.85" },
+  { date: "2026-10-20", risk: true, label: "Halt" },
+];
+
+/** The bars before this date are adjusted for the split on it. */
+const ADJUSTED_TO = "2026-10-13";
 
 mount(() => {
   const restored = restoreKLineSettings(JSON.parse(SAVED), PERIODS);
@@ -93,6 +102,9 @@ mount(() => {
         priceScale={settings().priceScale}
         volume={settings().volume}
         indicators={settings().indicators}
+        extremes={settings().extremes}
+        markers={MARKERS}
+        adjustmentCutoff={ADJUSTED_TO}
         accessibilityLabel="Workbench chart"
         upClass="fill-price-up stroke-price-up"
         downClass="fill-price-down stroke-price-down"
@@ -108,6 +120,9 @@ mount(() => {
         crosshairClass="stroke-muted-foreground"
         labelClass="text-xs text-muted-foreground"
         tagClass="bg-muted px-1 rounded-sm"
+        markerClass="fill-chart-3 text-chart-3"
+        riskClass="fill-muted-foreground text-muted-foreground"
+        referenceClass="stroke-muted-foreground text-xs text-muted-foreground"
       />
     </View>
   );

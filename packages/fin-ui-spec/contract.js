@@ -883,7 +883,7 @@ export const schema = {
     },
     "KLineMarker": {
       "additionalProperties": false,
-      "description": "A dated note on a K-line chart: a corporate action (ex-dividend, split, lock-up expiry) or a signal.\n\nIt sits on the bar its date falls on and draws nothing when no bar matches. With `signal` it is a signal: an\narrow under a long bar's low or over a short bar's high. Otherwise it is an event: a dot over the bar.\n\nA token unlock maps to a lock-up expiry: the next one is the first entry of a `TokenSupplySnapshot`'s `unlocks`\ndated after its `asOf`, as `{ date: unlock.date, event: \"lockup\", label }`; Rust callers get it from\n`fin_ui::cards::data::unlock_marker`.",
+      "description": "A dated note on a K-line chart: a corporate action (ex-dividend, split, lock-up expiry), a signal or a risk note.\n\nIt sits on the bar its date falls on and draws nothing when no bar matches. With `signal` it is a signal: an\narrow under a long bar's low or over a short bar's high. With `risk` it is a risk note (a trading halt, a\nwarning flag, a delisting notice): a neutral square under the bar's low. Otherwise it is an event: a dot over\nthe bar.\n\nA token unlock maps to a lock-up expiry: the next one is the first entry of a `TokenSupplySnapshot`'s `unlocks`\ndated after its `asOf`, as `{ date: unlock.date, event: \"lockup\", label }`; Rust callers get it from\n`fin_ui::cards::data::unlock_marker`.",
       "properties": {
         "date": {
           "description": "The bar's date: `YYYY-MM-DD`, or for a continuous session a UTC timestamp (`2026-12-04T08:00:00Z`) or a date,\nwhich is the first bar of that UTC day.",
@@ -898,6 +898,10 @@ export const schema = {
         "label": {
           "description": "Short text beside the marker, in the app's language (`Div 0.85`, `Split 4:1`).",
           "type": "string"
+        },
+        "risk": {
+          "description": "`true` makes the marker a risk note, drawn in the chart's `riskClass`; a `signal` wins over it.",
+          "type": "boolean"
         },
         "signal": {
           "$ref": "#/$defs/SignalSide",
