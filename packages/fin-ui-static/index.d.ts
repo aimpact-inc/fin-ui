@@ -102,7 +102,11 @@ export interface KLineBar {
 
 /** The studies the K-line workbench draws; `params` overrides their periods. */
 export interface KLineIndicator {
-  name: 'ma' | 'ema' | 'boll' | 'macd' | 'rsi' | 'kdj' | 'vol';
+  name:
+    | 'ma' | 'ema' | 'sma' | 'boll' | 'bbi' | 'sar' | 'avp'
+    | 'macd' | 'rsi' | 'kdj' | 'bias' | 'brar' | 'cci' | 'dmi' | 'cr' | 'psy' | 'dma' | 'trix'
+    | 'obv' | 'vr' | 'wr' | 'mtm' | 'emv' | 'ao' | 'roc' | 'pvt'
+    | 'vol';
   params?: number[];
 }
 

@@ -143,7 +143,7 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 `data` 可以在图表显示时更新。最后一根 K 线跳动、新增一根 K 线，或在前面补上一页更早的 K 线，都会保留读者当前的位置和缩放；最新一根在屏幕上时，新 K 线会自动滚入。其他数据（换标的或换周期）会重新开始。最早一根 K 线出现在屏幕上时，`onReachStart` 会带着它的 `date` 触发，`data` 每个长度只触发一次：这时加载更早一页并放在前面。画廊的 `KLine.tsx` 用模拟行情演示了这两点。
 
-`indicators` 列出要画的指标，每项是一个 `name` 加可选的 `params`，例如 `[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`。可用名称有 `ma`、`ema`、`sma`、`boll`、`bbi`、`sar`、`avp`、`macd`、`rsi`、`kdj` 和 `vol`。MA、EMA、SMA、BOLL、BBI、SAR（每根 K 线一个点）和 AVP 画在主图上，VOL 在成交量窗格里加均线，MACD、RSI、KDJ 按给出的顺序各占下方一个窗格。计算方式和默认参数与 KLineChart 内置指标一致；K 线不带成交额，所以 AVP 用收盘价按成交量加权。参数缺失或无效时用常用默认值。设置 `indicators` 后，它会取代 `overlay`、`indicator` 和成交量均线。
+`indicators` 列出要画的指标，每项是一个 `name` 加可选的 `params`，例如 `[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`。可用名称有 `ma`、`ema`、`sma`、`boll`、`bbi`、`sar`、`avp`、`macd`、`rsi`、`kdj`、`bias`、`brar`、`cci`、`dmi`、`cr`、`psy`、`dma`、`trix`、`obv`、`vr`、`wr`、`mtm`、`emv`、`ao`、`roc`、`pvt` 和 `vol`，即 KLineChart 全部 27 个内置指标。MA、EMA、SMA、BOLL、BBI、SAR（每根 K 线一个点）和 AVP 画在主图上，VOL 在成交量窗格里加均线，其余指标按给出的顺序各占下方一个窗格（AO 画成柱状图）。计算方式和默认参数与 KLineChart 内置指标一致；K 线不带成交额，所以 AVP 用收盘价按成交量加权。参数缺失或无效时用常用默认值。设置 `indicators` 后，它会取代 `overlay`、`indicator` 和成交量均线。
 
 `chartType` 决定主图怎么画：`candle`（默认）、`hollowCandle`（空心蜡烛）、`ohlc`（美国线）、`line`（收盘线）、`area`（面积图）或 `heikinAshi`（平均 K 线）。收盘线和面积图用 `lineClass` 的颜色，面积填充会画得较淡。平均 K 线只改变蜡烛本身：指标、最新价、图例和十字光标仍用真实价格。`priceScale` 决定价格轴的刻度：`linear`（默认）、`log`（对数，相同涨跌比例占相同高度；有价格小于或等于零时仍用线性），或 `percent`（百分比，坐标轴、最新价和十字光标标签显示相对于第一根可见 K 线收盘价的涨跌幅）。
 

@@ -255,7 +255,9 @@ test("applyKLineCommand changes the indicator list and reads values for an agent
 
   const list = applyKLineCommand(shown, { op: "list" }, data);
   expect(list.catalog?.map((c: { name: string }) => c.name)).toEqual([
-    "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj", "vol",
+    "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj",
+    "bias", "brar", "cci", "dmi", "cr", "psy", "dma", "trix", "obv", "vr", "wr", "mtm", "emv", "ao", "roc", "pvt",
+    "vol",
   ]);
   expect(list.catalog?.[3].params.map((p: { name: string }) => p.name)).toEqual(["period", "multiplier"]);
   expect(list.catalog?.[5].params.map((p: { name: string }) => p.name)).toEqual([
@@ -265,6 +267,11 @@ test("applyKLineCommand changes the indicator list and reads values for an agent
   const sar = applyKLineCommand(shown, { op: "compute", name: "sar", last: 2 }, data);
   expect(sar.lines?.map((l: { label: string }) => l.label)).toEqual(["SAR"]);
   expect(sar.lines?.[0].values.length).toBe(2);
+
+  const dmi = applyKLineCommand(shown, { op: "compute", name: "dmi", params: [5, 3], last: 1 }, data);
+  expect(dmi.lines?.map((l: { label: string }) => l.label)).toEqual(["PDI", "MDI", "ADX", "ADXR"]);
+  const wr = applyKLineCommand(shown, { op: "compute", name: "wr", params: [6, 10], last: 1 }, data);
+  expect(wr.lines?.map((l: { label: string }) => l.label)).toEqual(["WR6", "WR10"]);
 
   const schema = JSON.parse(kLineCommandSchema());
   expect(schema.required).toEqual(["op"]);

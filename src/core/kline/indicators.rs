@@ -212,13 +212,45 @@ pub enum IndicatorName {
     Rsi,
     /// `KDJ`: `period, k_period, d_period` (default `9, 3, 3`).
     Kdj,
+    /// `BIAS`: bias from the moving average in percent, one line per period (default `6, 12, 24`).
+    Bias,
+    /// `BRAR`: the `BR` and `AR` sentiment ratios over `period` bars (default `26`).
+    Brar,
+    /// `CCI`: the commodity channel index over `period` bars (default `20`).
+    Cci,
+    /// `DMI`: `PDI`, `MDI`, `ADX` and `ADXR`, `period, adx_period` (default `14, 6`).
+    Dmi,
+    /// `CR`: the energy ratio and four shifted averages of it, `period, ma1..ma4` (default `26, 10, 20, 40, 60`).
+    Cr,
+    /// `PSY`: the share of rising bars in percent and its average, `period, ma_period` (default `12, 6`).
+    Psy,
+    /// `DMA`: the gap between two moving averages and its average, `short, long, ma_period` (default `10, 50, 10`).
+    Dma,
+    /// `TRIX`: the rate of change of a triple EMA and its average, `period, ma_period` (default `12, 9`).
+    Trix,
+    /// `OBV`: on-balance volume and its average over `ma_period` (default `30`).
+    Obv,
+    /// `VR`: the volume ratio of rising to falling bars and its average, `period, ma_period` (default `26, 6`).
+    Vr,
+    /// `WR`: Williams %R, one line per period (default `6, 10, 14`).
+    Wr,
+    /// `MTM`: momentum, the close less the close `period` bars back, and its average (default `12, 6`).
+    Mtm,
+    /// `EMV`: ease of movement and its average over `period` bars (default `14, 9`).
+    Emv,
+    /// `AO`: the awesome oscillator, a histogram of two means of the bars' midpoints (default `5, 34`).
+    Ao,
+    /// `ROC`: the rate of change in percent and its average, `period, ma_period` (default `12, 6`).
+    Roc,
+    /// `PVT`: the price and volume trend (no parameters).
+    Pvt,
     /// `VOL` averages: one line per period (default `5, 10`).
     VolMa,
 }
 
 impl IndicatorName {
     /// Every name, in the order a menu lists them: price overlays, then sub-pane indicators, then volume.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 27] = [
         Self::Ma,
         Self::Ema,
         Self::Sma,
@@ -229,6 +261,22 @@ impl IndicatorName {
         Self::Macd,
         Self::Rsi,
         Self::Kdj,
+        Self::Bias,
+        Self::Brar,
+        Self::Cci,
+        Self::Dmi,
+        Self::Cr,
+        Self::Psy,
+        Self::Dma,
+        Self::Trix,
+        Self::Obv,
+        Self::Vr,
+        Self::Wr,
+        Self::Mtm,
+        Self::Emv,
+        Self::Ao,
+        Self::Roc,
+        Self::Pvt,
         Self::VolMa,
     ];
 
@@ -245,6 +293,22 @@ impl IndicatorName {
             Self::Macd => "MACD",
             Self::Rsi => "RSI",
             Self::Kdj => "KDJ",
+            Self::Bias => "BIAS",
+            Self::Brar => "BRAR",
+            Self::Cci => "CCI",
+            Self::Dmi => "DMI",
+            Self::Cr => "CR",
+            Self::Psy => "PSY",
+            Self::Dma => "DMA",
+            Self::Trix => "TRIX",
+            Self::Obv => "OBV",
+            Self::Vr => "VR",
+            Self::Wr => "WR",
+            Self::Mtm => "MTM",
+            Self::Emv => "EMV",
+            Self::Ao => "AO",
+            Self::Roc => "ROC",
+            Self::Pvt => "PVT",
             Self::VolMa => "VOL",
         }
     }
@@ -269,6 +333,22 @@ impl IndicatorName {
             Self::Macd => &[12.0, 26.0, 9.0],
             Self::Rsi => &[6.0, 12.0, 24.0],
             Self::Kdj => &[9.0, 3.0, 3.0],
+            Self::Bias => &[6.0, 12.0, 24.0],
+            Self::Brar => &[26.0],
+            Self::Cci => &[20.0],
+            Self::Dmi => &[14.0, 6.0],
+            Self::Cr => &[26.0, 10.0, 20.0, 40.0, 60.0],
+            Self::Psy => &[12.0, 6.0],
+            Self::Dma => &[10.0, 50.0, 10.0],
+            Self::Trix => &[12.0, 9.0],
+            Self::Obv => &[30.0],
+            Self::Vr => &[26.0, 6.0],
+            Self::Wr => &[6.0, 10.0, 14.0],
+            Self::Mtm => &[12.0, 6.0],
+            Self::Emv => &[14.0, 9.0],
+            Self::Ao => &[5.0, 34.0],
+            Self::Roc => &[12.0, 6.0],
+            Self::Pvt => &[],
             Self::VolMa => &[5.0, 10.0],
         }
     }
@@ -286,16 +366,37 @@ impl IndicatorName {
         matches!(self, Self::Sar)
     }
 
-    /// Whether each line of a [`StudySpec`] of this indicator is one of its periods.
+    /// Whether the indicator draws a histogram from zero rather than lines (`AO`).
+    pub const fn is_histogram(self) -> bool {
+        matches!(self, Self::Ao)
+    }
+
+    /// Whether each line of a [`StudySpec`] of this indicator is one of its periods (`BIAS`, `WR`).
     pub const fn per_period_lines(self) -> bool {
-        false
+        matches!(self, Self::Bias | Self::Wr)
     }
 
     /// The legend name of line `line` of a [`StudySpec`] of this indicator, `period` being that line's period where
-    /// each line has its own.
+    /// each line has its own: `BIAS6`, `WR14`, `PDI`, `MAOBV`.
     pub fn line_label(self, line: usize, period: usize) -> String {
-        let _ = (line, period);
-        self.as_str().to_owned()
+        let names: &[&str] = match self {
+            Self::Bias | Self::Wr => return format!("{}{period}", self.as_str()),
+            Self::Brar => &["BR", "AR"],
+            Self::Dmi => &["PDI", "MDI", "ADX", "ADXR"],
+            Self::Cr => &["CR", "MA1", "MA2", "MA3", "MA4"],
+            Self::Psy => &["PSY", "MAPSY"],
+            Self::Dma => &["DMA", "AMA"],
+            Self::Trix => &["TRIX", "MATRIX"],
+            Self::Obv => &["OBV", "MAOBV"],
+            Self::Vr => &["VR", "MAVR"],
+            Self::Mtm => &["MTM", "MAMTM"],
+            Self::Emv => &["EMV", "MAEMV"],
+            Self::Roc => &["ROC", "MAROC"],
+            _ => &[],
+        };
+        names
+            .get(line)
+            .map_or_else(|| self.as_str().to_owned(), |n| (*n).to_owned())
     }
 
     /// The indicators `params` asks for. An empty list takes the defaults. A period that is not a whole number of at
@@ -352,6 +453,18 @@ impl IndicatorName {
                 k_period: fixed(1),
                 d_period: fixed(2),
             }],
+            Self::Bias | Self::Wr => {
+                let mut periods: Vec<f64> = Vec::new();
+                for v in params.iter().copied().filter(|&v| period(v).is_some()) {
+                    if !periods.contains(&v) && periods.len() < MAX_LINES {
+                        periods.push(v);
+                    }
+                }
+                if periods.is_empty() {
+                    periods = defaults.to_vec();
+                }
+                vec![Indicator::Study(StudySpec::new(self, &periods))]
+            }
             _ => vec![Indicator::Study(self.study(params))],
         }
     }
@@ -898,6 +1011,20 @@ mod tests {
         assert_eq!(sar(&[]), [2.0, 2.0, 20.0]);
         assert_eq!(sar(&[1.5, -1.0]), [1.5, 2.0, 20.0]);
         assert_eq!(sar(&[3.0, 1.0, 10.0, 99.0]), [3.0, 1.0, 10.0]);
+        let bias = |params: &[f64]| match IndicatorName::Bias.expand(params).as_slice() {
+            [Indicator::Study(s)] => s.params().to_vec(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(bias(&[]), [6.0, 12.0, 24.0]);
+        assert_eq!(bias(&[9.0, 9.0, 0.5, 30.0]), [9.0, 30.0]);
+        let dmi = match IndicatorName::Dmi.expand(&[10.0]).as_slice() {
+            [Indicator::Study(s)] => s.params().to_vec(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(dmi, [10.0, 6.0]);
+        assert_eq!(IndicatorName::Wr.line_label(0, 14), "WR14");
+        assert_eq!(IndicatorName::Dmi.line_label(3, 0), "ADXR");
+        assert_eq!(IndicatorName::Cci.line_label(0, 0), "CCI");
         assert!(IndicatorName::Avp.expand(&[5.0]).iter().all(|i| matches!(
             i,
             Indicator::Study(s) if s.params().is_empty()

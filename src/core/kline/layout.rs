@@ -332,7 +332,8 @@ pub struct VolumePane {
     pub overlays: Vec<Polyline>,
 }
 
-/// Sign of a MACD histogram value relative to the zero line.
+/// Which way a histogram bar points: against the zero line for MACD, against the bar before for AO (KLineChart
+/// colors AO by whether it rose).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sign {
     /// Strictly above zero (`> 0.0`).
@@ -369,6 +370,9 @@ pub enum SubPaneFamily {
     Rsi,
     /// `KDJ`: `K`, `D` and `J` lines.
     Kdj,
+    /// One of the KLineChart sub-pane indicators past these three (`BIAS`, `DMI`, `AO`...): its lines, or AO's
+    /// histogram over a zero line.
+    Study(IndicatorName),
 }
 
 impl SubPaneFamily {
@@ -378,6 +382,9 @@ impl SubPaneFamily {
             Indicator::Macd { .. } => Some(Self::Macd),
             Indicator::Rsi(_) => Some(Self::Rsi),
             Indicator::Kdj { .. } => Some(Self::Kdj),
+            Indicator::Study(spec) if !spec.name().is_main_overlay() => {
+                Some(Self::Study(spec.name()))
+            }
             _ => None,
         }
     }
@@ -612,6 +619,8 @@ struct SubGroup {
     family: SubPaneFamily,
     lines: Vec<(SeriesKind, Vec<Option<f64>>)>,
     histogram: Option<Vec<Option<f64>>>,
+    /// Whether a histogram bar's [`Sign`] says whether it rose from the bar before (AO) rather than its side of zero.
+    sign_by_trend: bool,
 }
 
 /// Every series the panes draw: the indicators computed from the bars, and the extra series as given.
@@ -867,12 +876,12 @@ pub fn layout(
                 width: plot_width,
                 height: (bottom - top).max(0.0),
             };
-            let is_macd = sub.family == SubPaneFamily::Macd;
+            let has_zero = sub.histogram.is_some();
             let scale = build_indicator_scale(
                 &visible,
                 &sub.lines,
                 sub.histogram.as_deref(),
-                is_macd,
+                has_zero,
                 below(rect.y, options.sub_legend_height, rect.bottom()),
                 rect.bottom(),
             );
@@ -884,20 +893,30 @@ pub fn layout(
                     build_polyline(*kind, values, &visible, viewport, plot_width, &scale)
                 })
                 .collect();
-            let zero_y = is_macd.then(|| scale.value_to_y(0.0));
+            let zero_y = has_zero.then(|| scale.value_to_y(0.0));
             let histogram = match (sub.histogram.as_deref(), zero_y) {
                 (Some(hist), Some(zy)) => visible
                     .clone()
                     .filter_map(|i| {
                         let v = hist.get(i).copied().flatten()?;
                         let vy = scale.value_to_y(v);
-                        let (bar_top, bar_bottom, sign) = if v > 0.0 {
+                        let (bar_top, bar_bottom, mut sign) = if v > 0.0 {
                             (vy, zy, Sign::Positive)
                         } else if v < 0.0 {
                             (zy, vy, Sign::Negative)
                         } else {
                             (zy, zy, Sign::Zero)
                         };
+                        if sub.sign_by_trend {
+                            let prev = i
+                                .checked_sub(1)
+                                .and_then(|j| hist.get(j).copied().flatten());
+                            sign = if prev.is_none_or(|p| v > p) {
+                                Sign::Positive
+                            } else {
+                                Sign::Negative
+                            };
+                        }
                         Some(HistogramBar {
                             index: i,
                             x: viewport.index_to_x(i, plot_width),
@@ -1087,8 +1106,10 @@ fn compute_all_indicators<'a>(
                     }
                 }
             }
-            Indicator::Study(_) => {}
-            Indicator::Macd { .. } | Indicator::Rsi(_) | Indicator::Kdj { .. } => {
+            Indicator::Macd { .. }
+            | Indicator::Rsi(_)
+            | Indicator::Kdj { .. }
+            | Indicator::Study(_) => {
                 let Some(family) = SubPaneFamily::of(&ind) else {
                     continue;
                 };
@@ -1101,6 +1122,7 @@ fn compute_all_indicators<'a>(
                             family,
                             lines: Vec::new(),
                             histogram: None,
+                            sign_by_trend: false,
                         });
                         subs.len() - 1
                     }
@@ -1132,7 +1154,22 @@ fn compute_all_indicators<'a>(
                             group.lines.push((kind, vals));
                         }
                     }
-                    IndicatorOutput::Boll(_) | IndicatorOutput::Study(_) => {}
+                    IndicatorOutput::Study(lines) => {
+                        let Indicator::Study(spec) = ind else {
+                            continue;
+                        };
+                        for (i, vals) in lines.into_iter().enumerate() {
+                            let kind = study_kind(spec, i);
+                            all_series.push((kind, vals.clone()));
+                            if spec.name().is_histogram() {
+                                group.histogram = Some(vals);
+                                group.sign_by_trend = true;
+                            } else {
+                                group.lines.push((kind, vals));
+                            }
+                        }
+                    }
+                    IndicatorOutput::Boll(_) => {}
                 }
             }
         }
@@ -1252,12 +1289,11 @@ fn estimate_right_axis_width(
     }
 
     for (sub, &(top, bottom)) in computed.subs.iter().zip(&bands.indicators) {
-        let is_macd = sub.family == SubPaneFamily::Macd;
         let ind_scale = build_indicator_scale(
             &visible,
             &sub.lines,
             sub.histogram.as_deref(),
-            is_macd,
+            sub.histogram.is_some(),
             below(top, options.sub_legend_height, bottom),
             bottom,
         );
@@ -1634,6 +1670,76 @@ mod tests {
                 .count(),
             4
         );
+    }
+
+    #[test]
+    fn sub_pane_studies_get_a_pane_each_and_ao_a_histogram_by_trend() {
+        let bars = sample_bars();
+        let vp = Viewport::fit_all(bars.len(), 500.0);
+        let mut indicators = Vec::new();
+        for (name, params) in [
+            (IndicatorName::Wr, &[6.0, 10.0][..]),
+            (IndicatorName::Dmi, &[5.0, 3.0][..]),
+            (IndicatorName::Ao, &[3.0, 8.0][..]),
+        ] {
+            indicators.extend(name.expand(params));
+        }
+        let frame = layout(
+            &bars,
+            &vp,
+            &indicators,
+            &[],
+            Size {
+                width: 560.0,
+                height: 600.0,
+            },
+            &LayoutOptions::default(),
+            &fixed_measure,
+        );
+        let families: Vec<_> = frame.indicators.iter().map(|p| p.family).collect();
+        assert_eq!(
+            families,
+            [
+                SubPaneFamily::Study(IndicatorName::Wr),
+                SubPaneFamily::Study(IndicatorName::Dmi),
+                SubPaneFamily::Study(IndicatorName::Ao),
+            ]
+        );
+        let labels = |k: usize| -> Vec<String> {
+            frame.indicators[k]
+                .lines
+                .iter()
+                .map(|p| p.kind.label())
+                .collect()
+        };
+        assert_eq!(labels(0), ["WR6", "WR10"]);
+        assert_eq!(labels(1), ["PDI", "MDI", "ADX", "ADXR"]);
+        assert!(frame.indicators[0].histogram.is_empty());
+        assert_eq!(frame.indicators[0].zero_y, None);
+        // AO draws bars from a zero line, colored by whether each rose from the one before.
+        let ao = &frame.indicators[2];
+        assert!(ao.lines.is_empty());
+        assert_eq!(ao.histogram.len(), bars.len() - 7);
+        assert!(ao.zero_y.is_some());
+        let values = match &compute(&bars, indicators[2]) {
+            IndicatorOutput::Study(lines) => lines[0].clone(),
+            other => panic!("{other:?}"),
+        };
+        for pair in ao.histogram.windows(2) {
+            let (prev, cur) = (
+                values[pair[0].index].unwrap(),
+                values[pair[1].index].unwrap(),
+            );
+            let rising = if cur > prev {
+                Sign::Positive
+            } else {
+                Sign::Negative
+            };
+            assert_eq!(pair[1].sign, rising);
+        }
+        let readout = frame.readout(bars.len() - 1).expect("last bar");
+        let names: Vec<String> = readout.indicators.iter().map(|v| v.kind.label()).collect();
+        assert_eq!(names, ["WR6", "WR10", "PDI", "MDI", "ADX", "ADXR", "AO"]);
     }
 
     #[test]
