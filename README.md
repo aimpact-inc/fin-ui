@@ -153,6 +153,11 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+`RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
+exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
+the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
+chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
+
 ## Chart palettes
 
 Charts read their colors from the app's theme by name: `chart-1` to `chart-5` for series and lines, and `heat-low` /

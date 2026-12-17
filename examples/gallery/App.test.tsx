@@ -7,6 +7,16 @@ test("opens the gallery", async () => {
   expect(app.texts()).toContain("费率差");
 });
 
+test("the radar chart labels its spokes and reads each series with its values", async () => {
+  const app = await open("./App.tsx");
+  for (const axis of ["价值", "成长", "动量", "质量", "低波", "规模"]) expect(app.texts()).toContain(axis);
+  expect(app.texts()).toContain("组合");
+  expect(app.texts()).toContain("沪深300");
+  expect((app.accessibility("label:组合: 价值 1.4, 成长 0.6, 动量 1.1, 质量 1.7, 低波 0.9, 规模 0.4") as { label?: string } | null)?.label).toBe(
+    "组合: 价值 1.4, 成长 0.6, 动量 1.1, 质量 1.7, 低波 0.9, 规模 0.4",
+  );
+});
+
 test("a pressable figure chip is a button that says it opens its source, and reports the press", async () => {
   const app = await open("./App.tsx");
   const chip = "id:finance-figure";

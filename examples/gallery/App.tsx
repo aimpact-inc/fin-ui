@@ -9,7 +9,8 @@ import {
   ChangeListCard, CryptoQuote, EventTimelineCard, FigureChip, Heatmap, KLine, KpiStrip, MetricCompareCard, MetricTableCard, Sankey, ShareholdingCard,
   SecuritySummaryCard, SourceLine, ValuationSensitivityCard,
 } from "fin-ui";
-import { BiasGauge, RegimeQuadrant, SignalList } from "fin-ui";
+import { BiasGauge, RadarChart, RegimeQuadrant, SignalList } from "fin-ui";
+import type { RadarAxis, RadarSeries } from "fin-ui";
 import { MarginSummary, PerformanceChart, PositionTable } from "fin-ui";
 import type { TokenSupplySnapshot } from "fin-ui";
 import { TokenSupply, TokenUnlock } from "fin-ui";
@@ -38,6 +39,20 @@ function Frame(props: { title: string; asOf?: string; source?: string; children?
 }
 
 const fx = (name: string) => FIXTURES[name]!;
+
+const FACTOR_AXES: RadarAxis[] = [
+  { label: "价值", max: 2 },
+  { label: "成长", max: 2 },
+  { label: "动量", max: 2 },
+  { label: "质量", max: 2 },
+  { label: "低波", max: 2 },
+  { label: "规模", max: 2 },
+];
+
+const FACTOR_SERIES: RadarSeries[] = [
+  { name: "组合", values: [1.4, 0.6, 1.1, 1.7, 0.9, 0.4] },
+  { name: "沪深300", values: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] },
+];
 
 const FLOW_NODES: SankeyNodeSpec[] = [
   { id: "rev", label: "营业收入" },
@@ -449,6 +464,9 @@ function App() {
         </Frame>
         <Frame title="价格 × 持仓量 · 24 小时" asOf={REGIMES.asOf}>
           <RegimeQuadrant snapshot={REGIMES} locale={locale} priceDeadZone={0.2} class="h-80" />
+        </Frame>
+        <Frame title="因子暴露 · 组合对比基准" asOf="2026-12-04">
+          <RadarChart axes={FACTOR_AXES} series={FACTOR_SERIES} locale={locale} class="h-80" />
         </Frame>
         <Frame title="持仓" asOf={POSITIONS.asOf}>
           <PositionTable snapshot={POSITIONS} locale={locale} />

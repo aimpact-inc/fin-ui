@@ -11,6 +11,7 @@ pub mod bonds;
 pub mod derivatives;
 pub mod donut;
 pub mod heatmap;
+pub mod radar;
 pub mod sankey;
 pub mod scale;
 pub mod supply;
@@ -32,6 +33,7 @@ pub use heatmap::{
     blend, contrast_ratio, correlation_grid, funding_grid, ink_on, relative_luminance,
     row_extremes, row_spread,
 };
+pub use radar::{RadarConfig, RadarLayout, RadarSpoke, radar_axis_maxima, radar_layout};
 pub use sankey::{
     SankeyConfig, SankeyLayout, SankeyLink, SankeyLinkInput, SankeyNode, sankey_layout,
 };

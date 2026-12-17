@@ -2281,3 +2281,115 @@ mod next_unlock_tests {
         assert_eq!(next_unlock(date("2026-12-16"), &unlocks), None);
     }
 }
+
+mod radar {
+    use std::f64::consts::FRAC_PI_2;
+
+    use fin_ui::core::layout::{LayoutError, Point, RadarConfig, radar_axis_maxima, radar_layout};
+
+    use super::assert_approx;
+
+    fn config() -> RadarConfig {
+        RadarConfig::new(Point::new(100.0, 100.0), 50.0, 4)
+    }
+
+    #[test]
+    fn spokes_start_at_twelve_and_go_clockwise() {
+        let l = radar_layout(&[1.0; 4], &[], &config()).unwrap();
+        assert_eq!(l.spokes.len(), 4);
+        assert_approx(l.spokes[0].angle, -FRAC_PI_2, 1e-12);
+        // 12, 3, 6 and 9 o'clock in screen coordinates (y grows down).
+        let ends = [(100.0, 50.0), (150.0, 100.0), (100.0, 150.0), (50.0, 100.0)];
+        for (spoke, (x, y)) in l.spokes.iter().zip(ends) {
+            assert_approx(spoke.end.x, x, 1e-9);
+            assert_approx(spoke.end.y, y, 1e-9);
+        }
+        let label = l.spokes[1].label_anchor(6.0);
+        assert_approx(label.x, 156.0, 1e-9);
+        assert_approx(label.y, 100.0, 1e-9);
+    }
+
+    #[test]
+    fn rings_are_evenly_spaced() {
+        let l = radar_layout(&[1.0; 5], &[], &config()).unwrap();
+        assert_eq!(l.rings.len(), 4);
+        for (k, ring) in l.rings.iter().enumerate() {
+            assert_eq!(ring.len(), 5);
+            let r = 50.0 * (k + 1) as f64 / 4.0;
+            for p in ring {
+                assert_approx(
+                    ((p.x - 100.0).powi(2) + (p.y - 100.0).powi(2)).sqrt(),
+                    r,
+                    1e-9,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn values_scale_by_their_axis_and_clamp() {
+        let series = vec![vec![5.0, 50.0, -3.0, f64::NAN, 400.0]];
+        let l = radar_layout(&[10.0, 100.0, 10.0, 10.0, 200.0], &series, &config()).unwrap();
+        let distance = |p: &Point| ((p.x - 100.0).powi(2) + (p.y - 100.0).powi(2)).sqrt();
+        let d: Vec<f64> = l.series[0].iter().map(distance).collect();
+        assert_approx(d[0], 25.0, 1e-9);
+        assert_approx(d[1], 25.0, 1e-9);
+        assert_approx(d[2], 0.0, 1e-9);
+        assert_approx(d[3], 0.0, 1e-9);
+        assert_approx(d[4], 50.0, 1e-9);
+    }
+
+    #[test]
+    fn maxima_default_to_the_largest_value() {
+        let series = vec![vec![1.0, 4.0, f64::NAN], vec![3.0, 2.0, -1.0]];
+        assert_eq!(
+            radar_axis_maxima(&[None, Some(10.0), Some(0.0)], &series),
+            vec![3.0, 10.0, 1.0]
+        );
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        assert_eq!(
+            radar_layout(&[], &[], &config()),
+            Err(LayoutError::EmptyInput { field: "maxima" })
+        );
+        assert!(matches!(
+            radar_layout(&[1.0, 1.0], &[], &config()),
+            Err(LayoutError::InvalidValue {
+                field: "maxima",
+                ..
+            })
+        ));
+        assert!(matches!(
+            radar_layout(&[1.0, 0.0, 1.0], &[], &config()),
+            Err(LayoutError::InvalidValue {
+                field: "maxima",
+                ..
+            })
+        ));
+        assert!(matches!(
+            radar_layout(&[1.0; 3], &[vec![1.0, 2.0]], &config()),
+            Err(LayoutError::InvalidValue {
+                field: "series",
+                ..
+            })
+        ));
+        assert_eq!(
+            radar_layout(&[1.0; 3], &[vec![1.0, f64::INFINITY, 0.0]], &config()),
+            Err(LayoutError::NonFinite { field: "series" })
+        );
+        let mut c = config();
+        c.rings = 0;
+        assert!(matches!(
+            radar_layout(&[1.0; 3], &[], &c),
+            Err(LayoutError::InvalidValue {
+                field: "config.rings",
+                ..
+            })
+        ));
+        c = config();
+        c.radius = -1.0;
+        assert!(radar_layout(&[1.0; 3], &[], &c).is_err());
+    }
+}

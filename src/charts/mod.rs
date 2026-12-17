@@ -12,6 +12,7 @@ pub mod more;
 pub mod options;
 pub mod performance;
 pub mod portfolio;
+pub mod radar;
 pub mod regime_quadrant;
 pub mod sankey;
 pub mod sector_map;
