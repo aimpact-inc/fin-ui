@@ -22,7 +22,8 @@ use crate::charts::kline::view::{
     KLineViewCommandResult,
 };
 use crate::charts::kline::{
-    KLineDrawing, KLineDrawingKind, KLineDrawingSource, KLineIndicatorSpec, KLineStudy, bars_of,
+    KLineDrawing, KLineDrawingKind, KLineDrawingSource, KLineIndicatorSpec, KLineSession,
+    KLineStudy, bars_of,
 };
 use crate::core::format::{self, AmountUnit, Comparison, Delta, Direction, Figure, Measure};
 use crate::core::kline::Session;
@@ -1187,6 +1188,37 @@ impl FinanceExports {
             .map_err(|error| JsError::Type(error.to_string()))
     }
 
+    /// A K-line workbench's chart as a self-contained SVG document: the screenshot. It draws the `data` rows the chart
+    /// draws, with the workbench's `settings` (chart type, price scale, volume, the high and low labels, indicators)
+    /// and its `drawings`, over the sessions `view` names: by default every bar that fits, newest last. Hand it
+    /// `onRangeChange`'s dates to picture what the reader sees. The app saves the SVG, or turns it into a PNG where it
+    /// needs one. An agent can call it to show what it drew.
+    ///
+    /// # Errors
+    ///
+    /// No bars, no bar between `from` and `to`, a width or height out of range, or a palette whose `chart` does not
+    /// hold exactly five colors.
+    pub fn render_k_line_svg(
+        data: Rows,
+        settings: KLineSettings,
+        drawings: Vec<KLineDrawing>,
+        view: KLineSvgView,
+        options: ChartSvgOptionsInput,
+    ) -> Result<String, JsError> {
+        let bars = bars_of(&data);
+        let drawings: Vec<_> = drawings.iter().map(KLineDrawing::core).collect();
+        let picture = print::KLinePicture {
+            settings: &settings,
+            drawings: &drawings,
+            session: view.session.unwrap_or_default(),
+            from: view.from.as_deref(),
+            to: view.to.as_deref(),
+            height: view.height.unwrap_or(print::DEFAULT_KLINE_HEIGHT),
+        };
+        print::render_kline_svg(&bars, &picture, &options.into_options()?)
+            .map_err(|error| JsError::Type(error.to_string()))
+    }
+
     /// Applies an indicator command to a K-line chart's `indicators` list over its `data` rows, the same rows the
     /// chart draws. The result holds the new list to hand back to the chart, and for `compute` the values. A command
     /// that fails does not throw: `ok` is false, `error` says why and `indicators` is the list unchanged. This is the
@@ -1629,6 +1661,23 @@ pub struct ChartSvgOptionsInput {
     /// What screen readers say of the chart; the component's localized name by default.
     #[prop(skip_none)]
     pub label: Option<SharedString>,
+}
+
+/// Which sessions `renderKLineSvg` pictures, and how tall.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct KLineSvgView {
+    /// How the bars are keyed in time, as the chart's `session`; trading days by default.
+    #[prop(skip_none)]
+    pub session: Option<KLineSession>,
+    /// The first session shown: the first bar on or after this date. The oldest bar that fits by default.
+    #[prop(skip_none)]
+    pub from: Option<SharedString>,
+    /// The last session shown: the last bar on or before this date. The newest bar by default.
+    #[prop(skip_none)]
+    pub to: Option<SharedString>,
+    /// The chart's height in CSS pixels, without the legend above it (160 to 4096, 420 by default).
+    #[prop(skip_none)]
+    pub height: Option<f64>,
 }
 
 impl ChartSvgOptionsInput {

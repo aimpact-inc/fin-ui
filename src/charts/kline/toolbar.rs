@@ -25,6 +25,9 @@ pub struct KLineToolbarProps {
     pub settings: Prop<KLineSettings>,
     /// The drawing tool on, the one `KLine`'s `drawingTool` has; none when the pointer pans.
     pub drawing_tool: Prop<Option<KLineDrawingKind>>,
+    /// Whether the workbench fills the window: the full-screen button shows it pressed and offers to leave.
+    #[prop(default)]
+    pub fullscreen: Prop<bool>,
     /// The language of the labels.
     #[prop(default)]
     pub locale: Prop<Locale>,
@@ -46,6 +49,14 @@ pub enum KLineToolbarEvent {
     /// The reader asked to clear the drawings: remove every unlocked one, such as with `applyKLineDrawingCommand`'s
     /// `clear`.
     ClearDrawings,
+    /// The reader asked for a picture of the chart: make one, such as with `renderKLineSvg` over the dates
+    /// `KLine`'s `onRangeChange` last sent, and save or share it.
+    Screenshot,
+    /// The reader asked to fill the window (`true`) or to leave full screen: keep it and hand it back as
+    /// `fullscreen`. The app lays the workbench out to fill its window, and on desktop can make the window full screen
+    /// too.
+    #[args(fullscreen)]
+    FullscreenChange(bool),
 }
 
 /// The labels, by locale: English, simplified and traditional Chinese.
@@ -411,6 +422,11 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
             move || tr(locale.get(), "More", "更多", "更多"),
         ))
         .child(action_item(
+            move || tr(locale.get(), "Screenshot", "截图", "截圖"),
+            false,
+            move || cx.emit(KLineToolbarEvent::Screenshot),
+        ))
+        .child(action_item(
             move || tr(locale.get(), "Clear drawings", "清除画线", "清除畫線"),
             true,
             move || cx.emit(KLineToolbarEvent::ClearDrawings),
@@ -427,6 +443,21 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
                 });
             },
         ));
+
+    let full = props.fullscreen;
+    let fullscreen_label = move || {
+        if full.get() {
+            tr(locale.get(), "Exit full screen", "退出全屏", "退出全螢幕")
+        } else {
+            tr(locale.get(), "Full screen", "全屏", "全螢幕")
+        }
+    };
+    let fullscreen_button = nsh_base::button()
+        .accessibility_label(move || Some(SharedString::from(fullscreen_label())))
+        .selected(move || full.get())
+        .app_class(cls(TRIGGER))
+        .on_press(move || cx.emit(KLineToolbarEvent::FullscreenChange(!full.get_untracked())))
+        .child(text(move || SharedString::from(fullscreen_label())));
 
     scroll()
         .horizontal()
@@ -447,6 +478,7 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
                 .child(chart_menu)
                 .child(indicator_menu)
                 .child(draw_menu)
-                .child(more_menu),
+                .child(more_menu)
+                .child(fullscreen_button),
         )
 }

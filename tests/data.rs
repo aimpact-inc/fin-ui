@@ -1187,6 +1187,7 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "qualifiedLabel",
             "chartPalette",
             "renderChartSvg",
+            "renderKLineSvg",
             "applyKLineCommand",
             "kLineCommandSchema",
             "applyKLineDrawingCommand",
@@ -2301,4 +2302,51 @@ fn a_chip_distribution_writes_its_profitable_share_and_average_cost() {
     assert_eq!(words(Locale::ZhHans), ["获利比例", "平均成本", "现价"]);
     assert_eq!(words(Locale::ZhHant), ["獲利比例", "平均成本", "現價"]);
     assert_eq!(words(Locale::ZhHk), words(Locale::ZhHant));
+}
+
+#[test]
+fn render_k_line_svg_pictures_the_workbench_over_a_range() {
+    use fin_ui::exports::{FinanceExports, KLineSvgView};
+    let rows: Vec<Value> = (0..40)
+        .map(|i| {
+            let c = 100.0 + f64::from(i) * 0.5;
+            let date = if i < 28 {
+                format!("2026-11-{:02}", i + 1)
+            } else {
+                format!("2026-12-{:02}", i - 27)
+            };
+            json!({
+                "date": date,
+                "open": c - 0.4, "high": c + 1.0, "low": c - 1.0, "close": c, "volume": 1000 + i
+            })
+        })
+        .collect();
+    let data = decode(&json!(rows));
+    let settings = decode(&json!({ "chartType": "ohlc", "indicators": [{ "name": "rsi" }] }));
+    let drawings = decode(&json!([{
+        "id": "d1", "kind": "horizontalLine", "points": [{ "date": "2026-11-10", "price": 104.0 }],
+        "text": "agent level", "color": 1, "locked": false, "source": "agent"
+    }]));
+    let view: KLineSvgView =
+        decode(&json!({ "from": "2026-11-05", "to": "2026-11-20", "height": 300 }));
+    let options = decode(&json!({ "locale": "zh-Hans", "width": 600 }));
+    let svg =
+        FinanceExports::render_k_line_svg(data, settings, drawings, view.clone(), options).unwrap();
+    assert!(svg.contains(r#"width="600""#));
+    assert!(svg.contains("K 线 2026-11-05 – 2026-11-20"));
+    assert!(svg.contains("agent level"));
+    assert!(svg.contains("RSI"));
+    let empty = KLineSvgView {
+        from: Some("2027-01-01".into()),
+        ..view
+    };
+    let error = FinanceExports::render_k_line_svg(
+        decode(&json!(rows)),
+        decode(&json!({})),
+        Vec::new(),
+        empty,
+        decode(&json!({ "locale": "en" })),
+    )
+    .unwrap_err();
+    assert!(format!("{error:?}").contains("no bar"));
 }

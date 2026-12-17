@@ -139,6 +139,33 @@ impl<'a> Doc<'a> {
         self.body.push_str("/>");
     }
 
+    /// A rectangle outlined in `stroke`, 1 pt wide, inside its bounds.
+    pub(super) fn outline(&mut self, x: f64, y: f64, w: f64, h: f64, stroke: &str) {
+        let _ = write!(
+            self.body,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="{stroke}" stroke-width="1"/>"#,
+            n(x + 0.5),
+            n(y + 0.5),
+            n((w - 1.0).max(0.0)),
+            n((h - 1.0).max(0.0))
+        );
+    }
+
+    /// Starts a viewport that cuts what follows at the rectangle's edges, its coordinates kept as they are. A nested
+    /// viewport needs no `id`, so several charts can share a page. [`Self::end_clip`] closes it.
+    pub(super) fn begin_clip(&mut self, x: f64, y: f64, w: f64, h: f64) {
+        let (x, y, w, h) = (n(x), n(y), n(w.max(0.0)), n(h.max(0.0)));
+        let _ = write!(
+            self.body,
+            r#"<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}" overflow="hidden">"#
+        );
+    }
+
+    /// Closes [`Self::begin_clip`].
+    pub(super) fn end_clip(&mut self) {
+        self.body.push_str("</svg>");
+    }
+
     /// A polyline through `points`; one point is a dot, as the screen's gapped line draws it.
     pub(super) fn polyline(
         &mut self,
