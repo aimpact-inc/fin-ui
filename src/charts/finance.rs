@@ -852,6 +852,7 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     panes: Prop::new(Vec::new()),
                     overlay: Prop::bind(move || overlay_of(OVERLAYS[overlay.get()])),
                     indicator: Prop::bind(move || pane_of(PANES[pane.get()])),
+                    indicators: Prop::new(None),
                     volume: Prop::new(true),
                     tools: Prop::new(None),
                     locale: props.locale,
