@@ -6,6 +6,8 @@
 
 use std::ops::Range;
 
+use super::update::SeriesChange;
+
 /// Minimum horizontal slot width per bar, in points.
 pub const MIN_SPACING: f32 = 2.0;
 
@@ -193,6 +195,50 @@ impl Viewport {
         let max_right = max_by_padding.min(max_by_visible).max(min_right);
 
         self.right = self.right.clamp(min_right, max_right);
+    }
+}
+
+impl Viewport {
+    /// Whether the newest of `len` bars is on screen in a plot of `width` points: a live chart keeps following it.
+    pub fn shows_latest(&self, width: f32, len: usize) -> bool {
+        len > 0 && self.visible(width, len).end == len
+    }
+
+    /// Whether the oldest bar is on screen in a plot of `width` points: the moment to load an older page.
+    pub fn shows_start(&self, width: f32, len: usize) -> bool {
+        len > 0 && self.visible(width, len).start == 0
+    }
+
+    /// Moves the viewport for a series that went from `old_len` to `new_len` bars by `change`, in a plot of `width`
+    /// points, so the reader keeps their place.
+    ///
+    /// Bars added in front shift the window by as many slots, so the same bars stay under the same x. Bars added at the
+    /// end scroll into view only when the newest bar was on screen; otherwise the window stays on the bars being read.
+    /// The zoom never changes. Returns `false` for [`SeriesChange::Replaced`], which leaves the viewport as it was for
+    /// the caller to fit afresh.
+    pub fn follow(
+        &mut self,
+        change: SeriesChange,
+        old_len: usize,
+        new_len: usize,
+        width: f32,
+    ) -> bool {
+        match change {
+            SeriesChange::Replaced => return false,
+            SeriesChange::Same => {}
+            SeriesChange::Extended {
+                prepended,
+                appended,
+            } => {
+                let following = self.shows_latest(width, old_len);
+                self.right += prepended as f64;
+                if following {
+                    self.right += appended as f64;
+                }
+            }
+        }
+        self.clamp(new_len, width);
+        true
     }
 }
 
@@ -395,5 +441,62 @@ mod tests {
         assert_eq!(f.step(0.016), 0.0);
         // Analytical total travel for v0 = -600, k = 5 is -120 pt (minus tiny truncated tail < 1 pt).
         assert!((total - (-120.0)).abs() < 2.0);
+    }
+
+    #[test]
+    fn follow_keeps_the_place_when_bars_arrive() {
+        let width = 200.0;
+        // Following: the newest bar is on screen, so a new bar scrolls in and the zoom stays.
+        let mut live = Viewport::fit_last(100, 20, width);
+        let change = SeriesChange::Extended {
+            prepended: 0,
+            appended: 1,
+        };
+        assert!(live.follow(change, 100, 101, width));
+        assert_eq!(live.spacing, 10.0);
+        assert_eq!(live.visible(width, 101), 81..101);
+
+        // Reading older bars: a new bar leaves the window where it is.
+        let mut reading = Viewport::fit_last(100, 20, width);
+        reading.pan(300.0);
+        reading.clamp(100, width);
+        let before = reading.visible(width, 100);
+        assert!(reading.follow(change, 100, 101, width));
+        assert_eq!(reading.visible(width, 101), before);
+
+        // A page of older bars in front keeps the same bars under the same x.
+        let mut paged = Viewport::fit_last(100, 20, width);
+        paged.pan(800.0);
+        paged.clamp(100, width);
+        let x = paged.index_to_x(10, width);
+        let older = SeriesChange::Extended {
+            prepended: 50,
+            appended: 0,
+        };
+        assert!(paged.follow(older, 100, 150, width));
+        assert!((paged.index_to_x(60, width) - x).abs() < 1e-4);
+
+        // A tick on the last bar changes nothing.
+        let mut tick = Viewport::fit_last(100, 20, width);
+        let same = tick;
+        assert!(tick.follow(SeriesChange::Same, 100, 100, width));
+        assert_eq!(tick, same);
+
+        // A new series is left for the caller to fit.
+        let mut new = Viewport::fit_last(100, 20, width);
+        assert!(!new.follow(SeriesChange::Replaced, 100, 30, width));
+    }
+
+    #[test]
+    fn shows_start_and_latest() {
+        let width = 200.0;
+        let mut vp = Viewport::fit_last(100, 20, width);
+        assert!(vp.shows_latest(width, 100));
+        assert!(!vp.shows_start(width, 100));
+        vp.pan(10_000.0);
+        vp.clamp(100, width);
+        assert!(vp.shows_start(width, 100));
+        assert!(!vp.shows_latest(width, 100));
+        assert!(!vp.shows_start(width, 0));
     }
 }

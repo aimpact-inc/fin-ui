@@ -1,32 +1,85 @@
-import { mount, platform, safeArea, Text, View } from "nsh";
+import { Button, mount, platform, safeArea, signal, Text, View } from "nsh";
 import { KLine } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import "./palette";
 
 const { subject, currency, bars, asOf } = FIXTURES["w04"]!.snapshot;
 
-mount(() => (
-  <View class="flex-1 bg-background" style={{
-    paddingTop: safeArea().top, paddingBottom: safeArea().bottom,
-    paddingLeft: safeArea().left, paddingRight: safeArea().right,
-  }}>
-    <View class="flex-row items-center justify-between px-3 py-2">
-      <Text class="text-sm font-semibold text-foreground">{subject.code} · {currency}</Text>
-      <Text class="text-xs text-muted-foreground">As of {asOf}</Text>
+type Row = (typeof bars)[number];
+
+/** Rows shown at first; the rest arrive as older pages when the oldest bar comes on screen. */
+const FIRST = 60;
+/** Rows in one older page. */
+const PAGE = 30;
+/** A tick moves the last close; every so many ticks a new session opens. */
+const TICK_MS = 1000;
+const TICKS_PER_BAR = 8;
+
+/** The weekday after `date` (`YYYY-MM-DD`), for the demo's made-up sessions. */
+function nextSession(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  do d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+
+mount(() => {
+  // A live feed in miniature: pages of history in front, ticks on the last bar, new bars at the end.
+  let loaded = Math.max(0, bars.length - FIRST);
+  const rows = signal<Row[]>(bars.slice(loaded));
+  const live = signal(true);
+  let ticks = 0;
+
+  setInterval(() => {
+    if (!live()) return;
+    const current = rows();
+    const last = current[current.length - 1]!;
+    ticks += 1;
+    if (ticks % TICKS_PER_BAR === 0) {
+      const open = last.close;
+      rows.set([...current, { ...last, date: nextSession(last.date), open, high: open, low: open, close: open, volume: 0 }]);
+      return;
+    }
+    const close = Math.round(last.close * (1 + (Math.random() - 0.5) * 0.004) * 100) / 100;
+    const high = Math.max(last.high ?? close, close);
+    const low = Math.min(last.low ?? close, close);
+    const volume = (last.volume ?? 0) + Math.round(Math.random() * 200_000);
+    rows.set([...current.slice(0, -1), { ...last, close, high, low, volume }]);
+  }, TICK_MS);
+
+  const loadOlder = () => {
+    if (loaded === 0) return;
+    const from = Math.max(0, loaded - PAGE);
+    rows.set([...bars.slice(from, loaded), ...rows()]);
+    loaded = from;
+  };
+
+  return (
+    <View class="flex-1 bg-background" style={{
+      paddingTop: safeArea().top, paddingBottom: safeArea().bottom,
+      paddingLeft: safeArea().left, paddingRight: safeArea().right,
+    }}>
+      <View class="flex-row items-center justify-between px-3 py-2">
+        <Text class="text-sm font-semibold text-foreground">{subject.code} · {currency}</Text>
+        <Button class="rounded-md px-2 py-1" onPress={() => live.set(!live())}>
+          <Text class="text-xs text-muted-foreground">{live() ? "Live · pause" : `Paused · as of ${asOf}`}</Text>
+        </Button>
+      </View>
+      <KLine
+        class="flex-1"
+        data={rows()}
+        onReachStart={loadOlder}
+        tools={platform.desktop || undefined}
+        accessibilityLabel="Price history"
+        upClass="fill-price-up stroke-price-up"
+        downClass="fill-price-down stroke-price-down"
+        flatClass="fill-muted-foreground stroke-muted-foreground"
+        seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
+        gridClass="stroke-border"
+        crosshairClass="stroke-muted-foreground"
+        labelClass="text-xs text-muted-foreground"
+        tagClass="bg-muted px-1 rounded-sm"
+      />
     </View>
-    <KLine
-      class="flex-1"
-      data={bars}
-      tools={platform.desktop || undefined}
-      accessibilityLabel="Price history"
-      upClass="fill-price-up stroke-price-up"
-      downClass="fill-price-down stroke-price-down"
-      flatClass="fill-muted-foreground stroke-muted-foreground"
-      seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
-      gridClass="stroke-border"
-      crosshairClass="stroke-muted-foreground"
-      labelClass="text-xs text-muted-foreground"
-      tagClass="bg-muted px-1 rounded-sm"
-    />
-  </View>
-));
+  );
+});

@@ -189,6 +189,12 @@ Press the crosshair to inspect a close, then drag the chart to read another sess
 pin when present. Rotating keeps the zoom relative to the chart width, within the bar-spacing limits.
 Reset clears the pin and returns to the latest sessions. The embedding view owns safe-area padding.
 
+`data` can change while the chart shows it. A tick on the last bar, a new bar, or a page of older bars in front keeps
+the reader's place and zoom, and the chart scrolls new bars in while the newest one is on screen. Any other data (a
+new symbol or period) starts over. `onReachStart` fires with the oldest bar's `date` when that bar comes on screen,
+once for each length of `data`: load an older page then and put it in front. The gallery's `KLine.tsx` does both with
+made-up ticks.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
