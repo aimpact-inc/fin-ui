@@ -89,3 +89,28 @@ test("Workbench fills the window in full screen and comes back", async () => {
   await app.press("role:button[Exit full screen]");
   expect(app.texts()).toContain("Ask agent");
 });
+
+test("Workbench switches symbols from the watchlist, each with its own drawings", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 700 });
+  expect(app.texts()).toContain("HBLH · HKD");
+  expect(app.texts()).toContain("Lighthouse Telecom");
+  await app.press("role:button[Ask agent]");
+  expect(status(app)).toContain("1 drawings");
+  await app.press("role:button[LHTX]");
+  expect(app.texts()).toContain("LHTX · HKD");
+  expect(status(app)).toContain("0 drawings");
+  await app.press("role:button[HBLH]");
+  expect(status(app)).toContain("1 drawings");
+});
+
+test("Workbench shows the book and the latest trades beside the chart, and only when wide", async () => {
+  const wide = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 700 });
+  expect(wide.texts()).toContain("Time");
+  expect(wide.texts()).toContain("Size");
+  await wide.press("label:Full screen");
+  expect(wide.texts()).not.toContain("Lighthouse Telecom");
+  expect(wide.texts()).not.toContain("Time");
+  const narrow = await open("./Workbench.tsx", { platform: "ios", width: 390, height: 844 });
+  expect(narrow.texts()).not.toContain("Lighthouse Telecom");
+  expect(narrow.texts()).not.toContain("Time");
+});

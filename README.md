@@ -266,6 +266,14 @@ the window or to leave: the app keeps `fullscreen`, hands it back to the toolbar
 window, without making the chart again. On desktop it can also make the window full screen (`nsh/desktop`'s
 `toggleFullScreen`).
 
+Beside the chart, `<KLineWatchlist items={…} selected={symbol} onSelect={…} />` lists the symbols the reader follows,
+each with its last price, its change to hundredths of a percent and a sparkline of its `closes`; pressing one sends
+`onSelect` with its symbol, for the app to load its bars and hand it back as `selected`. `<KLineTradeTape trades={…} />`
+shows the latest trades, oldest first as they stream in, newest at the top, a buy's price in a rise's color and a sell's
+in a fall's; `rows`, `priceDecimals` and `quantityDecimals` set how many and how they read. With `OrderBook` for the
+book, they make the workbench's side panels; the gallery's Workbench keeps each symbol's drawings apart and shows the
+panels only when the window is wide.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
