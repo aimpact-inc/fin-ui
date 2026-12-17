@@ -1,5 +1,5 @@
 //! Everything the chart computes, in plain Rust with no NSH types: [`Bar`]s, [`Viewport`], [`Scale`],
-//! trading-day date ticks and continuous-session UTC clock ticks, KLineChart-compatible technical [`indicators`], platform-neutral [`gesture`] recognition,
+//! [`SeriesChange`]s for live updates, trading-day date ticks and continuous-session UTC clock ticks, KLineChart-compatible technical [`indicators`], platform-neutral [`gesture`] recognition,
 //! and paintable [`layout`] geometry. The view paints what this module returns.
 
 #![warn(missing_docs)]
@@ -11,6 +11,7 @@ pub mod indicators;
 pub mod layout;
 pub mod markers;
 pub mod scale;
+pub mod update;
 pub mod viewport;
 
 /// A 2D point in chart-local coordinates, in points from the top-left corner.
@@ -43,4 +44,5 @@ pub use layout::{
 };
 pub use markers::marker_bar;
 pub use scale::{Scale, nice_ticks, target_ticks};
+pub use update::SeriesChange;
 pub use viewport::{Fling, Viewport};

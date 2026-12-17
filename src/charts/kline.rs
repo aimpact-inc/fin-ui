@@ -21,8 +21,8 @@ use crate::core::book::visible_bands;
 use crate::core::kline::{
     self, Action, Bar, Candle, DateTickKind, Direction, Fling, Frame, GestureRecognizer, Indicator,
     InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries, Point as CorePoint, Readout, Rect,
-    SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout, marker_bar,
-    readout, series_from_columns,
+    SeriesChange, SeriesStyle, Session, Sign, UtcDateTime, Viewport, bars_from_columns, layout,
+    marker_bar, readout, series_from_columns,
 };
 
 mod tools;
@@ -177,6 +177,16 @@ pub struct KLineProps {
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
+/// What the chart tells the app.
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum KLineEvent {
+    /// The oldest bar came on screen: the app can load an older page and put it in front of `data`. The chart keeps
+    /// the reader's place when it does. Sent once for each length of `data`, so an app that has no older bars can
+    /// ignore it. Carries the oldest bar's `date`.
+    #[args(date)]
+    ReachStart(SharedString),
+}
+
 /// A tap fixes a point, while the toolbar follows the closing price at the cursor.
 #[derive(Clone, Copy, PartialEq)]
 struct Pin {
@@ -217,6 +227,33 @@ impl Ctx {
         self.pinned.set(None);
         self.viewport
             .set(Viewport::fit_last(n, INITIAL_BARS, width));
+    }
+
+    /// Moves the viewport and the crosshair for new bars: keeps the reader's place when the old bars are still there
+    /// (a tick, a new bar, an older page), and starts over for another series.
+    /// `width` is the plot's; `fit_width` the chart's, which a new series is fitted to as on first layout.
+    fn update(self, change: SeriesChange, lens: (usize, usize), width: f32, fit_width: f32) {
+        let (old_len, new_len) = lens;
+        let old = self.viewport.get_untracked();
+        let mut next = old;
+        if !next.follow(change, old_len, new_len, width) {
+            self.reset(new_len, fit_width);
+            return;
+        }
+        self.viewport.set(next);
+        let prepended = match change {
+            SeriesChange::Extended { prepended, .. } => prepended,
+            _ => 0,
+        };
+        // The crosshair stays on its bar, wherever that bar now is.
+        let x = |x| {
+            old.bar_at(x, width, old_len)
+                .map(|i| next.index_to_x(i + prepended, width))
+        };
+        self.crosshair
+            .update(|cursor| *cursor = cursor.and_then(|p| Some(CorePoint::new(x(p.x)?, p.y))));
+        self.pinned
+            .update(|pin| *pin = pin.and_then(|p| Some(Pin { x: x(p.x)?, y: p.y })));
     }
 
     fn resize(self, size: Signal<Size<Points>>, next: Size<Points>) {
@@ -284,20 +321,33 @@ impl Input {
 
 type Shared = Rc<RefCell<Input>>;
 
+/// Called with the oldest bar's date when it comes on screen.
+pub(crate) type OnReachStart = Rc<dyn Fn(SharedString)>;
+
 /// A candlestick chart of `data` with volume and indicator panes, zoom, pan and a crosshair.
+///
+/// `data` can change while it shows: a tick on the last bar, a new bar, or older bars in front keep the reader's
+/// place and zoom, and the chart follows new bars while the newest is on screen. Other data starts over.
 #[component]
-pub fn KLine(props: KLineProps, _cx: Scope<NoEvent>) -> impl IntoElement {
+pub fn KLine(props: KLineProps, cx: Scope<KLineEvent>) -> impl IntoElement {
     let (data, panes) = (props.data, props.panes);
     let series = computed(move || data.with(|rows| panes.with(|panes| series_of(rows, panes))));
-    kline_view(computed(move || bars_of(&data.get())), series, props)
+    let on_reach_start: OnReachStart = Rc::new(move |date| cx.emit(KLineEvent::ReachStart(date)));
+    kline_view(
+        computed(move || bars_of(&data.get())),
+        series,
+        props,
+        Some(on_reach_start),
+    )
 }
 
 /// The chart of `bars` and the sub-panes' `series`, with `props`' options (its `data` and `panes` unread): for Rust
-/// callers that hold sessions, not rows.
+/// callers that hold sessions, not rows. `on_reach_start` hears the oldest bar come on screen.
 pub(crate) fn kline_view(
     bars: Memo<Vec<Bar>>,
     series: Memo<Vec<PaneSeries>>,
     props: KLineProps,
+    on_reach_start: Option<OnReachStart>,
 ) -> View {
     let size = signal(Size::<Points>::default());
     let indicators = computed(move || {
@@ -355,7 +405,33 @@ pub(crate) fn kline_view(
         plot_width: computed(move || frame.with(|f| f.main.rect.width)),
         len: computed(move || bars.with(Vec::len)),
     };
-    effect(move || ctx.reset(ctx.len.get(), size.get_untracked().width.0));
+    // The dates on screen, to tell a tick, a new bar or an older page from another series.
+    let shown: Rc<RefCell<Vec<String>>> = Rc::default();
+    effect(move || {
+        let dates: Vec<String> = bars.with(|bars| bars.iter().map(|b| b.date.clone()).collect());
+        let old = shown.replace(dates);
+        let new = shown.borrow();
+        let change = SeriesChange::between(&old, &new);
+        untracked(|| {
+            let (width, fit) = (ctx.plot_width.get(), size.get().width.0);
+            ctx.update(change, (old.len(), new.len()), width, fit);
+        });
+    });
+    if let Some(on_reach_start) = on_reach_start {
+        // Once for each length, so an app without older bars hears it once.
+        let asked = Rc::new(RefCell::new(None::<usize>));
+        effect(move || {
+            let (n, width) = (ctx.len.get(), ctx.plot_width.get());
+            if !ctx.viewport.get().shows_start(width, n) || *asked.borrow() == Some(n) {
+                return;
+            }
+            asked.replace(Some(n));
+            let date = bars.with(|b| b.first().map(|b| SharedString::from(b.date.clone())));
+            if let Some(date) = date {
+                untracked(|| on_reach_start(date));
+            }
+        });
+    }
 
     let hovered = computed(move || {
         let point = ctx.cursor()?;

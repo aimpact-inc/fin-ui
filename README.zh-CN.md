@@ -141,6 +141,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 点十字线查看收盘价，拖动图表查看其他交易日。锁定十字线后，缩放以它为中心。旋转屏幕会在柱间距允许的范围内保留相对缩放比例。重置会清除十字线，回到最新一段行情。安全区留白由外层视图处理。
 
+`data` 可以在图表显示时更新。最后一根 K 线跳动、新增一根 K 线，或在前面补上一页更早的 K 线，都会保留读者当前的位置和缩放；最新一根在屏幕上时，新 K 线会自动滚入。其他数据（换标的或换周期）会重新开始。最早一根 K 线出现在屏幕上时，`onReachStart` 会带着它的 `date` 触发，`data` 每个长度只触发一次：这时加载更早一页并放在前面。画廊的 `KLine.tsx` 用模拟行情演示了这两点。
+
 ## 静态投影
 
 `renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。

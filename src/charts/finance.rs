@@ -874,6 +874,7 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     marker_class: Prop::new(None),
                     accessibility_label: Prop::bind(move || props.accessibility_label.get()),
                 },
+                None,
             )
             .app_class(cls("h-84")),
         )
