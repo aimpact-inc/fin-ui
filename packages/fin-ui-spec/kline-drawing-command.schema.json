@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KLineDrawingCommand",
+  "description": "A change to the drawings on a K-line chart's price pane, or a read of them. add needs `kind` and `points`; update and remove need `id`. A chart holds at most 200 drawings.",
+  "type": "object",
+  "properties": {
+    "op": { "type": "string", "enum": ["list", "add", "update", "remove", "clear"], "description": "list: read every drawing with its readings, such as where a trend line reaches the last bar or a range's change; add: draw `kind` at `points`, with `text` and `color`; the new drawing's id comes back; update: change drawing `id`: the given `points`, `text` (\"\" removes it), `color` or `locked` replace the old ones; a locked drawing changes only when `locked` is false; remove: remove drawing `id`, which must not be locked; clear: remove every unlocked drawing, or only those `source` made" },
+    "kind": { "type": "string", "enum": ["trendLine", "ray", "extendedLine", "horizontalLine", "horizontalRay", "verticalLine", "parallelChannel", "rectangle", "fibRetracement", "priceRange", "text"], "description": "What to draw, and the points it takes: trendLine (segment between two points, 2 points); ray (line from the first point through the second, extended right, 2 points); extendedLine (line through two points, extended both ways, 2 points); horizontalLine (price level across the chart, 1 point, date optional); horizontalRay (price level from a session onward, 1 point); verticalLine (line at one session, 1 point, price optional); parallelChannel (channel: points 1 and 2 draw one line, point 3 sets the parallel line, 3 points); rectangle (box between two corners, 2 points); fibRetracement (Fibonacci retracement: 100% at point 1, 0% at point 2, 2 points); priceRange (price change and bar count between two points, 2 points); text (note at a point, `text` required, 1 point); fibRetracement draws 100% at its first point and 0% at its second; parallelChannel's third point sets the second line's distance." },
+    "id": { "type": "string", "description": "Which drawing, as list or add gave it, such as d3." },
+    "points": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string", "description": "A bar's date exactly as the chart's data writes it; a time between bars of a continuous market takes the bar it falls in." },
+          "price": { "type": "number", "description": "The price." }
+        },
+        "additionalProperties": false
+      },
+      "description": "The drawing's points, in order."
+    },
+    "text": { "type": "string", "maxLength": 200, "description": "A text drawing's words, or a label by any other drawing's first point." },
+    "color": { "type": "integer", "minimum": 0, "maximum": 7, "description": "Which of the chart's drawing colors (default 0)." },
+    "locked": { "type": "boolean", "description": "update only: lock or unlock the drawing." },
+    "source": { "type": "string", "enum": ["user", "agent"], "description": "clear only: remove only the drawings the reader (user) or an agent made." }
+  },
+  "required": ["op"],
+  "additionalProperties": false
+}

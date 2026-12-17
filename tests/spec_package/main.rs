@@ -36,6 +36,10 @@ fn package_matches_the_rust_spec() {
     }
     files.push(("catalog.js", catalog_module()));
     files.push(("kline-command.schema.json", command_schema()));
+    files.push((
+        "kline-drawing-command.schema.json",
+        fin_ui::core::kline::drawing::command_schema(),
+    ));
     let bless = std::env::var_os("FIN_UI_BLESS").is_some();
     let mut stale = Vec::new();
     for (name, text) in files {
@@ -88,6 +92,59 @@ fn kline_command_schema_parses_and_names_every_indicator() {
     assert_eq!(
         schema["properties"]["op"]["enum"],
         json!(["list", "add", "update", "remove", "clear", "compute"])
+    );
+}
+
+#[test]
+fn kline_drawing_command_schema_parses_and_names_every_kind() {
+    let schema: Value = serde_json::from_str(&fin_ui::core::kline::drawing::command_schema())
+        .expect("the schema is JSON");
+    let kinds: Vec<&str> = schema["properties"]["kind"]["enum"]
+        .as_array()
+        .expect("a kind enum")
+        .iter()
+        .map(|v| v.as_str().expect("a string"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "trendLine",
+            "ray",
+            "extendedLine",
+            "horizontalLine",
+            "horizontalRay",
+            "verticalLine",
+            "parallelChannel",
+            "rectangle",
+            "fibRetracement",
+            "priceRange",
+            "text"
+        ]
+    );
+    assert_eq!(
+        schema["properties"]["op"]["enum"],
+        json!(["list", "add", "update", "remove", "clear"])
+    );
+    // Every kind the schema lists decodes as `applyKLineDrawingCommand`'s `add`, and the other operations decode too.
+    for kind in &kinds {
+        let command = json!({ "op": "add", "kind": kind, "points": [{ "date": "2026-12-01", "price": 1.0 }] });
+        from_json::<fin_ui::exports::KLineDrawingCommand>(&command)
+            .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+    }
+    for command in [
+        json!({ "op": "list" }),
+        json!({ "op": "update", "id": "d1", "text": "", "color": 2, "locked": true }),
+        json!({ "op": "remove", "id": "d1" }),
+        json!({ "op": "clear", "source": "agent" }),
+    ] {
+        from_json::<fin_ui::exports::KLineDrawingCommand>(&command)
+            .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+    }
+    assert!(
+        from_json::<fin_ui::exports::KLineDrawingCommand>(
+            &json!({ "op": "add", "kind": "pitchfork", "points": [] })
+        )
+        .is_err()
     );
 }
 

@@ -18,6 +18,7 @@ use crate::base::Locale;
 use crate::cards::data::{liquidation_bands, liquidation_size_text};
 use crate::cards::spec::{KLineMarker, LiquidationLevels, SignalSide};
 use crate::core::book::visible_bands;
+use crate::core::kline::drawing::{self, Anchor, Drawing, DrawingKind, LabelAlign, Shape};
 use crate::core::kline::{
     self, Action, Bar, Candle, ChartType, DateTickKind, Direction, Fling, Frame, GestureRecognizer,
     Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries,
@@ -205,6 +206,174 @@ impl KLinePriceScale {
     }
 }
 
+/// What a drawing is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineDrawingKind {
+    /// A segment between two points.
+    #[default]
+    TrendLine,
+    /// A line from its first point through its second, on to the right edge.
+    Ray,
+    /// A line through two points, across the whole pane.
+    ExtendedLine,
+    /// A price level across the pane.
+    HorizontalLine,
+    /// A price level from one session on to the right edge.
+    HorizontalRay,
+    /// A line down the pane at one session.
+    VerticalLine,
+    /// Two parallel lines: points one and two draw one, the third sets the other's distance.
+    ParallelChannel,
+    /// A box between two corners.
+    Rectangle,
+    /// Fibonacci retracement levels between two points: 100% at the first, 0% at the second.
+    FibRetracement,
+    /// The change in price and the number of bars between two points.
+    PriceRange,
+    /// A note at one point; `text` is what it says.
+    Text,
+}
+
+impl KLineDrawingKind {
+    pub(crate) fn core(self) -> DrawingKind {
+        match self {
+            Self::TrendLine => DrawingKind::TrendLine,
+            Self::Ray => DrawingKind::Ray,
+            Self::ExtendedLine => DrawingKind::ExtendedLine,
+            Self::HorizontalLine => DrawingKind::HorizontalLine,
+            Self::HorizontalRay => DrawingKind::HorizontalRay,
+            Self::VerticalLine => DrawingKind::VerticalLine,
+            Self::ParallelChannel => DrawingKind::ParallelChannel,
+            Self::Rectangle => DrawingKind::Rectangle,
+            Self::FibRetracement => DrawingKind::FibRetracement,
+            Self::PriceRange => DrawingKind::PriceRange,
+            Self::Text => DrawingKind::Text,
+        }
+    }
+
+    pub(crate) fn of(kind: DrawingKind) -> Self {
+        match kind {
+            DrawingKind::TrendLine => Self::TrendLine,
+            DrawingKind::Ray => Self::Ray,
+            DrawingKind::ExtendedLine => Self::ExtendedLine,
+            DrawingKind::HorizontalLine => Self::HorizontalLine,
+            DrawingKind::HorizontalRay => Self::HorizontalRay,
+            DrawingKind::VerticalLine => Self::VerticalLine,
+            DrawingKind::ParallelChannel => Self::ParallelChannel,
+            DrawingKind::Rectangle => Self::Rectangle,
+            DrawingKind::FibRetracement => Self::FibRetracement,
+            DrawingKind::PriceRange => Self::PriceRange,
+            DrawingKind::Text => Self::Text,
+        }
+    }
+}
+
+/// Who made a drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineDrawingSource {
+    /// The reader, with the drawing tools.
+    #[default]
+    User,
+    /// An agent, through `applyKLineDrawingCommand`.
+    Agent,
+}
+
+impl KLineDrawingSource {
+    pub(crate) fn core(self) -> drawing::Source {
+        match self {
+            Self::User => drawing::Source::User,
+            Self::Agent => drawing::Source::Agent,
+        }
+    }
+
+    pub(crate) fn of(source: drawing::Source) -> Self {
+        match source {
+            drawing::Source::User => Self::User,
+            drawing::Source::Agent => Self::Agent,
+        }
+    }
+}
+
+/// A drawing's point: a bar's `date` and a price.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineDrawingPoint {
+    /// The bar's date, exactly as `data` writes it.
+    pub date: String,
+    /// The price.
+    pub price: f64,
+}
+
+/// A drawing on the price pane, anchored to its bars' dates so it stays on them as the chart pans, zooms and loads
+/// more bars.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineDrawing {
+    /// Its id, unique among the chart's drawings.
+    pub id: String,
+    /// What it is.
+    pub kind: KLineDrawingKind,
+    /// Its points: one for a level, a vertical line or a note, three for a channel, two for the rest.
+    pub points: Vec<KLineDrawingPoint>,
+    /// A note's text, or a label by any other drawing's first point.
+    #[prop(skip_none)]
+    pub text: Option<String>,
+    /// Its color: an index into `drawingClasses` (default 0).
+    #[prop(skip_none)]
+    pub color: Option<f64>,
+    /// A locked drawing cannot be changed or removed until it is unlocked.
+    #[prop(skip_none)]
+    pub locked: Option<bool>,
+    /// Who made it (default `user`).
+    #[prop(skip_none)]
+    pub source: Option<KLineDrawingSource>,
+}
+
+impl KLineDrawing {
+    /// The core drawing; a color that is not a slot takes slot 0.
+    pub(crate) fn core(&self) -> Drawing {
+        Drawing {
+            id: self.id.clone(),
+            kind: self.kind.core(),
+            points: self
+                .points
+                .iter()
+                .map(|p| Anchor {
+                    date: p.date.clone(),
+                    price: p.price,
+                })
+                .collect(),
+            text: self.text.clone(),
+            color: self
+                .color
+                .filter(|c| c.fract() == 0.0 && *c >= 0.0 && *c < drawing::COLOR_SLOTS as f64)
+                .map_or(0, |c| c as usize),
+            locked: self.locked.unwrap_or(false),
+            source: self.source.unwrap_or_default().core(),
+        }
+    }
+
+    /// The prop value of `d`.
+    pub(crate) fn of(d: &Drawing) -> Self {
+        Self {
+            id: d.id.clone(),
+            kind: KLineDrawingKind::of(d.kind),
+            points: d
+                .points
+                .iter()
+                .map(|a| KLineDrawingPoint {
+                    date: a.date.clone(),
+                    price: a.price,
+                })
+                .collect(),
+            text: d.text.clone(),
+            color: Some(d.color as f64),
+            locked: Some(d.locked),
+            source: Some(KLineDrawingSource::of(d.source)),
+        }
+    }
+}
+
 /// How a sub-pane draws its field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
 pub enum KLinePaneKind {
@@ -301,6 +470,15 @@ pub struct KLineProps {
     /// `tag_class`, when there is room. A marker whose date has no bar, or whose bar is off screen, draws nothing.
     #[prop(default)]
     pub markers: Prop<Vec<KLineMarker>>,
+    /// Drawings on the price pane: trend lines, levels, channels, boxes, Fibonacci retracements, price ranges and
+    /// notes. `applyKLineDrawingCommand` changes this list for an agent. A drawing whose dates match no bar draws
+    /// nothing.
+    #[prop(default)]
+    pub drawings: Prop<Vec<KLineDrawing>>,
+    /// The classes of the drawings' colors, by their `color`: a stroke, a fill and a text color each, such as
+    /// `stroke-chart-2 fill-chart-2 text-chart-2`. Fills are drawn faint. Up to eight are used.
+    #[prop(default)]
+    pub drawing_classes: Prop<Vec<SharedString>>,
     /// The classes of the event markers and their labels: a fill and a text color, such as
     /// `fill-chart-3 text-chart-3`.
     pub marker_class: Prop<Option<SharedString>>,
@@ -622,6 +800,34 @@ pub(crate) fn kline_view(
         })
     });
     let placed = place_markers(frame, on_bars, ctx);
+    let sketches = computed(move || {
+        let drawings: Vec<Drawing> = props
+            .drawings
+            .with(|d| d.iter().map(KLineDrawing::core).collect());
+        if drawings.is_empty() {
+            return Vec::new();
+        }
+        let session = match session.get() {
+            KLineSession::Trading => Session::TradingDay,
+            KLineSession::Continuous => Session::Continuous,
+        };
+        let viewport = ctx.viewport.get();
+        bars.with(|bars| {
+            let dates: Vec<&str> = bars.iter().map(|b| b.date.as_str()).collect();
+            frame.with(|f| {
+                drawing::geometry(
+                    &drawings,
+                    &drawing::Placement {
+                        dates: &dates,
+                        session,
+                        viewport: &viewport,
+                        pane: f.main.rect,
+                        scale: &f.main.scale,
+                    },
+                )
+            })
+        })
+    });
     let spots = tag_spots(frame, position, hovered, session);
     let series_class = move |i: usize| move || classes.with(|c| c.get(i).cloned());
 
@@ -675,6 +881,15 @@ pub(crate) fn kline_view(
             props.label_class,
             props.tag_class,
         ))
+        .children(
+            (0..drawing::COLOR_SLOTS)
+                .map(|slot| {
+                    let class = move || props.drawing_classes.with(|c| c.get(slot).cloned());
+                    drawing_layer(class, sketches, slot)
+                })
+                .collect::<Vec<_>>(),
+        )
+        .child(drawing_labels(sketches, props.drawing_classes))
         .child(crosshair_layer(props.crosshair_class, frame, position))
         .child(labels(frame, spots, props.label_class, session))
         .child(legend(
@@ -1077,6 +1292,109 @@ where
             .absolute()
             .inset_0(),
         )
+}
+
+/// The dash of a drawing's guide lines.
+const DASH: [Points; 2] = [Points(4.0), Points(3.0)];
+
+/// The drawings of color `slot`: their lines, and their fills drawn faint, clipped to the price pane.
+fn drawing_layer<C>(
+    class: C,
+    sketches: Memo<Vec<drawing::DrawingGeometry>>,
+    slot: usize,
+) -> impl IntoElement
+where
+    C: IntoReactive<Option<SharedString>> + 'static,
+{
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .app_class(class)
+        .child(
+            canvas(move || {
+                let p = Painter::new()
+                    .fill_style_from_view(SvgPaint::CurrentColor)
+                    .stroke_style_from_view(SvgPaint::CurrentColor)
+                    .line_width(px(1.25));
+                sketches.with(|all| {
+                    all.iter()
+                        .filter(|g| g.color == slot)
+                        .flat_map(|g| &g.shapes)
+                        .fold(p, |p, shape| match shape {
+                            Shape::Fill { points } => {
+                                let Some((first, rest)) = points.split_first() else {
+                                    return p;
+                                };
+                                rest.iter()
+                                    .fold(
+                                        p.global_alpha(0.12)
+                                            .begin_path()
+                                            .move_to(px(first.x), px(first.y)),
+                                        |p, q| p.line_to(px(q.x), px(q.y)),
+                                    )
+                                    .close_path()
+                                    .fill()
+                                    .global_alpha(1.0)
+                            }
+                            Shape::Line { from, to, dashed } => p
+                                .line_dash(if *dashed { &DASH[..] } else { &[] })
+                                .begin_path()
+                                .move_to(px(from.x), px(from.y))
+                                .line_to(px(to.x), px(to.y))
+                                .stroke(),
+                            Shape::Label { .. } => p,
+                        })
+                })
+            })
+            .absolute()
+            .inset_0(),
+        )
+}
+
+/// The drawings' labels: notes, levels and ranges, in their colors' classes.
+fn drawing_labels(
+    sketches: Memo<Vec<drawing::DrawingGeometry>>,
+    classes: Prop<Vec<SharedString>>,
+) -> impl IntoElement {
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .child(dynamic(move || {
+            sketches.with(|all| {
+                all.iter()
+                    .flat_map(|g| g.shapes.iter().map(move |s| (g.color, s)))
+                    .filter_map(|(slot, shape)| {
+                        let Shape::Label {
+                            at,
+                            text: words,
+                            align,
+                        } = shape
+                        else {
+                            return None;
+                        };
+                        let width = text_width(words);
+                        let left = match align {
+                            LabelAlign::Left => at.x + 2.0,
+                            LabelAlign::Right => at.x - width - 2.0,
+                            LabelAlign::Center => at.x - width / 2.0,
+                        };
+                        let class = classes.with(|c| c.get(slot).cloned());
+                        Some(
+                            text(SharedString::from(words.clone()))
+                                .absolute()
+                                .left(px(left))
+                                .top(px(at.y - 16.0))
+                                .text_xs()
+                                .tabular_nums()
+                                .whitespace_nowrap()
+                                .app_class(class),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+        }))
 }
 
 /// A liquidation band across the price pane: its top and bottom in points, its weight and its estimated size.

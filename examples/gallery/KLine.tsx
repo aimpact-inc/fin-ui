@@ -19,6 +19,27 @@ const TICKS_PER_BAR = 8;
 const CHART_TYPES = ["candle", "hollowCandle", "ohlc", "line", "area", "heikinAshi"] as const;
 const PRICE_SCALES = ["linear", "log", "percent"] as const;
 
+/** A trend line under the latest lows, a Fibonacci retracement of the last swing and a note: what an agent might draw. */
+function demoDrawings(rows: readonly Row[]) {
+  const n = rows.length;
+  if (n < 40) return [];
+  const a = rows[n - 40]!;
+  const b = rows[n - 8]!;
+  const swing = rows.slice(n - 40);
+  const high = swing.reduce((m, r) => ((r.high ?? r.close) > (m.high ?? m.close) ? r : m));
+  const low = swing.reduce((m, r) => ((r.low ?? r.close) < (m.low ?? m.close) ? r : m));
+  return [
+    { id: "d1", kind: "trendLine" as const, points: [{ date: a.date, price: a.low ?? a.close }, { date: b.date, price: b.low ?? b.close }] },
+    {
+      id: "d2",
+      kind: "fibRetracement" as const,
+      points: [{ date: high.date, price: high.high ?? high.close }, { date: low.date, price: low.low ?? low.close }],
+      color: 1,
+    },
+    { id: "d3", kind: "text" as const, points: [{ date: b.date, price: b.high ?? b.close }], text: "Agent note", color: 1 },
+  ];
+}
+
 /** The weekday after `date` (`YYYY-MM-DD`), for the demo's made-up sessions. */
 function nextSession(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
@@ -34,6 +55,7 @@ mount(() => {
   const live = signal(true);
   const chartType = signal(0);
   const priceScale = signal(0);
+  const drawings = demoDrawings(bars);
   let ticks = 0;
 
   setInterval(() => {
@@ -92,6 +114,8 @@ mount(() => {
         downClass="fill-price-down stroke-price-down"
         flatClass="fill-muted-foreground stroke-muted-foreground"
         lineClass="fill-chart-1 stroke-chart-1"
+        drawings={drawings}
+        drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
         seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
         gridClass="stroke-border"
         crosshairClass="stroke-muted-foreground"

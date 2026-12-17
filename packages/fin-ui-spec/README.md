@@ -23,6 +23,9 @@ or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dep
   `subjectCodeExemption` are the finance inputs of the Host's number comparator.
 - `kline-command.schema.json`: the JSON Schema of the K-line chart's indicator command (`{ op, name?, params?, last? }`),
   to register as an agent's tool. fin-ui's `applyKLineCommand` runs it.
+- `kline-drawing-command.schema.json`: the JSON Schema of the K-line chart's drawing command
+  (`{ op, kind?, id?, points?, text?, color?, locked?, source? }`), to register as an agent's tool. fin-ui's
+  `applyKLineDrawingCommand` runs it.
 
 ```js
 import { validateSnapshot } from '@aimpact-inc/fin-ui-spec';
@@ -31,6 +34,6 @@ const result = validateSnapshot('metric_compare', snapshot);
 if (!result.ok) console.error(result.issues);
 ```
 
-`contract.js`, `contract.d.ts`, `schema.json` and `kline-command.schema.json` are generated from fin-ui's Rust (`src/cards/spec`, `src/core/kline/command.rs`); edit the
+`contract.js`, `contract.d.ts`, `schema.json`, `kline-command.schema.json` and `kline-drawing-command.schema.json` are generated from fin-ui's Rust (`src/cards/spec`, `src/core/kline/command.rs`, `src/core/kline/drawing.rs`); edit the
 Rust and run `FIN_UI_BLESS=1 cargo test --test spec_package` from the repository root. `npm test` runs the validator
 tests with Node; `npm run check` type-checks the declarations with Deno.

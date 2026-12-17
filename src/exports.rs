@@ -16,9 +16,13 @@ use crate::cards::labels::{
 };
 use crate::cards::print::{self, ChartSvgOptions};
 use crate::cards::spec::*;
-use crate::charts::kline::{KLineIndicatorSpec, KLineStudy, bars_of};
+use crate::charts::kline::{
+    KLineDrawing, KLineDrawingKind, KLineDrawingSource, KLineIndicatorSpec, KLineStudy, bars_of,
+};
 use crate::core::format::{self, AmountUnit, Comparison, Delta, Direction, Figure, Measure};
+use crate::core::kline::Session;
 use crate::core::kline::command::{self as kline_command, Command, ErrorCode, StudyPane};
+use crate::core::kline::drawing::{self as kline_drawing, DrawingErrorCode};
 
 fn expect_object(value: JsIn<'_>) -> Result<(), PropError> {
     if value.kind() != JsKind::Object {
@@ -1195,6 +1199,25 @@ impl FinanceExports {
     pub fn k_line_command_schema() -> String {
         kline_command::command_schema()
     }
+
+    /// Applies a drawing command to a K-line chart's `drawings` list over its `data` rows, the same rows the chart
+    /// draws, and marks what it adds as an agent's. The result holds the new list to hand back to the chart, the new
+    /// drawing's id for `add`, and every drawing's readings for `list`. A command that fails does not throw: `ok` is
+    /// false, `error` says why and `drawings` is the list unchanged. This is the call an agent's drawing tool makes;
+    /// `kLineDrawingCommandSchema` is that tool's input schema.
+    pub fn apply_k_line_drawing_command(
+        drawings: Vec<KLineDrawing>,
+        command: KLineDrawingCommandArg,
+        data: Rows,
+    ) -> KLineDrawingCommandResult {
+        apply_kline_drawing_command(&drawings, command.0, &data)
+    }
+
+    /// The JSON schema of `applyKLineDrawingCommand`'s command object, for an agent's tool definition: the
+    /// operations, the drawing kinds with the points each takes, and the fields.
+    pub fn k_line_drawing_command_schema() -> String {
+        kline_drawing::command_schema()
+    }
 }
 
 /// A command to `applyKLineCommand`: change the indicators a K-line chart shows, or read their values.
@@ -1614,5 +1637,333 @@ impl ChartSvgOptionsInput {
             }
         }
         Ok(options)
+    }
+}
+
+/// A point of a drawing command: a bar's `date` and a price. A horizontal line needs only the price and a vertical
+/// line only the date.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineDrawingPointInput {
+    /// The bar's date, exactly as `data` writes it.
+    #[prop(skip_none)]
+    pub date: Option<String>,
+    /// The price.
+    #[prop(skip_none)]
+    pub price: Option<f64>,
+}
+
+impl KLineDrawingPointInput {
+    fn core(self) -> kline_drawing::PointInput {
+        kline_drawing::PointInput {
+            date: self.date,
+            price: self.price,
+        }
+    }
+}
+
+/// A command to `applyKLineDrawingCommand`: change the drawings on a K-line chart's price pane, or read them.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+#[prop(tag = "op", exact)]
+pub enum KLineDrawingCommand {
+    /// Changes nothing; the result carries every drawing's readings and the kinds.
+    List,
+    /// Draws `kind` at `points`; the result carries the new drawing's id.
+    Add {
+        /// What to draw.
+        kind: KLineDrawingKind,
+        /// Its points.
+        points: Vec<KLineDrawingPointInput>,
+        /// A note's text, or a label by the drawing's first point.
+        #[prop(skip_none)]
+        text: Option<String>,
+        /// Its color: an index into the chart's `drawingClasses` (default 0).
+        #[prop(skip_none)]
+        color: Option<f64>,
+    },
+    /// Changes drawing `id`: each part given replaces the old one.
+    Update {
+        /// Which drawing.
+        id: String,
+        /// New points.
+        #[prop(skip_none)]
+        points: Option<Vec<KLineDrawingPointInput>>,
+        /// New text; an empty string removes the label.
+        #[prop(skip_none)]
+        text: Option<String>,
+        /// New color.
+        #[prop(skip_none)]
+        color: Option<f64>,
+        /// Locks or unlocks it; a locked drawing changes only in the update that unlocks it.
+        #[prop(skip_none)]
+        locked: Option<bool>,
+    },
+    /// Removes drawing `id`, which must not be locked.
+    Remove {
+        /// Which drawing.
+        id: String,
+    },
+    /// Removes every unlocked drawing, or only those `source` made.
+    Clear {
+        /// Whose drawings; every one when left out.
+        #[prop(skip_none)]
+        source: Option<KLineDrawingSource>,
+    },
+}
+
+impl KLineDrawingCommand {
+    fn into_core(self) -> Result<kline_drawing::DrawingCommand, kline_drawing::DrawingError> {
+        let color = |c: Option<f64>| match c {
+            None => Ok(None),
+            Some(c) if c.is_finite() && c >= 0.0 && c.fract() == 0.0 => Ok(Some(c as usize)),
+            Some(c) => Err(kline_drawing::DrawingError {
+                code: DrawingErrorCode::BadColor,
+                message: format!(
+                    "`color` must be a whole number from 0 to {}, got {c}",
+                    kline_drawing::COLOR_SLOTS - 1
+                ),
+            }),
+        };
+        let points = |p: Vec<KLineDrawingPointInput>| {
+            p.into_iter()
+                .map(KLineDrawingPointInput::core)
+                .collect::<Vec<_>>()
+        };
+        Ok(match self {
+            Self::List => kline_drawing::DrawingCommand::List,
+            Self::Add {
+                kind,
+                points: p,
+                text,
+                color: c,
+            } => kline_drawing::DrawingCommand::Add {
+                kind: kind.core(),
+                points: points(p),
+                text,
+                color: color(c)?,
+            },
+            Self::Update {
+                id,
+                points: p,
+                text,
+                color: c,
+                locked,
+            } => kline_drawing::DrawingCommand::Update {
+                id,
+                points: p.map(points),
+                text,
+                color: color(c)?,
+                locked,
+            },
+            Self::Remove { id } => kline_drawing::DrawingCommand::Remove { id },
+            Self::Clear { source } => kline_drawing::DrawingCommand::Clear {
+                source: source.map(KLineDrawingSource::core),
+            },
+        })
+    }
+}
+
+/// `applyKLineDrawingCommand`'s command as given: a command object that does not parse becomes a `badCommand`
+/// result rather than a thrown error, so that an agent reads what it got wrong.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KLineDrawingCommandArg(Result<KLineDrawingCommand, String>);
+
+impl JsValue for KLineDrawingCommandArg {
+    fn ts_type(types: &mut TsTypes) -> String {
+        KLineDrawingCommand::ts_type(types)
+    }
+
+    fn from_js(value: JsIn<'_>) -> Result<Self, PropError> {
+        Ok(Self(
+            KLineDrawingCommand::from_js(value).map_err(|error| error.0),
+        ))
+    }
+
+    fn to_js<'a>(&self, host: &'a dyn JsHost) -> Result<JsOwned<'a>, PropError> {
+        match &self.0 {
+            Ok(command) => command.to_js(host),
+            Err(error) => Err(PropError(error.clone())),
+        }
+    }
+}
+
+/// Why a drawing command failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
+pub enum KLineDrawingErrorCode {
+    /// The command object is not one the chart knows, names a kind the chart does not know, or is missing a field.
+    #[default]
+    BadCommand,
+    /// The points are the wrong number for the kind, or one is missing its date or price.
+    BadPoints,
+    /// A point's date matches no bar.
+    NoBar,
+    /// There are no bars to place the drawing on.
+    NoBars,
+    /// No drawing has that id.
+    NotFound,
+    /// The drawing is locked.
+    Locked,
+    /// The text is empty or too long.
+    BadText,
+    /// The color is not one of the chart's drawing colors.
+    BadColor,
+    /// The chart already holds as many drawings as it can.
+    TooMany,
+}
+
+impl From<DrawingErrorCode> for KLineDrawingErrorCode {
+    fn from(code: DrawingErrorCode) -> Self {
+        match code {
+            DrawingErrorCode::BadCommand => Self::BadCommand,
+            DrawingErrorCode::BadPoints => Self::BadPoints,
+            DrawingErrorCode::NoBar => Self::NoBar,
+            DrawingErrorCode::NoBars => Self::NoBars,
+            DrawingErrorCode::NotFound => Self::NotFound,
+            DrawingErrorCode::Locked => Self::Locked,
+            DrawingErrorCode::BadText => Self::BadText,
+            DrawingErrorCode::BadColor => Self::BadColor,
+            DrawingErrorCode::TooMany => Self::TooMany,
+        }
+    }
+}
+
+/// A failed drawing command.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineDrawingCommandError {
+    /// Why it failed.
+    pub code: KLineDrawingErrorCode,
+    /// What went wrong, for a person or a model to read.
+    pub message: String,
+}
+
+/// One value a drawing reads off the chart.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineDrawingReading {
+    /// What it is, such as `atLast`, `top`, `changePercent` or a Fibonacci level such as `0.618`.
+    pub label: String,
+    /// Its value.
+    pub value: f64,
+}
+
+/// What one drawing reads off the chart, from `applyKLineDrawingCommand`'s `list`.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineDrawingReadings {
+    /// Which drawing.
+    pub id: String,
+    /// Its values: where a line reaches the last bar, a box's top and bottom, a range's change, a level's price.
+    pub values: Vec<KLineDrawingReading>,
+}
+
+/// A kind of drawing and the points it takes, from `applyKLineDrawingCommand`'s `list`.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineDrawingKindInfo {
+    /// The kind.
+    pub kind: KLineDrawingKind,
+    /// What it draws, in a few words.
+    pub title: String,
+    /// How many points it takes.
+    pub points: f64,
+}
+
+/// What `applyKLineDrawingCommand` gives back.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineDrawingCommandResult {
+    /// Whether the command applied.
+    pub ok: bool,
+    /// The chart's drawings after the command, with their points on their bars' dates; unchanged when the command
+    /// failed.
+    pub drawings: Vec<KLineDrawing>,
+    /// The new drawing's id, for `add`.
+    #[prop(skip_none)]
+    pub id: Option<String>,
+    /// Every drawing's readings, for `list`.
+    #[prop(skip_none)]
+    pub readings: Option<Vec<KLineDrawingReadings>>,
+    /// Every kind of drawing, for `list`.
+    #[prop(skip_none)]
+    pub kinds: Option<Vec<KLineDrawingKindInfo>>,
+    /// Why the command failed.
+    #[prop(skip_none)]
+    pub error: Option<KLineDrawingCommandError>,
+}
+
+fn apply_kline_drawing_command(
+    drawings: &[KLineDrawing],
+    command: Result<KLineDrawingCommand, String>,
+    data: &Rows,
+) -> KLineDrawingCommandResult {
+    let fail = |error: kline_drawing::DrawingError| KLineDrawingCommandResult {
+        ok: false,
+        drawings: drawings.to_vec(),
+        error: Some(KLineDrawingCommandError {
+            code: error.code.into(),
+            message: error.message,
+        }),
+        ..KLineDrawingCommandResult::default()
+    };
+    let command = match command {
+        Ok(command) => command,
+        Err(message) => {
+            return fail(kline_drawing::DrawingError {
+                code: DrawingErrorCode::BadCommand,
+                message: format!("{message}. See kLineDrawingCommandSchema()"),
+            });
+        }
+    };
+    let listing = matches!(command, KLineDrawingCommand::List);
+    let command = match command.into_core() {
+        Ok(command) => command,
+        Err(error) => return fail(error),
+    };
+    let bars = bars_of(data);
+    // A continuous market's dates are UTC timestamps; a trading day's are plain dates.
+    let session = if bars.iter().any(|b| b.date.contains('T')) {
+        Session::Continuous
+    } else {
+        Session::TradingDay
+    };
+    let current: Vec<_> = drawings.iter().map(KLineDrawing::core).collect();
+    let applied = match kline_drawing::apply(
+        &current,
+        command,
+        &bars,
+        session,
+        kline_drawing::Source::Agent,
+    ) {
+        Ok(applied) => applied,
+        Err(error) => return fail(error),
+    };
+    KLineDrawingCommandResult {
+        ok: true,
+        drawings: applied.drawings.iter().map(KLineDrawing::of).collect(),
+        id: applied.id,
+        readings: listing.then(|| {
+            applied
+                .readings
+                .into_iter()
+                .map(|r| KLineDrawingReadings {
+                    id: r.id,
+                    values: r
+                        .values
+                        .into_iter()
+                        .map(|v| KLineDrawingReading {
+                            label: v.label,
+                            value: v.value,
+                        })
+                        .collect(),
+                })
+                .collect()
+        }),
+        kinds: listing.then(|| {
+            kline_drawing::DrawingKind::ALL
+                .into_iter()
+                .map(|k| KLineDrawingKindInfo {
+                    kind: KLineDrawingKind::of(k),
+                    title: k.title().to_owned(),
+                    points: k.points() as f64,
+                })
+                .collect()
+        }),
+        error: None,
     }
 }

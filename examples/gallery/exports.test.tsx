@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import {
   applyKLineCommand,
+  applyKLineDrawingCommand,
   chartPalette,
   countText,
   currencyText,
@@ -13,6 +14,7 @@ import {
   formatFigure,
   formatPercentChange,
   kLineCommandSchema,
+  kLineDrawingCommandSchema,
   metricFigure,
   percentText,
   periodText,
@@ -254,4 +256,55 @@ test("applyKLineCommand changes the indicator list and reads values for an agent
 
   const schema = JSON.parse(kLineCommandSchema());
   expect(schema.required).toEqual(["op"]);
+});
+
+test("applyKLineDrawingCommand draws on the chart for an agent and reads the drawings back", () => {
+  const data = Array.from({ length: 30 }, (_, i) => ({
+    date: `2026-11-${String(i + 1).padStart(2, "0")}`,
+    open: 100 + i,
+    high: 101 + i,
+    low: 99 + i,
+    close: 100.5 + i,
+  }));
+
+  const ray = applyKLineDrawingCommand(
+    [],
+    { op: "add", kind: "ray", points: [{ date: "2026-11-01", price: 100 }, { date: "2026-11-11", price: 110 }] },
+    data,
+  );
+  expect(ray.ok).toBe(true);
+  expect(ray.id).toBe("d1");
+  expect(ray.drawings[0]).toEqual({
+    id: "d1",
+    kind: "ray",
+    points: [{ date: "2026-11-01", price: 100 }, { date: "2026-11-11", price: 110 }],
+    color: 0,
+    locked: false,
+    source: "agent",
+  });
+
+  const level = applyKLineDrawingCommand(ray.drawings, { op: "add", kind: "horizontalLine", points: [{ price: 120 }], text: "Resistance", color: 1 }, data);
+  expect(level.id).toBe("d2");
+
+  // The ray rises 1 a bar, so it reaches the 30th bar at 129.
+  const list = applyKLineDrawingCommand(level.drawings, { op: "list" }, data);
+  expect(list.readings).toEqual([
+    { id: "d1", values: [{ label: "atLast", value: 129 }] },
+    { id: "d2", values: [{ label: "price", value: 120 }] },
+  ]);
+  expect(list.kinds?.length).toBe(11);
+
+  const locked = applyKLineDrawingCommand(level.drawings, { op: "update", id: "d2", locked: true }, data);
+  const refused = applyKLineDrawingCommand(locked.drawings, { op: "remove", id: "d2" }, data);
+  expect(refused.error?.code).toBe("locked");
+  const cleared = applyKLineDrawingCommand(locked.drawings, { op: "clear" }, data);
+  expect(cleared.drawings.map((d: { id: string }) => d.id)).toEqual(["d2"]);
+
+  const missing = applyKLineDrawingCommand([], { op: "add", kind: "trendLine", points: [{ date: "2026-12-25", price: 1 }, { date: "2026-11-02", price: 2 }] }, data);
+  expect(missing.error?.code).toBe("noBar");
+  const unknown = applyKLineDrawingCommand([], { op: "add", kind: "pitchfork", points: [] } as never, data);
+  expect(unknown.error?.code).toBe("badCommand");
+
+  const schema = JSON.parse(kLineDrawingCommandSchema());
+  expect(schema.properties.kind.enum).toContain("fibRetracement");
 });
