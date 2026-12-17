@@ -1,4 +1,5 @@
-import { Button, mount, platform, safeArea, signal, Text, View } from "nsh";
+import { mount, platform, safeArea, signal, Text, View } from "nsh";
+import { Button } from "nsh/base";
 import { KLine } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import "./palette";

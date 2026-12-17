@@ -21,6 +21,8 @@ test("KLine retains the zoomed window through a landscape round trip", async () 
   const app = await open("./KLine.tsx", { platform: "macos", width: 390, height: 844 });
   const dates = () => app.texts().filter((s) => /^(\d{4}-)?\d{2}-\d{2}$|^\d{4}-\d{2}$/.test(s));
   const initial = dates();
+  // The first stop is the live/pause button above the chart.
+  await app.keyboard.press("tab");
   await app.keyboard.press("tab");
   await app.keyboard.press("=");
   await app.keyboard.press("=");
