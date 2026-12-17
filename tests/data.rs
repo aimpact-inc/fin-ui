@@ -2244,6 +2244,7 @@ fn the_next_token_unlock_is_a_lockup_marker_with_the_days_total() {
             date: "2026-12-16".into(),
             event: Some(EventType::Lockup),
             signal: None,
+            risk: None,
             label: Some("Unlock 92.65M ARB".into()),
         }
     );

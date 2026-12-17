@@ -19,8 +19,8 @@ pub struct KLineToolbarProps {
     /// buttons.
     #[prop(default)]
     pub periods: Prop<Vec<SharedString>>,
-    /// The chart's settings, as the app keeps them: the period, chart type, price scale, volume pane and indicators
-    /// the menus show checked.
+    /// The chart's settings, as the app keeps them: the period, chart type, price scale, volume pane, high and low
+    /// labels and indicators the menus show checked.
     #[prop(default)]
     pub settings: Prop<KLineSettings>,
     /// The drawing tool on, the one `KLine`'s `drawingTool` has; none when the pointer pans.
@@ -33,7 +33,7 @@ pub struct KLineToolbarProps {
 /// What the toolbar tells the app.
 #[derive(Debug, Clone, PartialEq, Event)]
 pub enum KLineToolbarEvent {
-    /// The reader changed a setting (a period, the chart type, the scale, the volume pane, an indicator) or reset
+    /// The reader changed a setting (a period, the chart type, the scale, the volume pane, the high and low labels, an indicator) or reset
     /// them: the whole new settings, to keep and hand back as `settings`.
     #[args(settings)]
     SettingsChange(KLineSettings),
@@ -318,6 +318,12 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
             move || settings.get().volume,
             false,
             move || change(&|s| s.volume = !s.volume),
+        ))
+        .child(check_item(
+            move || tr(locale.get(), "High and low", "最高最低价", "最高最低價").into(),
+            move || settings.get().extremes,
+            false,
+            move || change(&|s| s.extremes = !s.extremes),
         ));
 
     let indicator_menu = menu()

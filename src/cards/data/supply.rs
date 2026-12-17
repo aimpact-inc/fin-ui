@@ -189,6 +189,7 @@ pub fn unlock_marker(
         date: day.clone(),
         event: Some(EventType::Lockup),
         signal: None,
+        risk: None,
         label: Some(
             format!(
                 "{} {} {}",

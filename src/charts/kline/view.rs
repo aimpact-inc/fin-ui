@@ -33,7 +33,7 @@ impl KLinePriceScale {
 }
 
 /// What a K-line workbench keeps of its chart between visits: hand it to `KLine` (`chartType`, `priceScale`,
-/// `volume`, `indicators`) and keep it, such as in local storage. `restoreKLineSettings` reads a saved copy back.
+/// `volume`, `extremes`, `indicators`) and keep it, such as in local storage. `restoreKLineSettings` reads a saved copy back.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct KLineSettings {
     /// How the price pane draws the sessions (candlesticks by default).
@@ -45,6 +45,9 @@ pub struct KLineSettings {
     /// Whether the volume pane shows (default true).
     #[prop(default = true)]
     pub volume: bool,
+    /// Whether the highest and lowest prices on screen are labeled (default true).
+    #[prop(default = true)]
+    pub extremes: bool,
     /// The bar period, one of the app's periods; left out for the app's first.
     #[prop(skip_none)]
     pub period: Option<String>,
@@ -65,6 +68,7 @@ impl KLineSettings {
             chart_type: self.chart_type.core(),
             price_scale: self.price_scale.core(),
             volume: self.volume,
+            extremes: self.extremes,
             period: self.period.clone(),
             studies: match &self.indicators {
                 Some(list) => list
@@ -81,6 +85,7 @@ impl KLineSettings {
             chart_type: KLineChartType::of(settings.chart_type),
             price_scale: KLinePriceScale::of(settings.price_scale),
             volume: settings.volume,
+            extremes: settings.extremes,
             period: settings.period.clone(),
             indicators: Some(
                 settings
@@ -122,7 +127,12 @@ pub enum KLineViewCommand {
         /// Whether it shows.
         volume: bool,
     },
-    /// Takes back the default chart type, scale, volume pane and indicators; the period stays.
+    /// Labels the highest and lowest prices on screen, or stops.
+    SetExtremes {
+        /// Whether they are labeled.
+        extremes: bool,
+    },
+    /// Takes back the default chart type, scale, volume pane, labels and indicators; the period stays.
     Reset,
 }
 
@@ -134,6 +144,7 @@ impl KLineViewCommand {
             Self::SetPriceScale { price_scale } => ViewCommand::SetPriceScale(price_scale.core()),
             Self::SetPeriod { period } => ViewCommand::SetPeriod(period),
             Self::SetVolume { volume } => ViewCommand::SetVolume(volume),
+            Self::SetExtremes { extremes } => ViewCommand::SetExtremes(extremes),
             Self::Reset => ViewCommand::Reset,
         }
     }
@@ -258,6 +269,7 @@ pub(crate) fn restore_settings(saved: &JsonValue, periods: &[String]) -> KLineSe
         chart_type: text("chartType"),
         price_scale: text("priceScale"),
         volume: saved.get("volume").and_then(JsonValue::as_bool),
+        extremes: saved.get("extremes").and_then(JsonValue::as_bool),
         period: text("period"),
         studies: saved
             .get("indicators")

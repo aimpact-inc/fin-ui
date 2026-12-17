@@ -49,7 +49,7 @@ pub use layout::{
     Rect, SeriesKind, SeriesPane, SeriesStyle, Sign, Size, SubPaneFamily, ValueTick, VolumeBar,
     VolumePane, layout, readout,
 };
-pub use markers::marker_bar;
+pub use markers::{Extremes, cutoff_bar, marker_bar, window_extremes};
 pub use scale::{Scale, ScaleMode, nice_ticks, target_ticks};
 pub use update::SeriesChange;
 pub use viewport::{Fling, Viewport};

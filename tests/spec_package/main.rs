@@ -164,6 +164,7 @@ fn kline_view_command_schema_parses_and_decodes_every_op() {
             "setPriceScale",
             "setPeriod",
             "setVolume",
+            "setExtremes",
             "reset"
         ])
     );
@@ -187,6 +188,7 @@ fn kline_view_command_schema_parses_and_decodes_every_op() {
         json!({ "op": "get" }),
         json!({ "op": "setPeriod", "period": "1D" }),
         json!({ "op": "setVolume", "volume": false }),
+        json!({ "op": "setExtremes", "extremes": false }),
         json!({ "op": "reset" }),
     ] {
         from_json::<fin_ui::KLineViewCommand>(&command)

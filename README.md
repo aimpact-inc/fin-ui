@@ -236,18 +236,25 @@ it; a locked drawing selects but does not move. Each change arrives as `onDrawin
 and pass back as `drawings`, so the reader's and the agent's drawings are one list.
 
 `KLineToolbar` is the workbench's toolbar: a button for each of the app's `periods`, and menus for the chart type and
-price scale with the volume pane, the indicators by pane, the drawing tools by group, and More (clear the drawings, reset
-the chart). It keeps no state. The app holds `settings` (`{ chartType, priceScale, volume, period?, indicators? }`) and
+price scale with the volume pane and the high and low labels, the indicators by pane, the drawing tools by group, and More (clear the drawings, reset
+the chart). It keeps no state. The app holds `settings` (`{ chartType, priceScale, volume, extremes, period?, indicators? }`) and
 `drawingTool`, passes them to `KLine` and back to the toolbar, and changes them from `onSettingsChange`,
 `onPeriodChange` (load that period's bars), `onDrawingToolChange` and `onClearDrawings`. An agent changes the same
 settings with `applyKLineViewCommand(settings, command, periods)`: `get`, `setChartType`, `setPriceScale`,
-`setPeriod` (one of `periods`, or `unknownPeriod`), `setVolume` and `reset`, which keeps the period. It never throws:
+`setPeriod` (one of `periods`, or `unknownPeriod`), `setVolume`, `setExtremes` and `reset`, which keeps the period. It never throws:
 the result is `{ ok, settings, periods?, error? }`. `kLineViewCommandSchema()` returns its JSON schema;
 `@aimpact-inc/fin-ui-spec` ships it as `kline-view-command.schema.json`. To keep the settings between visits, save
 them as JSON in the app's storage and read them back with `restoreKLineSettings(saved, periods)`: each field is checked
 on its own, so a chart type, period or indicator the chart no longer accepts takes its default, is listed in `dropped`,
 and the rest are kept. `examples/gallery/Workbench.tsx` puts the toolbar, the chart and an agent's three commands
 together.
+
+Three marks help the reader place the bars. A `markers` entry with `risk: true` is a risk note (a trading halt, a
+warning flag), a square under the bar's low in `riskClass`, a neutral color. `extremes` labels the highest high and the
+lowest low on screen beside their wicks, with a dashed level across the price pane on a chart at least 480 points
+wide; it follows the settings' `extremes`, which the toolbar and `setExtremes` turn on and off. `adjustmentCutoff` takes
+the date the price adjustment stops at and draws a dashed line between the bar before it and the bar on or after it,
+labeled `Adj. cutoff`. The levels, the line and their labels take `referenceClass`.
 
 ## Static projection
 
