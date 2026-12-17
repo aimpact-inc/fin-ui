@@ -74,7 +74,12 @@ fn kline_command_schema_parses_and_names_every_indicator() {
         .iter()
         .map(|v| v.as_str().expect("a string"))
         .collect();
-    assert_eq!(names, ["ma", "ema", "boll", "macd", "rsi", "kdj", "vol"]);
+    assert_eq!(
+        names,
+        [
+            "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj", "vol"
+        ]
+    );
     // Every operation the schema lists, with every name it lists, decodes as `applyKLineCommand`'s command.
     for op in schema["properties"]["op"]["enum"]
         .as_array()
@@ -90,7 +95,8 @@ fn kline_command_schema_parses_and_names_every_indicator() {
         }
     }
     assert!(
-        from_json::<fin_ui::exports::KLineCommand>(&json!({ "op": "add", "name": "sar" })).is_err()
+        from_json::<fin_ui::exports::KLineCommand>(&json!({ "op": "add", "name": "zigzag" }))
+            .is_err()
     );
     assert_eq!(schema["required"], json!(["op"]));
     assert_eq!(

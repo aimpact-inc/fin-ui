@@ -348,6 +348,9 @@ fn draw_price(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64) {
     }
 }
 
+/// The radius of a dot series' dots (`SAR`), as on screen.
+const DOT_RADIUS: f64 = 1.75;
+
 /// Line `i` of the overlay, the indicator panes and the volume average takes series color `i`, as on screen.
 fn draw_lines(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64) {
     let lines = frame
@@ -369,7 +372,11 @@ fn draw_lines(doc: &mut Doc<'_>, frame: &Frame, ink: &Ink, top: f64) {
     for (i, line) in lines {
         for segment in &line.segments {
             let points: Vec<(f64, f64)> = segment.iter().map(|p| (f(p.x), top + f(p.y))).collect();
-            doc.polyline(&points, ink.series(i), 1.25, false);
+            if line.kind.is_dots() {
+                doc.dots(&points, ink.series(i), DOT_RADIUS);
+            } else {
+                doc.polyline(&points, ink.series(i), 1.25, false);
+            }
         }
     }
 }

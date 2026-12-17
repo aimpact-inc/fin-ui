@@ -139,6 +139,25 @@ impl<'a> Doc<'a> {
         self.body.push_str("/>");
     }
 
+    /// A filled dot of radius `r` at each of `points`, as one path.
+    pub(super) fn dots(&mut self, points: &[(f64, f64)], fill: &str, r: f64) {
+        if points.is_empty() {
+            return;
+        }
+        let mut d = String::new();
+        for &(x, y) in points {
+            let _ = write!(
+                d,
+                "M{} {}a{r} {r} 0 1 0 {d2} 0a{r} {r} 0 1 0 -{d2} 0",
+                n(x - r),
+                n(y),
+                r = n(r),
+                d2 = n(2.0 * r)
+            );
+        }
+        self.path(&d, fill, 1.0);
+    }
+
     /// A rectangle outlined in `stroke`, 1 pt wide, inside its bounds.
     pub(super) fn outline(&mut self, x: f64, y: f64, w: f64, h: f64, stroke: &str) {
         let _ = write!(

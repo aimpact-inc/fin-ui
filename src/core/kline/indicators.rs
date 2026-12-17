@@ -70,6 +70,51 @@ pub enum Indicator {
     },
     /// Simple moving average of volume over `period` bars (volume-pane overlay; defaults: `5, 10`).
     VolMa(usize),
+    /// One of the other KLineChart built-ins (`SMA`, `BBI`, `SAR`, `AVP`, ...) with its parameters; see
+    /// [`super::studies`] for the formulas.
+    Study(StudySpec),
+}
+
+/// One of the KLineChart built-ins past the first seven, with its parameters (KLineChart's `calcParams`), already
+/// checked by [`IndicatorName::expand`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StudySpec {
+    name: IndicatorName,
+    params: [f64; MAX_STUDY_PARAMS],
+    len: u8,
+}
+
+/// The most parameters a [`StudySpec`] keeps.
+pub const MAX_STUDY_PARAMS: usize = 8;
+
+impl StudySpec {
+    /// `name` with `params`; parameters past [`MAX_STUDY_PARAMS`] are dropped. The values are taken as given: use
+    /// [`IndicatorName::expand`] to check them.
+    pub fn new(name: IndicatorName, params: &[f64]) -> Self {
+        let mut kept = [0.0; MAX_STUDY_PARAMS];
+        let len = params.len().min(MAX_STUDY_PARAMS);
+        kept[..len].copy_from_slice(&params[..len]);
+        Self {
+            name,
+            params: kept,
+            len: len as u8,
+        }
+    }
+
+    /// The indicator.
+    pub const fn name(&self) -> IndicatorName {
+        self.name
+    }
+
+    /// Its parameters.
+    pub fn params(&self) -> &[f64] {
+        &self.params[..self.len as usize]
+    }
+
+    /// The parameter at `i` as a whole number of bars (`0` when missing).
+    pub(crate) fn period(&self, i: usize) -> usize {
+        self.params().get(i).map_or(0, |&v| v as usize)
+    }
 }
 
 impl Indicator {
@@ -121,7 +166,11 @@ impl Indicator {
 
     /// Returns `true` if this indicator overlays on the main price pane.
     pub const fn is_main_overlay(&self) -> bool {
-        matches!(self, Self::Ma(_) | Self::Ema(_) | Self::Boll { .. })
+        match self {
+            Self::Ma(_) | Self::Ema(_) | Self::Boll { .. } => true,
+            Self::Study(s) => s.name.is_main_overlay(),
+            _ => false,
+        }
     }
 
     /// Returns `true` if this indicator overlays on the volume pane.
@@ -131,7 +180,11 @@ impl Indicator {
 
     /// Returns `true` if this indicator plots in a dedicated indicator sub-pane.
     pub const fn is_sub_pane(&self) -> bool {
-        matches!(self, Self::Macd { .. } | Self::Rsi(_) | Self::Kdj { .. })
+        match self {
+            Self::Macd { .. } | Self::Rsi(_) | Self::Kdj { .. } => true,
+            Self::Study(s) => !s.name.is_main_overlay(),
+            _ => false,
+        }
     }
 }
 
@@ -143,8 +196,16 @@ pub enum IndicatorName {
     Ma,
     /// `EMA`: one line per period (default `6, 12, 20`).
     Ema,
+    /// `SMA`: KLineChart's weighted moving average, `period, weight` (default `12, 2`).
+    Sma,
     /// `BOLL`: `period, multiplier` (default `20, 2`).
     Boll,
+    /// `BBI`: the bull and bear index, the mean of four moving averages (default `3, 6, 12, 24`).
+    Bbi,
+    /// `SAR`: parabolic stop and reverse, `start, step, max` acceleration in percent (default `2, 2, 20`).
+    Sar,
+    /// `AVP`: the average price since the first bar, turnover over volume (no parameters).
+    Avp,
     /// `MACD`: `short, long, signal` (default `12, 26, 9`).
     Macd,
     /// `RSI`: one line per period (default `6, 12, 24`).
@@ -157,22 +218,30 @@ pub enum IndicatorName {
 
 impl IndicatorName {
     /// Every name, in the order a menu lists them: price overlays, then sub-pane indicators, then volume.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::Ma,
         Self::Ema,
+        Self::Sma,
         Self::Boll,
+        Self::Bbi,
+        Self::Sar,
+        Self::Avp,
         Self::Macd,
         Self::Rsi,
         Self::Kdj,
         Self::VolMa,
     ];
 
-    /// The name as KLineChart and traders write it: `MA`, `EMA`, `BOLL`, `MACD`, `RSI`, `KDJ`, `VOL`.
+    /// The name as KLineChart and traders write it: `MA`, `EMA`, `BOLL`, `SAR`, `MACD`, `RSI`, `KDJ`, `VOL`.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ma => "MA",
             Self::Ema => "EMA",
+            Self::Sma => "SMA",
             Self::Boll => "BOLL",
+            Self::Bbi => "BBI",
+            Self::Sar => "SAR",
+            Self::Avp => "AVP",
             Self::Macd => "MACD",
             Self::Rsi => "RSI",
             Self::Kdj => "KDJ",
@@ -192,7 +261,11 @@ impl IndicatorName {
         match self {
             Self::Ma => &[5.0, 10.0, 20.0, 60.0],
             Self::Ema => &[6.0, 12.0, 20.0],
+            Self::Sma => &[12.0, 2.0],
             Self::Boll => &[20.0, 2.0],
+            Self::Bbi => &[3.0, 6.0, 12.0, 24.0],
+            Self::Sar => &[2.0, 2.0, 20.0],
+            Self::Avp => &[],
             Self::Macd => &[12.0, 26.0, 9.0],
             Self::Rsi => &[6.0, 12.0, 24.0],
             Self::Kdj => &[9.0, 3.0, 3.0],
@@ -200,9 +273,29 @@ impl IndicatorName {
         }
     }
 
-    /// Whether the indicator draws over the candles (`MA`, `EMA`, `BOLL`).
+    /// Whether the indicator draws over the candles (`MA`, `EMA`, `SMA`, `BOLL`, `BBI`, `SAR`, `AVP`).
     pub const fn is_main_overlay(self) -> bool {
-        matches!(self, Self::Ma | Self::Ema | Self::Boll)
+        matches!(
+            self,
+            Self::Ma | Self::Ema | Self::Sma | Self::Boll | Self::Bbi | Self::Sar | Self::Avp
+        )
+    }
+
+    /// Whether the indicator draws a dot per bar rather than a line (`SAR`).
+    pub const fn is_dots(self) -> bool {
+        matches!(self, Self::Sar)
+    }
+
+    /// Whether each line of a [`StudySpec`] of this indicator is one of its periods.
+    pub const fn per_period_lines(self) -> bool {
+        false
+    }
+
+    /// The legend name of line `line` of a [`StudySpec`] of this indicator, `period` being that line's period where
+    /// each line has its own.
+    pub fn line_label(self, line: usize, period: usize) -> String {
+        let _ = (line, period);
+        self.as_str().to_owned()
     }
 
     /// The indicators `params` asks for. An empty list takes the defaults. A period that is not a whole number of at
@@ -259,7 +352,29 @@ impl IndicatorName {
                 k_period: fixed(1),
                 d_period: fixed(2),
             }],
+            _ => vec![Indicator::Study(self.study(params))],
         }
+    }
+
+    /// The [`StudySpec`] `params` asks for: each parameter outside its range (see [`super::command::info`]) takes
+    /// its default, a missing one too; extra ones are ignored.
+    fn study(self, params: &[f64]) -> StudySpec {
+        let info = super::command::info(self);
+        let defaults = self.default_params();
+        let checked: Vec<f64> = info
+            .params
+            .iter()
+            .zip(defaults)
+            .enumerate()
+            .map(|(i, (spec, &default))| {
+                params
+                    .get(i)
+                    .copied()
+                    .filter(|&v| spec.accepts(v))
+                    .unwrap_or(default)
+            })
+            .collect();
+        StudySpec::new(self, &checked)
     }
 }
 
@@ -307,6 +422,8 @@ pub enum IndicatorOutput {
     Macd(MacdOutput),
     /// KDJ (`k`, `d`, `j`).
     Kdj(KdjOutput),
+    /// A [`StudySpec`]'s lines, in the order [`IndicatorName::line_label`] names them.
+    Study(Vec<Vec<Option<f64>>>),
 }
 
 /// Computes `indicator` across all `bars`.
@@ -329,6 +446,7 @@ pub fn compute(bars: &[Bar], indicator: Indicator) -> IndicatorOutput {
             d_period,
         } => IndicatorOutput::Kdj(kdj(bars, period, k_period, d_period)),
         Indicator::VolMa(period) => IndicatorOutput::Line(vol_ma(bars, period)),
+        Indicator::Study(spec) => IndicatorOutput::Study(super::studies::compute(bars, spec)),
     }
 }
 
@@ -738,7 +856,8 @@ mod tests {
     fn names_expand_to_indicators_with_defaults_for_bad_params() {
         assert_eq!(IndicatorName::parse(" boll "), Some(IndicatorName::Boll));
         assert_eq!(IndicatorName::parse("VOL"), Some(IndicatorName::VolMa));
-        assert_eq!(IndicatorName::parse("SAR"), None);
+        assert_eq!(IndicatorName::parse("sar"), Some(IndicatorName::Sar));
+        assert_eq!(IndicatorName::parse("ZIGZAG"), None);
 
         assert_eq!(IndicatorName::Ma.expand(&[]), Indicator::default_ma());
         assert_eq!(
@@ -771,5 +890,17 @@ mod tests {
         );
         let many: Vec<f64> = (1..=20).map(f64::from).collect();
         assert_eq!(IndicatorName::Ema.expand(&many).len(), 8);
+
+        let sar = |params: &[f64]| match IndicatorName::Sar.expand(params).as_slice() {
+            [Indicator::Study(s)] => s.params().to_vec(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(sar(&[]), [2.0, 2.0, 20.0]);
+        assert_eq!(sar(&[1.5, -1.0]), [1.5, 2.0, 20.0]);
+        assert_eq!(sar(&[3.0, 1.0, 10.0, 99.0]), [3.0, 1.0, 10.0]);
+        assert!(IndicatorName::Avp.expand(&[5.0]).iter().all(|i| matches!(
+            i,
+            Indicator::Study(s) if s.params().is_empty()
+        )));
     }
 }

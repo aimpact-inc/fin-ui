@@ -96,8 +96,18 @@ pub enum KLineStudy {
     Ma,
     /// Exponential moving averages over the price; params are the periods (default 6, 12, 20).
     Ema,
+    /// KLineChart's weighted moving average over the price; params are the period and the weight (default 12, 2).
+    Sma,
     /// Bollinger bands over the price; params are the period and the multiplier (default 20, 2).
     Boll,
+    /// The bull and bear index over the price, the mean of four moving averages; params are the four periods
+    /// (default 3, 6, 12, 24).
+    Bbi,
+    /// Parabolic SAR, a dot per bar over the price; params are the start, step and largest acceleration in percent
+    /// (default 2, 2, 20).
+    Sar,
+    /// The average price since the first bar, weighted by volume, over the price; takes no params.
+    Avp,
     /// MACD in its own pane; params are the short, long and signal periods (default 12, 26, 9).
     Macd,
     /// RSI in its own pane; params are the periods (default 6, 12, 24).
@@ -114,7 +124,11 @@ impl KLineStudy {
         match self {
             Self::Ma => IndicatorName::Ma,
             Self::Ema => IndicatorName::Ema,
+            Self::Sma => IndicatorName::Sma,
             Self::Boll => IndicatorName::Boll,
+            Self::Bbi => IndicatorName::Bbi,
+            Self::Sar => IndicatorName::Sar,
+            Self::Avp => IndicatorName::Avp,
             Self::Macd => IndicatorName::Macd,
             Self::Rsi => IndicatorName::Rsi,
             Self::Kdj => IndicatorName::Kdj,
@@ -127,7 +141,11 @@ impl KLineStudy {
         match name {
             IndicatorName::Ma => Self::Ma,
             IndicatorName::Ema => Self::Ema,
+            IndicatorName::Sma => Self::Sma,
             IndicatorName::Boll => Self::Boll,
+            IndicatorName::Bbi => Self::Bbi,
+            IndicatorName::Sar => Self::Sar,
+            IndicatorName::Avp => Self::Avp,
             IndicatorName::Macd => Self::Macd,
             IndicatorName::Rsi => Self::Rsi,
             IndicatorName::Kdj => Self::Kdj,
@@ -2206,8 +2224,9 @@ fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
                 .iter()
                 .filter_map(move |pane| pane.lines.get(i)),
         )
-        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)))
-        .map(|line| &line.segments);
+        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)));
+    let (dots, lines): (Vec<_>, Vec<_>) = lines.partition(|line| line.kind.is_dots());
+    let lines = lines.into_iter().map(|line| &line.segments);
     let line_panes = f
         .series
         .iter()
@@ -2220,6 +2239,14 @@ fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
         .fold(p.line_width(px(1.25)), |p, segments| {
             stroke_segments(p, segments.iter().map(Vec::as_slice))
         });
+    let p = dots
+        .iter()
+        .flat_map(|line| line.segments.iter().flatten())
+        .fold(p.line_width(px(1.0)), |p, q| {
+            p.begin_path()
+                .arc(px(q.x), px(q.y), px(DOT_RADIUS), 0.0, std::f32::consts::TAU)
+                .stroke()
+        });
     match (&f.close_line, i) {
         // A line or area chart draws its close line in its own class.
         (Some(points), 0) if !f.chart_type.is_line() => {
@@ -2228,6 +2255,9 @@ fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
         _ => p,
     }
 }
+
+/// The radius of a dot series' dots (`SAR`), in points.
+const DOT_RADIUS: f32 = 1.75;
 
 fn stroke_segments<'a>(p: Painter, segments: impl Iterator<Item = &'a [CorePoint]>) -> Painter {
     segments.fold(p, |p, points| {
@@ -2553,6 +2583,7 @@ fn pane_of(kind: kline::SeriesKind) -> PaneOf {
         K::MacdDif | K::MacdDea | K::MacdHistogram => PaneOf::Indicator(SubPaneFamily::Macd),
         K::Rsi(_) => PaneOf::Indicator(SubPaneFamily::Rsi),
         K::KdjK | K::KdjD | K::KdjJ => PaneOf::Indicator(SubPaneFamily::Kdj),
+        K::Study { .. } => PaneOf::Main,
     }
 }
 
@@ -2578,22 +2609,7 @@ fn session_items(r: &Readout, session: KLineSession) -> Vec<String> {
 }
 
 pub(crate) fn series_name(kind: kline::SeriesKind) -> String {
-    use kline::SeriesKind as K;
-    match kind {
-        K::Ma(n) => format!("MA{n}"),
-        K::Ema(n) => format!("EMA{n}"),
-        K::BollUpper => "UP".into(),
-        K::BollMid => "MID".into(),
-        K::BollLower => "DN".into(),
-        K::VolMa(n) => format!("VOL MA{n}"),
-        K::MacdDif => "DIF".into(),
-        K::MacdDea => "DEA".into(),
-        K::MacdHistogram => "MACD".into(),
-        K::Rsi(n) => format!("RSI{n}"),
-        K::KdjK => "K".into(),
-        K::KdjD => "D".into(),
-        K::KdjJ => "J".into(),
-    }
+    kind.label()
 }
 
 /// A value on `scale`'s axis as its label reads: the change in percent on a percent scale, else the number.
