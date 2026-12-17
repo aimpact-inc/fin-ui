@@ -1189,6 +1189,8 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "renderChartSvg",
             "applyKLineCommand",
             "kLineCommandSchema",
+            "applyKLineDrawingCommand",
+            "kLineDrawingCommandSchema",
         ]
     );
     let declarations = nsh_core::element::declarations(&registry, &[]);

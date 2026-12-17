@@ -217,6 +217,18 @@ chart and `error` is `{ code, message }`. `kLineCommandSchema()` returns the com
 indicator catalog, to register as an agent's tool; `@aimpact-inc/fin-ui-spec` ships the same file as
 `kline-command.schema.json`.
 
+`drawings` puts drawings on the price pane: `trendLine`, `ray`, `extendedLine`, `horizontalLine`, `horizontalRay`,
+`verticalLine`, `parallelChannel`, `rectangle`, `fibRetracement`, `priceRange` and `text`. Each is
+`{ id, kind, points, text?, color?, locked?, source? }`, with its points on bars' dates, so it stays on them as the
+chart pans, zooms and loads more bars. `color` picks one of `drawingClasses`, such as
+`stroke-chart-2 fill-chart-2 text-chart-2`. An agent changes the list with
+`applyKLineDrawingCommand(drawings, command, data)`: `list` (every drawing with its readings, such as where a trend line
+reaches the last bar, and the kinds), `add`, `update`, `remove` or `clear`. What it adds is marked `source: "agent"`, a
+locked drawing changes only in the update that unlocks it, and `clear` keeps locked drawings. Like the indicator
+command, it never throws: the result is `{ ok, drawings, id?, readings?, kinds?, error? }`.
+`kLineDrawingCommandSchema()` returns its JSON schema; `@aimpact-inc/fin-ui-spec` ships it as
+`kline-drawing-command.schema.json`.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one

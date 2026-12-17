@@ -613,7 +613,7 @@ fn list(values: &[f64]) -> String {
     v.join(", ")
 }
 
-fn json_string(text: &str) -> String {
+pub(crate) fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for c in text.chars() {

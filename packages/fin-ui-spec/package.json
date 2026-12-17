@@ -25,7 +25,8 @@
       "default": "./catalog.js"
     },
     "./schema.json": "./schema.json",
-    "./kline-command.schema.json": "./kline-command.schema.json"
+    "./kline-command.schema.json": "./kline-command.schema.json",
+    "./kline-drawing-command.schema.json": "./kline-drawing-command.schema.json"
   },
   "types": "./index.d.ts",
   "files": [
@@ -40,6 +41,7 @@
     "catalog.d.ts",
     "schema.json",
     "kline-command.schema.json",
+    "kline-drawing-command.schema.json",
     "README.md",
     "LICENSE",
     "NOTICE"
