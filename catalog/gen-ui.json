@@ -4,5 +4,5 @@
   "commit": "b1f7441b4e46624f5a41a2a3e327a7faf6e3d7ca221f6fc834fd77b2a3457a20",
   "version": "0.6.0",
   "checksum": "sha256-769eb6c92e6f86db1e0c916a693a32bc330172066a95cffd8e76d78dbdc6f224",
-  "hostVersion": "0.5.0"
+  "hostVersion": "0.6.0"
 }
