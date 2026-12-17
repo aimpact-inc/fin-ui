@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 
-import { financeTables, init, renderChartSvg } from '../index.js';
+import { financeTables, init, renderChartSvg, renderKLineSvg } from '../index.js';
 
 // The Rust goldens of fin-ui's Data tables: each case's item, locale and the tables fin-ui's NSH export gives.
 const cases = JSON.parse(await readFile(new URL('../../../tests/fixtures/data/finance_tables.json', import.meta.url)));
@@ -81,4 +81,39 @@ test('init takes the module as bytes, as a compiled module or by URL', async () 
     await init(source);
     assert.ok(renderChartSvg(item('change_list'), { locale: 'zh-Hant' }).includes('</svg>'));
   }
+});
+
+// Sixty trading sessions from 2026-06-01, weekends skipped, drifting up.
+const bars = (() => {
+  const out = [];
+  for (let day = new Date('2026-06-01T00:00:00Z'); out.length < 60; day.setUTCDate(day.getUTCDate() + 1)) {
+    if (day.getUTCDay() % 6 === 0) continue;
+    const open = 20 + out.length * 0.1;
+    const close = open + (out.length % 3 === 0 ? -0.2 : 0.3);
+    out.push({ date: day.toISOString().slice(0, 10), open, high: Math.max(open, close) + 0.4, low: Math.min(open, close) - 0.4, close, volume: 1e6 + out.length * 1e4 });
+  }
+  return out;
+})();
+
+test('renderKLineSvg draws the bars, the indicators and the drawings, defaults filling what is left out', () => {
+  const plain = renderKLineSvg(bars, undefined, undefined, undefined, { locale: 'en', width: 720 });
+  assert.match(plain, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="720"/);
+  assert.ok(plain.endsWith('</svg>'));
+  const drawn = renderKLineSvg(
+    bars,
+    { chartType: 'line', volume: false, indicators: [{ name: 'ma', params: [5] }] },
+    [{ id: 'a', kind: 'horizontalLine', points: [{ date: bars[10].date, price: 22 }], text: 'Support & test', source: 'agent' }],
+    { from: bars[20].date, to: bars[59].date, height: 300 },
+    { locale: 'zh-Hans', width: 720 },
+  );
+  assert.ok(drawn.includes('Support &amp; test'), 'the drawing\'s text, escaped');
+  assert.notEqual(drawn, plain);
+});
+
+test('renderKLineSvg throws fin-ui\'s message for data or a view it cannot draw', () => {
+  const options = { locale: 'en' };
+  assert.throws(() => renderKLineSvg([], {}, [], {}, options), { name: 'TypeError', message: /no bars/ });
+  assert.throws(() => renderKLineSvg(bars, {}, [], { height: 10 }, options), { name: 'TypeError', message: /height must be/ });
+  assert.throws(() => renderKLineSvg(bars, {}, [], { from: '2030-01-01' }, options), { name: 'TypeError' });
+  assert.throws(() => renderKLineSvg(bars, { chartType: 'pie' }, [], {}, options), { name: 'TypeError', message: /^settings: / });
 });

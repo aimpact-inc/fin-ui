@@ -165,7 +165,7 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 ## 静态投影
 
-`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。
+`renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。`packages/fin-ui-static` 里的 WebAssembly 模块也带上了工作台的 `renderKLineSvg`，网页和服务端不用 NSH 也能把 K 线连同指标和画线画成 SVG。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。
 
 卡片画全：`event_timeline` 写出所有事件，而不是屏幕上的前三条；工具留空的数值保持留空，并在下方写出原因，因为纸面上没有可以点开的提示。在 `palette` 里传入应用的 token（`foreground`、`mutedForeground`、`border`、`muted`、`chart`、`priceUp`、`priceDown`、`heatLow`、`heatHigh`）；SVG 内嵌在定义了 CSS 变量的页面里时，也可以直接传 CSS 变量。打印的 `sector_map` 把涨跌幅写在色块旁边而不是色块上，因为 SVG 无法知道半透明填色下面的页面底色。空列表（没有事件、没有异动）会抛错：这时只打印数据表的空状态文案。
 

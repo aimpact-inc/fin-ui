@@ -73,3 +73,11 @@ export function renderChartSvg(item, options) {
 export function financeTables(item, locale) {
   return JSON.parse(call('fin_ui_finance_tables', item, locale));
 }
+
+/**
+ * The K-line workbench's chart as one self-contained SVG: the bars, their indicators and the drawings, as an app's
+ * Screenshot pictures them. `settings`, `drawings` and `view` may be left out.
+ */
+export function renderKLineSvg(data, settings, drawings, view, options) {
+  return call('fin_ui_render_k_line_svg', data, settings ?? null, drawings ?? null, view ?? null, options);
+}
