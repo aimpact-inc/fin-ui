@@ -25,6 +25,11 @@ pub struct KLineToolbarProps {
     pub settings: Prop<KLineSettings>,
     /// The drawing tool on, the one `KLine`'s `drawingTool` has; none when the pointer pans.
     pub drawing_tool: Prop<Option<KLineDrawingKind>>,
+    /// The chart counts the app lays out side by side, such as `[1, 2, 4]`: a menu offers them. None, no menu.
+    #[prop(default)]
+    pub layouts: Prop<Vec<u32>>,
+    /// The chart count laid out now, one of `layouts`; the menu shows it checked.
+    pub layout: Prop<Option<u32>>,
     /// Whether the workbench fills the window: the full-screen button shows it pressed and offers to leave.
     #[prop(default)]
     pub fullscreen: Prop<bool>,
@@ -57,6 +62,20 @@ pub enum KLineToolbarEvent {
     /// too.
     #[args(fullscreen)]
     FullscreenChange(bool),
+    /// The reader picked how many charts to lay out, one of `layouts`: keep it and hand it back as `layout`. The app
+    /// links the charts with `KLine`'s `linkedRange` and `linkedCrosshair`.
+    #[args(charts)]
+    LayoutChange(u32),
+}
+
+/// A chart count as the layout menu writes it.
+fn layout_label(n: u32, l: Locale) -> SharedString {
+    match (l, n) {
+        (Locale::En, 1) => "1 chart".into(),
+        (Locale::En, n) => format!("{n} charts").into(),
+        (Locale::ZhHans, n) => format!("{n} 图").into(),
+        (Locale::ZhHant | Locale::ZhHk, n) => format!("{n} 圖").into(),
+    }
 }
 
 /// The labels, by locale: English, simplified and traditional Chinese.
@@ -444,6 +463,35 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
             },
         ));
 
+    let (layouts, layout) = (props.layouts, props.layout);
+    let layout_menu = dynamic(move || {
+        let offered = layouts.get();
+        (!offered.is_empty()).then(|| {
+            menu()
+                .popup_class(cls(POPUP))
+                .trigger(trigger(
+                    move || {
+                        layout.get().map_or_else(
+                            || tr(locale.get(), "Layout", "布局", "版面").into(),
+                            |n| layout_label(n, locale.get()),
+                        )
+                    },
+                    move || tr(locale.get(), "Layout", "布局", "版面"),
+                ))
+                .children(offered.into_iter().map(|n| {
+                    check_item(
+                        move || layout_label(n, locale.get()),
+                        move || layout.get() == Some(n),
+                        true,
+                        move || {
+                            if layout.get_untracked() != Some(n) {
+                                cx.emit(KLineToolbarEvent::LayoutChange(n));
+                            }
+                        },
+                    )
+                }))
+        })
+    });
     let full = props.fullscreen;
     let fullscreen_label = move || {
         if full.get() {
@@ -479,6 +527,7 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
                 .child(indicator_menu)
                 .child(draw_menu)
                 .child(more_menu)
+                .child(layout_menu)
                 .child(fullscreen_button),
         )
 }

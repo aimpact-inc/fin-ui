@@ -159,6 +159,8 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 图表旁边，`<KLineWatchlist items={…} selected={symbol} onSelect={…} />` 列出读者关注的代码，每行有最新价、涨跌幅（保留两位小数）和 `closes` 画的走势小图；点一行发出带代码的 `onSelect`，应用加载它的 K 线，再作为 `selected` 传回。`<KLineTradeTape trades={…} />` 显示最新成交，`trades` 按到达顺序从旧到新传入，最新的排在最上面，主动买入的价格用上涨色，主动卖出用下跌色；`rows`、`priceDecimals`、`quantityDecimals` 控制行数和小数位。再配上 `OrderBook` 盘口，就是工作台的侧栏。示例里的 Workbench 按代码分别保存画线，窗口够宽时才显示侧栏。
 
+多图联动由应用串起来。`onRangeChange` 和 `onCrosshairChange` 告诉应用一个图表显示的日期段和十字线所在的日期；把它们作为 `linkedRange`（`{ from, to }`）和 `linkedCrosshair` 传给其他图表，它们就显示同一段时间，并把十字线放在该日期当天或之前的最后一根 K 线上，不论代码或周期是否相同。接收联动范围或十字线的图表不会再发出事件，所以双向联动不会来回回响。`KLineToolbar` 的 `layouts`（例如 `[1, 2, 4]`）会加一个选择图表数量的菜单，发出 `onLayoutChange`，并勾选 `layout`。示例里的 Workbench 可以并排两图，或排成四宫格。
+
 另有三种标记帮读者定位 K 线。`markers` 里带 `risk: true` 的一项是风险提示（停牌、警示标记等），画成 K 线低点下方的小方块，颜色用 `riskClass`，宜用中性色。`extremes` 在屏幕上可见 K 线的最高价和最低价旁边标出价格；图宽至少 480 点时，再在价格区画一条横穿的虚线。它对应设置里的 `extremes`，工具栏和 `setExtremes` 都能开关。`adjustmentCutoff` 是复权截止的日期，图上在它之前的那根 K 和它当天（或之后第一根）K 之间画一条竖虚线，标注“复权截点”。这些参考线和标签都用 `referenceClass`。
 
 ## 静态投影

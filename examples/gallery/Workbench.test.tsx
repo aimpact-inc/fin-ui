@@ -114,3 +114,24 @@ test("Workbench shows the book and the latest trades beside the chart, and only 
   expect(narrow.texts()).not.toContain("Lighthouse Telecom");
   expect(narrow.texts()).not.toContain("Time");
 });
+
+test("Workbench lays out four linked charts and shares the crosshair", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 1400, height: 900 });
+  await app.press("label:Layout");
+  await app.press("role:menuitemradio[4 charts]");
+  expect(status(app)).toContain("4 charts");
+  expect(app.count("id:finance-kline-surface")).toBe(4);
+  expect(app.texts()).toContain("LHTX");
+  await app.hover("id:chart-2 >> id:finance-kline-surface");
+  expect(status(app)).toMatch(/crosshair 2026-\d\d-\d\d on chart 2/);
+  // Each of the four charts shows the crosshair's date twice: on its time axis and in its readout.
+  expect(app.texts().filter((t) => t === status(app).match(/crosshair (\S+)/)![1]).length).toBe(8);
+  // Zooming one chart out shows the older months on the first chart too.
+  const months = () => app.texts().filter((t) => /^2026-0[67]$/.test(t)).length;
+  expect(months()).toBe(0);
+  await app.wheel("id:chart-2 >> id:finance-kline-surface", { x: 0, y: 300 });
+  expect(months()).toBeGreaterThanOrEqual(4);
+  await app.press("label:Layout");
+  await app.press("role:menuitemradio[1 chart]");
+  expect(app.count("id:finance-kline-surface")).toBe(1);
+});
