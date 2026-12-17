@@ -57,6 +57,8 @@ pub use crate::charts::kline::{
     KLine, KLineChartType, KLineDrawing, KLineDrawingKind, KLineDrawingPoint, KLineDrawingSource,
     KLineEvent, KLineIndicator, KLineIndicatorSpec, KLineOverlay, KLinePaneKind, KLinePaneSpec,
     KLinePriceScale, KLineProps, KLineSession, KLineStudy,
+    toolbar::{KLineToolbar, KLineToolbarEvent, KLineToolbarProps},
+    view::{KLineSettings, KLineSettingsRestored, KLineViewCommand, KLineViewCommandResult},
 };
 pub use crate::charts::more::{
     DividendHistory, DividendHistoryProps, Intraday, IntradayProps, MoneyFlow, MoneyFlowProps,
@@ -130,6 +132,7 @@ fn native(registry: &mut Registry) {
     registry.register::<FrozenQuoteTable>();
     registry.register::<SourceLine>();
     registry.register::<KLine>();
+    registry.register::<KLineToolbar>();
     registry.register::<KpiStrip>();
     registry.register::<FigureChip>();
     registry.register::<SecuritySummaryCard>();

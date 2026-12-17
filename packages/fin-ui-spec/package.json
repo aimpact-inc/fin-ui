@@ -26,7 +26,8 @@
     },
     "./schema.json": "./schema.json",
     "./kline-command.schema.json": "./kline-command.schema.json",
-    "./kline-drawing-command.schema.json": "./kline-drawing-command.schema.json"
+    "./kline-drawing-command.schema.json": "./kline-drawing-command.schema.json",
+    "./kline-view-command.schema.json": "./kline-view-command.schema.json"
   },
   "types": "./index.d.ts",
   "files": [
@@ -42,6 +43,7 @@
     "schema.json",
     "kline-command.schema.json",
     "kline-drawing-command.schema.json",
+    "kline-view-command.schema.json",
     "README.md",
     "LICENSE",
     "NOTICE"

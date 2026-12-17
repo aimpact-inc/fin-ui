@@ -40,6 +40,10 @@ fn package_matches_the_rust_spec() {
         "kline-drawing-command.schema.json",
         fin_ui::core::kline::drawing::command_schema(),
     ));
+    files.push((
+        "kline-view-command.schema.json",
+        fin_ui::core::kline::view::command_schema(),
+    ));
     let bless = std::env::var_os("FIN_UI_BLESS").is_some();
     let mut stale = Vec::new();
     for (name, text) in files {
@@ -143,6 +147,54 @@ fn kline_drawing_command_schema_parses_and_names_every_kind() {
     assert!(
         from_json::<fin_ui::exports::KLineDrawingCommand>(
             &json!({ "op": "add", "kind": "pitchfork", "points": [] })
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn kline_view_command_schema_parses_and_decodes_every_op() {
+    let schema: Value = serde_json::from_str(&fin_ui::core::kline::view::command_schema())
+        .expect("the schema is JSON");
+    assert_eq!(
+        schema["properties"]["op"]["enum"],
+        json!([
+            "get",
+            "setChartType",
+            "setPriceScale",
+            "setPeriod",
+            "setVolume",
+            "reset"
+        ])
+    );
+    for t in schema["properties"]["chartType"]["enum"]
+        .as_array()
+        .expect("a chart type enum")
+    {
+        let command = json!({ "op": "setChartType", "chartType": t });
+        from_json::<fin_ui::KLineViewCommand>(&command)
+            .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+    }
+    for s in schema["properties"]["priceScale"]["enum"]
+        .as_array()
+        .expect("a price scale enum")
+    {
+        let command = json!({ "op": "setPriceScale", "priceScale": s });
+        from_json::<fin_ui::KLineViewCommand>(&command)
+            .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+    }
+    for command in [
+        json!({ "op": "get" }),
+        json!({ "op": "setPeriod", "period": "1D" }),
+        json!({ "op": "setVolume", "volume": false }),
+        json!({ "op": "reset" }),
+    ] {
+        from_json::<fin_ui::KLineViewCommand>(&command)
+            .unwrap_or_else(|e| panic!("{command} does not decode: {}", e.0));
+    }
+    assert!(
+        from_json::<fin_ui::KLineViewCommand>(
+            &json!({ "op": "setChartType", "chartType": "renko" })
         )
         .is_err()
     );
