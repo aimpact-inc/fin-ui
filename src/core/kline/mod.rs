@@ -8,6 +8,7 @@ pub mod axis;
 pub mod bars;
 pub mod command;
 pub mod drawing;
+pub mod editor;
 pub mod gesture;
 pub mod indicators;
 pub mod layout;

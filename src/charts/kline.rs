@@ -18,7 +18,10 @@ use crate::base::Locale;
 use crate::cards::data::{liquidation_bands, liquidation_size_text};
 use crate::cards::spec::{KLineMarker, LiquidationLevels, SignalSide};
 use crate::core::book::visible_bands;
-use crate::core::kline::drawing::{self, Anchor, Drawing, DrawingKind, LabelAlign, Shape};
+use crate::core::kline::drawing::{
+    self, Anchor, Drawing, DrawingGeometry, DrawingKind, LabelAlign, Placement, Shape,
+};
+use crate::core::kline::editor::{self, Editor, Outcome};
 use crate::core::kline::{
     self, Action, Bar, Candle, ChartType, DateTickKind, Direction, Fling, Frame, GestureRecognizer,
     Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries,
@@ -479,6 +482,11 @@ pub struct KLineProps {
     /// `stroke-chart-2 fill-chart-2 text-chart-2`. Fills are drawn faint. Up to eight are used.
     #[prop(default)]
     pub drawing_classes: Prop<Vec<SharedString>>,
+    /// The drawing the pointer makes. While it is set, a press or a tap places that drawing's next point instead of
+    /// panning, and a press and drag places two at once; the tool stays on for the next drawing until the app turns
+    /// it off. Without it, a press on a drawing selects it, a drag moves it or one of its points, and Delete removes
+    /// it. Each change reaches the app as `onDrawingsChange`.
+    pub drawing_tool: Prop<Option<KLineDrawingKind>>,
     /// The classes of the event markers and their labels: a fill and a text color, such as
     /// `fill-chart-3 text-chart-3`.
     pub marker_class: Prop<Option<SharedString>>,
@@ -494,6 +502,16 @@ pub enum KLineEvent {
     /// ignore it. Carries the oldest bar's `date`.
     #[args(date)]
     ReachStart(SharedString),
+    /// The reader drew, moved or deleted a drawing: the whole new list, for the app to keep and pass back as
+    /// `drawings`. Until `drawings` changes, the chart shows the reader's list.
+    #[args(drawings)]
+    DrawingsChange(Vec<KLineDrawing>),
+    /// The reader selected a drawing, or none (`null`).
+    #[args(id)]
+    DrawingSelect(Option<SharedString>),
+    /// The drawing tool finished a drawing: its id. The new drawing comes selected, in `onDrawingsChange` just before.
+    #[args(id)]
+    DrawingComplete(SharedString),
 }
 
 /// A tap fixes a point, while the toolbar follows the closing price at the cursor.
@@ -608,6 +626,10 @@ struct Input {
     recognizer: GestureRecognizer,
     /// The mouse button is down: moves are a drag.
     mouse_down: bool,
+    /// The mouse button went down on a drawing or with a drawing tool: its moves are the drawing's.
+    mouse_drawing: bool,
+    /// The finger that went down on a drawing or with a drawing tool.
+    touch_drawing: Option<u64>,
     fling: Option<Fling>,
     fling_task: Option<Spawned<()>>,
     deadline_task: Option<Spawned<()>>,
@@ -630,8 +652,105 @@ impl Input {
 
 type Shared = Rc<RefCell<Input>>;
 
-/// Called with the oldest bar's date when it comes on screen.
-pub(crate) type OnReachStart = Rc<dyn Fn(SharedString)>;
+/// What the chart tells its caller: each callback is optional.
+#[derive(Clone, Default)]
+pub(crate) struct Callbacks {
+    /// The oldest bar's date, when it comes on screen.
+    pub reach_start: Option<Rc<dyn Fn(SharedString)>>,
+    /// The reader's new list of drawings.
+    pub drawings_change: Option<Rc<dyn Fn(Vec<KLineDrawing>)>>,
+    /// The selected drawing's id, or none.
+    pub drawing_select: Option<Rc<dyn Fn(Option<SharedString>)>>,
+    /// A drawing tool finished a drawing.
+    pub drawing_complete: Option<Rc<dyn Fn(SharedString)>>,
+}
+
+/// The pointer's drawings: the editor and what it works on.
+#[derive(Clone)]
+struct Drawer {
+    editor: Rc<RefCell<Editor>>,
+    tool: Prop<Option<KLineDrawingKind>>,
+    /// The drawings on screen: the reader's edits, or the app's list.
+    shown: Memo<Vec<Drawing>>,
+    edited: Signal<Option<Vec<Drawing>>>,
+    /// The drawing being placed.
+    preview: Signal<Option<Drawing>>,
+    selected: Signal<Option<String>>,
+    sketches: Memo<Vec<DrawingGeometry>>,
+    bars: Memo<Vec<Bar>>,
+    session: Prop<KLineSession>,
+    frame: Memo<Frame>,
+    viewport: Signal<Viewport>,
+    callbacks: Rc<Callbacks>,
+}
+
+impl Drawer {
+    fn tool(&self) -> Option<DrawingKind> {
+        self.tool.get().map(KLineDrawingKind::core)
+    }
+
+    /// Whether a press at `at` is the editor's.
+    fn claims(&self, at: CorePoint, reach: f32) -> bool {
+        let tool = self.tool();
+        self.sketches
+            .with(|g| self.editor.borrow().claims(tool, g, at, reach))
+    }
+
+    /// Runs `f` on the editor with the drawings on screen and where they land, and applies what it did. True when
+    /// the input was the editor's.
+    fn act(
+        &self,
+        f: impl FnOnce(&mut Editor, &[Drawing], &Placement<'_>, &[DrawingGeometry]) -> Outcome,
+    ) -> bool {
+        let drawings = self.shown.get();
+        let session = match self.session.get() {
+            KLineSession::Trading => Session::TradingDay,
+            KLineSession::Continuous => Session::Continuous,
+        };
+        let viewport = self.viewport.get();
+        let outcome = self.bars.with(|bars| {
+            let dates: Vec<&str> = bars.iter().map(|b| b.date.as_str()).collect();
+            self.frame.with(|frame| {
+                let place = Placement {
+                    dates: &dates,
+                    session,
+                    viewport: &viewport,
+                    pane: frame.main.rect,
+                    scale: &frame.main.scale,
+                };
+                self.sketches
+                    .with(|g| f(&mut self.editor.borrow_mut(), &drawings, &place, g))
+            })
+        });
+        self.apply(outcome)
+    }
+
+    /// Shows what the editor did and tells the app.
+    fn apply(&self, outcome: Outcome) -> bool {
+        let preview = self.editor.borrow().preview();
+        if self.preview.get_untracked() != preview {
+            self.preview.set(preview);
+        }
+        if let Some(drawings) = outcome.drawings {
+            if outcome.committed
+                && let Some(change) = &self.callbacks.drawings_change
+            {
+                change(drawings.iter().map(KLineDrawing::of).collect());
+            }
+            self.edited.set(Some(drawings));
+        }
+        if let Some(selection) = outcome.selection {
+            self.selected.set(selection.clone());
+            if let Some(select) = &self.callbacks.drawing_select {
+                select(selection.map(SharedString::from));
+            }
+        }
+        if let (Some(id), Some(complete)) = (outcome.created, &self.callbacks.drawing_complete) {
+            complete(SharedString::from(id));
+        }
+        outcome.consumed
+    }
+}
 
 /// A candlestick chart of `data` with volume and indicator panes, zoom, pan and a crosshair.
 ///
@@ -641,22 +760,29 @@ pub(crate) type OnReachStart = Rc<dyn Fn(SharedString)>;
 pub fn KLine(props: KLineProps, cx: Scope<KLineEvent>) -> impl IntoElement {
     let (data, panes) = (props.data, props.panes);
     let series = computed(move || data.with(|rows| panes.with(|panes| series_of(rows, panes))));
-    let on_reach_start: OnReachStart = Rc::new(move |date| cx.emit(KLineEvent::ReachStart(date)));
+    let callbacks = Callbacks {
+        reach_start: Some(Rc::new(move |date| cx.emit(KLineEvent::ReachStart(date)))),
+        drawings_change: Some(Rc::new(move |d| cx.emit(KLineEvent::DrawingsChange(d)))),
+        drawing_select: Some(Rc::new(move |id| cx.emit(KLineEvent::DrawingSelect(id)))),
+        drawing_complete: Some(Rc::new(move |id| {
+            cx.emit(KLineEvent::DrawingComplete(id));
+        })),
+    };
     kline_view(
         computed(move || bars_of(&data.get())),
         series,
         props,
-        Some(on_reach_start),
+        callbacks,
     )
 }
 
 /// The chart of `bars` and the sub-panes' `series`, with `props`' options (its `data` and `panes` unread): for Rust
-/// callers that hold sessions, not rows. `on_reach_start` hears the oldest bar come on screen.
+/// callers that hold sessions, not rows. `callbacks` hear what the reader does.
 pub(crate) fn kline_view(
     bars: Memo<Vec<Bar>>,
     series: Memo<Vec<PaneSeries>>,
     props: KLineProps,
-    on_reach_start: Option<OnReachStart>,
+    callbacks: Callbacks,
 ) -> View {
     let size = signal(Size::<Points>::default());
     let indicators = computed(move || match props.indicators.get() {
@@ -729,7 +855,7 @@ pub(crate) fn kline_view(
             ctx.update(change, (old.len(), new.len()), width, fit);
         });
     });
-    if let Some(on_reach_start) = on_reach_start {
+    if let Some(on_reach_start) = callbacks.reach_start.clone() {
         // Once for each length, so an app without older bars hears it once.
         let asked = Rc::new(RefCell::new(None::<usize>));
         effect(move || {
@@ -775,6 +901,8 @@ pub(crate) fn kline_view(
     let input: Shared = Rc::new(RefCell::new(Input {
         recognizer: GestureRecognizer::new(),
         mouse_down: false,
+        mouse_drawing: false,
+        touch_drawing: None,
         fling: None,
         fling_task: None,
         deadline_task: None,
@@ -800,10 +928,20 @@ pub(crate) fn kline_view(
         })
     });
     let placed = place_markers(frame, on_bars, ctx);
+    // The reader's edits show until the app passes a new list.
+    let edited = signal(None::<Vec<Drawing>>);
+    let shown = computed(move || {
+        edited.get().unwrap_or_else(|| {
+            props
+                .drawings
+                .with(|d| d.iter().map(KLineDrawing::core).collect())
+        })
+    });
+    let preview = signal(None::<Drawing>);
+    let selected = signal(None::<String>);
     let sketches = computed(move || {
-        let drawings: Vec<Drawing> = props
-            .drawings
-            .with(|d| d.iter().map(KLineDrawing::core).collect());
+        let mut drawings = shown.get();
+        drawings.extend(preview.get());
         if drawings.is_empty() {
             return Vec::new();
         }
@@ -817,7 +955,7 @@ pub(crate) fn kline_view(
             frame.with(|f| {
                 drawing::geometry(
                     &drawings,
-                    &drawing::Placement {
+                    &Placement {
                         dates: &dates,
                         session,
                         viewport: &viewport,
@@ -828,6 +966,50 @@ pub(crate) fn kline_view(
             })
         })
     });
+    let drawer = Drawer {
+        editor: Rc::default(),
+        tool: props.drawing_tool,
+        shown,
+        edited,
+        preview,
+        selected,
+        sketches,
+        bars,
+        session,
+        frame,
+        viewport: ctx.viewport,
+        callbacks: Rc::new(callbacks),
+    };
+    {
+        let drawer = drawer.clone();
+        effect(move || {
+            let list: Vec<Drawing> = props
+                .drawings
+                .with(|d| d.iter().map(KLineDrawing::core).collect());
+            untracked(|| {
+                if drawer.edited.get_untracked().is_some() {
+                    drawer.edited.set(None);
+                }
+                let forgot = drawer.editor.borrow_mut().forget_missing(&list);
+                drawer.apply(Outcome {
+                    selection: forgot,
+                    ..Outcome::default()
+                });
+            });
+        });
+    }
+    {
+        let drawer = drawer.clone();
+        effect(move || {
+            let _ = drawer.tool.get();
+            untracked(|| {
+                drawer.editor.borrow_mut().tool_changed();
+                if drawer.preview.get_untracked().is_some() {
+                    drawer.preview.set(None);
+                }
+            });
+        });
+    }
     let spots = tag_spots(frame, position, hovered, session);
     let series_class = move |i: usize| move || classes.with(|c| c.get(i).cloned());
 
@@ -885,7 +1067,7 @@ pub(crate) fn kline_view(
             (0..drawing::COLOR_SLOTS)
                 .map(|slot| {
                     let class = move || props.drawing_classes.with(|c| c.get(slot).cloned());
-                    drawing_layer(class, sketches, slot)
+                    drawing_layer(class, sketches, selected, slot)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -900,13 +1082,16 @@ pub(crate) fn kline_view(
             props.label_class,
         ))
         .child(tags(spots, props.tag_class, props.label_class))
-        .child(surface(input.clone(), ctx));
+        .child(surface(input.clone(), ctx, drawer));
     tools::with_tools(plot, input, ctx, frame, props.tools, props.locale)
 }
 
-/// The transparent view on top that hears every event, so every position is in the chart's own points.
-fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
+/// The transparent view on top that hears every event, so every position is in the chart's own points. Presses on a
+/// drawing, and all presses while a drawing tool is on, go to the drawings; the rest pan, zoom and move the crosshair.
+fn surface(input: Shared, ctx: Ctx, drawer: Drawer) -> impl IntoElement {
     let focused = signal(false);
+    // A press on a drawing takes the keyboard, so Escape and Delete act on it next.
+    let me = element_ref();
     let keys: &'static [(&str, Key)] = &[
         ("left", Key::Left),
         ("right", Key::Right),
@@ -918,13 +1103,13 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
         ("escape", Key::Escape),
     ];
     {
-        let input = input.clone();
+        let (input, drawer) = (input.clone(), drawer.clone());
         effect(move || {
             if !focused.get() {
                 return;
             }
             for &(keystroke, key) in keys {
-                let input = input.clone();
+                let (input, drawer) = (input.clone(), drawer.clone());
                 on_key_with(
                     keystroke,
                     KeyOptions {
@@ -934,9 +1119,26 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
                     },
                     move |_| {
                         if key == Key::Escape {
+                            // Escape first lets go of a drawing, then of the pinned crosshair.
+                            if drawer.act(|e, d, _, _| e.cancel(d)) {
+                                return;
+                            }
                             ctx.pinned.set(None);
                         }
                         feed(&input, ctx, &[InputEvent::KeyDown(key)]);
+                    },
+                );
+            }
+            for keystroke in ["delete", "backspace"] {
+                let drawer = drawer.clone();
+                on_key_with(
+                    keystroke,
+                    KeyOptions {
+                        for_focus: true,
+                        ..Default::default()
+                    },
+                    move |_| {
+                        drawer.act(|e, d, _, _| e.delete(d));
                     },
                 );
             }
@@ -950,9 +1152,18 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
         input.clone(),
         input,
     );
+    let (d_move, d_leave, d_up, d_touch, d_claim) = (
+        drawer.clone(),
+        drawer.clone(),
+        drawer.clone(),
+        drawer.clone(),
+        drawer,
+    );
     view()
         .absolute()
         .inset_0()
+        .test_id("finance-kline-surface")
+        .element_ref(&me)
         .focusable(true)
         .on_focus(move || focused.set(true))
         .on_blur(move || focused.set(false))
@@ -962,33 +1173,73 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
             }
             let pos = point(e.position);
             let down = e.pressed_button.is_some();
-            let started = {
+            let (started, drawing) = {
                 let mut state = i_move.borrow_mut();
                 let started = down && !state.mouse_down;
                 state.mouse_down = down;
-                started
+                (started, state.mouse_drawing)
             };
+            let d = &d_move;
             if started {
+                let tool = d.tool();
+                if d.act(|e, ds, pl, g| e.press(tool, ds, pl, g, pos, editor::MOUSE_REACH)) {
+                    i_move.borrow_mut().mouse_drawing = true;
+                    me.focus();
+                    return;
+                }
                 feed(
                     &i_move,
                     ctx,
                     &[InputEvent::MouseDown { pos }, InputEvent::MouseMove { pos }],
                 );
+            } else if drawing {
+                d.act(|e, ds, pl, _| e.moved(ds, pl, pos));
             } else {
+                // A drawing tool's preview follows the pointer.
+                if d.editor.borrow().placing() {
+                    d.act(|e, ds, pl, _| e.moved(ds, pl, pos));
+                }
                 feed(&i_move, ctx, &[InputEvent::MouseMove { pos }]);
             }
         })
         .on_mouse_leave(move |_: &MouseEvent| {
-            i_leave.borrow_mut().mouse_down = false;
+            let drawing = {
+                let mut state = i_leave.borrow_mut();
+                state.mouse_down = false;
+                std::mem::replace(&mut state.mouse_drawing, false)
+            };
+            // A drag that leaves the chart is undone.
+            if drawing && d_leave.editor.borrow().pressed() {
+                d_leave.act(|e, ds, _, _| e.cancel(ds));
+            }
             feed(&i_leave, ctx, &[InputEvent::MouseLeave]);
         })
         .on_mouse_up(move |e: &MouseEvent| {
             if is_touch(e.pointer_type) {
                 return;
             }
-            let was_down = std::mem::replace(&mut i_up.borrow_mut().mouse_down, false);
+            let (was_down, drawing) = {
+                let mut state = i_up.borrow_mut();
+                (
+                    std::mem::replace(&mut state.mouse_down, false),
+                    std::mem::replace(&mut state.mouse_drawing, false),
+                )
+            };
             let pos = point(e.position);
-            // A click without a move: the press the core needs first.
+            let d = &d_up;
+            if drawing {
+                d.act(|e, ds, pl, _| e.release(ds, pl, pos));
+                return;
+            }
+            if !was_down {
+                // A click without a move: the press comes first.
+                let tool = d.tool();
+                if d.act(|e, ds, pl, g| e.press(tool, ds, pl, g, pos, editor::MOUSE_REACH)) {
+                    d.act(|e, ds, pl, _| e.release(ds, pl, pos));
+                    me.focus();
+                    return;
+                }
+            }
             let events: &[InputEvent] = if was_down {
                 &[InputEvent::MouseUp { pos }]
             } else {
@@ -1021,10 +1272,50 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
             );
         })
         .on_touch(move |e: &TouchEvent| {
-            let events: Vec<InputEvent> = e
+            let d = &d_touch;
+            // The finger on a drawing has it until it lifts; other fingers wait.
+            let drawing = i_touch.borrow().touch_drawing;
+            if let Some(id) = drawing {
+                let Some(p) = e.points.iter().find(|p| p.changed && u64::from(p.id) == id) else {
+                    return;
+                };
+                let pos = point(p.location);
+                match e.phase {
+                    TouchPhase::Start => {}
+                    TouchPhase::Move => {
+                        d.act(|e, ds, pl, _| e.moved(ds, pl, pos));
+                    }
+                    TouchPhase::End => {
+                        i_touch.borrow_mut().touch_drawing = None;
+                        d.act(|e, ds, pl, _| e.release(ds, pl, pos));
+                    }
+                    TouchPhase::Cancel => {
+                        i_touch.borrow_mut().touch_drawing = None;
+                        d.act(|e, ds, _, _| e.cancel(ds));
+                    }
+                }
+                return;
+            }
+            let fingers: Vec<_> = e
                 .points
                 .iter()
-                .filter(|p| p.changed && is_touch(p.pointer_type))
+                .filter(|p| is_touch(p.pointer_type))
+                .collect();
+            if e.phase == TouchPhase::Start
+                && let [only] = fingers.as_slice()
+                && only.changed
+            {
+                let (id, pos) = (u64::from(only.id), point(only.location));
+                let tool = d.tool();
+                if d.act(|e, ds, pl, g| e.press(tool, ds, pl, g, pos, editor::TOUCH_REACH)) {
+                    i_touch.borrow_mut().touch_drawing = Some(id);
+                    me.focus();
+                    return;
+                }
+            }
+            let events: Vec<InputEvent> = fingers
+                .iter()
+                .filter(|p| p.changed)
                 .map(|p| {
                     let (id, pos) = (u64::from(p.id), point(p.location));
                     match e.phase {
@@ -1039,6 +1330,12 @@ fn surface(input: Shared, ctx: Ctx) -> impl IntoElement {
                 feed(&i_touch, ctx, &events);
             }
         })
+        // A finger on a drawing, or any finger while a drawing tool is on, is the chart's from the start.
+        .claim_touches(TouchClaim::on_start().ask(move |r: &ClaimRequest| {
+            if d_claim.claims(point(r.event.location), editor::TOUCH_REACH) {
+                r.claim();
+            }
+        }))
         // A horizontal drag is the chart's; a vertical one stays with the list around it, decided natively.
         .claim_touches(TouchClaim::on_pan(PanActivation::horizontal(
             px(8.0),
@@ -1294,13 +1591,17 @@ where
         )
 }
 
+/// The radius of a selected drawing's handles.
+const HANDLE: f32 = 4.0;
+
 /// The dash of a drawing's guide lines.
 const DASH: [Points; 2] = [Points(4.0), Points(3.0)];
 
 /// The drawings of color `slot`: their lines, and their fills drawn faint, clipped to the price pane.
 fn drawing_layer<C>(
     class: C,
-    sketches: Memo<Vec<drawing::DrawingGeometry>>,
+    sketches: Memo<Vec<DrawingGeometry>>,
+    selected: Signal<Option<String>>,
     slot: usize,
 ) -> impl IntoElement
 where
@@ -1317,9 +1618,10 @@ where
                     .fill_style_from_view(SvgPaint::CurrentColor)
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.25));
+                let selected = selected.get();
                 sketches.with(|all| {
-                    all.iter()
-                        .filter(|g| g.color == slot)
+                    let mine = || all.iter().filter(|g| g.color == slot);
+                    let p = mine()
                         .flat_map(|g| &g.shapes)
                         .fold(p, |p, shape| match shape {
                             Shape::Fill { points } => {
@@ -1344,6 +1646,21 @@ where
                                 .line_to(px(to.x), px(to.y))
                                 .stroke(),
                             Shape::Label { .. } => p,
+                        });
+                    // The selected drawing's points, where a drag moves them.
+                    mine()
+                        .filter(|g| selected.as_deref() == Some(g.id.as_str()))
+                        .flat_map(|g| &g.handles)
+                        .fold(p.line_dash(&[]), |p, h| {
+                            p.begin_path()
+                                .arc(
+                                    px(h.x),
+                                    px(h.y),
+                                    px(HANDLE),
+                                    Radians(0.0),
+                                    Radians(std::f32::consts::TAU),
+                                )
+                                .fill()
                         })
                 })
             })
@@ -1354,7 +1671,7 @@ where
 
 /// The drawings' labels: notes, levels and ranges, in their colors' classes.
 fn drawing_labels(
-    sketches: Memo<Vec<drawing::DrawingGeometry>>,
+    sketches: Memo<Vec<DrawingGeometry>>,
     classes: Prop<Vec<SharedString>>,
 ) -> impl IntoElement {
     view()

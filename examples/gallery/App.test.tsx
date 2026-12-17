@@ -21,8 +21,8 @@ test("KLine retains the zoomed window through a landscape round trip", async () 
   const app = await open("./KLine.tsx", { platform: "macos", width: 390, height: 844 });
   const dates = () => app.texts().filter((s) => /^(\d{4}-)?\d{2}-\d{2}$|^\d{4}-\d{2}$/.test(s));
   const initial = dates();
-  // The first stops are the chart type, price scale and live/pause buttons above the chart.
-  for (let i = 0; i < 4; i += 1) await app.keyboard.press("tab");
+  // The first stops are the chart type, price scale, drawing tool and live/pause buttons above the chart.
+  for (let i = 0; i < 5; i += 1) await app.keyboard.press("tab");
   await app.keyboard.press("=");
   await app.keyboard.press("=");
   const zoomed = dates();
@@ -44,6 +44,38 @@ test("KLine switches its chart type and price scale", async () => {
   expect(percents().length).toBeGreaterThan(2);
   await app.press("role:button[candle]");
   expect(app.texts()).toContain("hollowCandle");
+});
+
+test("KLine draws a trend line with a finger, selects it and deletes it", async () => {
+  const app = await open("./KLine.tsx", { platform: "ios", width: 390, height: 844 });
+  const surface = "id:finance-kline-surface";
+  await app.press("role:button[Live · pause]");
+  expect(app.texts()).toContain("3 drawings");
+  await app.press("role:button[draw: off]");
+  expect(app.texts()).toContain("draw: trendLine");
+  // A drag places both points; the tool turns off once the line is done, and the new line is selected.
+  await app.drag(surface, { x: 80, y: -60 });
+  expect(app.texts()).toContain("4 drawings · d4 selected");
+  expect(app.texts()).toContain("draw: off");
+  // Escape lets go of it; a tap on its first point picks it again, and Delete removes it.
+  await app.keyboard.press("escape");
+  expect(app.texts()).toContain("4 drawings");
+  await app.drag(surface, { x: 0, y: 0 });
+  expect(app.texts()).toContain("4 drawings · d4 selected");
+  await app.keyboard.press("delete");
+  expect(app.texts()).toContain("3 drawings");
+});
+
+test("KLine draws with a finger drag while a tool is on", async () => {
+  const app = await open("./KLine.tsx", { platform: "ios", width: 390, height: 844 });
+  await app.press("role:button[Live · pause]");
+  await app.press("role:button[draw: off]");
+  await app.press("role:button[draw: trendLine]");
+  await app.press("role:button[draw: horizontalLine]");
+  expect(app.texts()).toContain("draw: rectangle");
+  // One drag places both corners of the box.
+  await app.drag("id:finance-kline-surface", { x: 80, y: 60 });
+  expect(app.texts()).toContain("4 drawings · d4 selected");
 });
 
 test("KLine docks touch controls outside the plot and keeps the inspected session", async () => {

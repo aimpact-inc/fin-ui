@@ -1,6 +1,6 @@
 import { mount, platform, safeArea, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
-import { KLine } from "fin-ui";
+import { KLine, type KLineDrawing } from "fin-ui";
 import { FIXTURES } from "./fixtures";
 import "./palette";
 
@@ -18,9 +18,11 @@ const TICKS_PER_BAR = 8;
 /** The chart types and price scales the header steps through. */
 const CHART_TYPES = ["candle", "hollowCandle", "ohlc", "line", "area", "heikinAshi"] as const;
 const PRICE_SCALES = ["linear", "log", "percent"] as const;
+/** The drawing tools the draw button steps through; `null` is off. */
+const DRAW_TOOLS = [null, "trendLine", "horizontalLine", "rectangle", "fibRetracement", "text"] as const;
 
 /** A trend line under the latest lows, a Fibonacci retracement of the last swing and a note: what an agent might draw. */
-function demoDrawings(rows: readonly Row[]) {
+function demoDrawings(rows: readonly Row[]): KLineDrawing[] {
   const n = rows.length;
   if (n < 40) return [];
   const a = rows[n - 40]!;
@@ -55,7 +57,10 @@ mount(() => {
   const live = signal(true);
   const chartType = signal(0);
   const priceScale = signal(0);
-  const drawings = demoDrawings(bars);
+  // The chart hands back the reader's drawings; the app keeps them and passes them back.
+  const drawings = signal(demoDrawings(bars));
+  const tool = signal(0);
+  const selected = signal<string | null>(null);
   let ticks = 0;
 
   setInterval(() => {
@@ -96,11 +101,17 @@ mount(() => {
           <Button class="rounded-md px-2 py-1" onPress={() => priceScale.set((priceScale() + 1) % PRICE_SCALES.length)}>
             <Text class="text-xs text-muted-foreground">{PRICE_SCALES[priceScale()]}</Text>
           </Button>
+          <Button class="rounded-md px-2 py-1" onPress={() => tool.set((tool() + 1) % DRAW_TOOLS.length)}>
+            <Text class="text-xs text-muted-foreground">{`draw: ${DRAW_TOOLS[tool()] ?? "off"}`}</Text>
+          </Button>
           <Button class="rounded-md px-2 py-1" onPress={() => live.set(!live())}>
             <Text class="text-xs text-muted-foreground">{live() ? "Live · pause" : `Paused · as of ${asOf}`}</Text>
           </Button>
         </View>
       </View>
+      <Text class="px-3 pb-1 text-xs text-muted-foreground">
+        {`${drawings().length} drawings${selected() ? ` · ${selected()} selected` : ""}`}
+      </Text>
       <KLine
         class="flex-1"
         data={rows()}
@@ -114,7 +125,11 @@ mount(() => {
         downClass="fill-price-down stroke-price-down"
         flatClass="fill-muted-foreground stroke-muted-foreground"
         lineClass="fill-chart-1 stroke-chart-1"
-        drawings={drawings}
+        drawings={drawings()}
+        drawingTool={DRAW_TOOLS[tool()] ?? undefined}
+        onDrawingsChange={(e) => drawings.set(e.drawings)}
+        onDrawingSelect={(e) => selected.set(e.id ?? null)}
+        onDrawingComplete={() => tool.set(0)}
         drawingClasses={["stroke-chart-2 fill-chart-2 text-chart-2", "stroke-chart-4 fill-chart-4 text-chart-4"]}
         seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
         gridClass="stroke-border"

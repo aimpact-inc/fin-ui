@@ -12,9 +12,10 @@ use super::{
 };
 
 /// What a drawing is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DrawingKind {
     /// A segment between two points.
+    #[default]
     TrendLine,
     /// A line from its first point through its second, on to the right edge.
     Ray,
@@ -138,7 +139,7 @@ pub enum Source {
 }
 
 /// A point on the price pane: a session, by its bar's own `date`, and a price.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Anchor {
     /// The bar's date, exactly as the data writes it.
     pub date: String,
@@ -147,7 +148,7 @@ pub struct Anchor {
 }
 
 /// One drawing.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Drawing {
     /// Its id, unique in its list (`d1`, `d2`, …).
     pub id: String,
@@ -840,6 +841,37 @@ impl Placement<'_> {
 
     fn index_at(&self, x: f32) -> f64 {
         self.viewport.x_to_index(x - self.pane.x, self.pane.width)
+    }
+
+    /// The anchor under `at`: the nearest bar's date, kept within the bars, and the price at its height.
+    #[must_use]
+    pub fn anchor_at(&self, at: Point) -> Option<Anchor> {
+        let last = self.dates.len().checked_sub(1)?;
+        let index = self.index_at(at.x).round().clamp(0.0, last as f64) as usize;
+        let price = self.scale.y_to_value(at.y);
+        price.is_finite().then(|| Anchor {
+            date: self.dates[index].to_owned(),
+            price,
+        })
+    }
+
+    /// The bar `date` keys to.
+    #[must_use]
+    pub fn index_of(&self, date: &str) -> Option<usize> {
+        marker_bar(self.dates, date, self.session)
+    }
+
+    /// How many bars apart `from` and `to` are across the pane.
+    #[must_use]
+    pub fn bar_offset(&self, from: Point, to: Point) -> f64 {
+        self.index_at(to.x) - self.index_at(from.x)
+    }
+
+    /// `price` moved `dy` points on screen.
+    #[must_use]
+    pub fn price_shifted(&self, price: f64, dy: f32) -> f64 {
+        let moved = self.scale.y_to_value(self.scale.value_to_y(price) + dy);
+        if moved.is_finite() { moved } else { price }
     }
 
     /// The points where the line through `a` and `b` meets the pane's left and right edges, or its top and bottom

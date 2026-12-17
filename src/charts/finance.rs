@@ -714,8 +714,8 @@ mod tests {
 use crate::base::segmented;
 use crate::cards::spec::{PriceIndicator, PriceOverlay, PriceTrendSnapshot};
 use crate::charts::kline::{
-    KLineChartType, KLineIndicator, KLineOverlay, KLinePriceScale, KLineProps, KLineSession,
-    kline_view,
+    Callbacks, KLineChartType, KLineIndicator, KLineOverlay, KLinePriceScale, KLineProps,
+    KLineSession, kline_view,
 };
 
 /// The props of [`PriceTrendChart`].
@@ -867,6 +867,7 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     line_class: Prop::new(None),
                     drawings: Prop::new(Vec::new()),
                     drawing_classes: Prop::new(Vec::new()),
+                    drawing_tool: Prop::new(None),
                     series_classes: Prop::new(
                         SERIES
                             .iter()
@@ -883,7 +884,7 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     marker_class: Prop::new(None),
                     accessibility_label: Prop::bind(move || props.accessibility_label.get()),
                 },
-                None,
+                Callbacks::default(),
             )
             .app_class(cls("h-84")),
         )

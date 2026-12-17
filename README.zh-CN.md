@@ -151,6 +151,8 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 `drawings` 在价格区画线：`trendLine`、`ray`、`extendedLine`、`horizontalLine`、`horizontalRay`、`verticalLine`、`parallelChannel`、`rectangle`、`fibRetracement`、`priceRange` 和 `text`。每个画线是 `{ id, kind, points, text?, color?, locked?, source? }`，点锚定在 K 线的日期上，所以平移、缩放、加载更多 K 线时都跟着 K 线走。`color` 选 `drawingClasses` 里的一项，比如 `stroke-chart-2 fill-chart-2 text-chart-2`。agent 用 `applyKLineDrawingCommand(drawings, command, data)` 修改这个列表：`list`（每个画线和它读出的数值，比如趋势线延伸到最后一根 K 线时的价格，以及所有画线类型）、`add`、`update`、`remove` 或 `clear`。它新加的画线标为 `source: "agent"`；锁定的画线只能在解锁的那次 update 里修改；`clear` 保留锁定的画线。和指标命令一样它不抛异常：返回 `{ ok, drawings, id?, readings?, kinds?, error? }`。`kLineDrawingCommandSchema()` 返回它的 JSON schema；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-drawing-command.schema.json`。
 
+用户也能直接画。把 `drawingTool` 设为某种画线，点一下（或点击）放一个点，拖一下一次放两个点；工具会一直开着，直到应用把它清掉，通常在 `onDrawingComplete` 里。没有工具时，按在画线上会选中它（`onDrawingSelect`）并显示端点，拖动可以移动整条画线或某个端点，Escape 取消选中，Delete 删除；锁定的画线能选中但不能移动。每次改动都通过 `onDrawingsChange` 给出完整列表，应用保存后再传回 `drawings`，所以用户和 agent 的画线是同一个列表。
+
 ## 静态投影
 
 `renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。
