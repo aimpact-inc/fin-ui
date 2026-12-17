@@ -145,7 +145,9 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 `indicators` 列出要画的指标，每项是一个 `name` 加可选的 `params`，例如 `[{ name: "ma", params: [5, 10, 20] }, { name: "boll" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]`。可用名称有 `ma`、`ema`、`boll`、`macd`、`rsi`、`kdj` 和 `vol`。MA、EMA、BOLL 画在主图上，VOL 在成交量窗格里加均线，MACD、RSI、KDJ 按给出的顺序各占下方一个窗格。参数缺失或无效时用常用默认值。设置 `indicators` 后，它会取代 `overlay`、`indicator` 和成交量均线。
 
-app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, data)` 修改这个列表。命令是 `{ op, name?, params?, last? }`：`list`、`add`、`update`、`remove`、`clear`，或 `compute`（在 `data` 上算出某个指标的数值，不改变图上显示的内容）。命令严格校验参数，不抛异常：返回 `{ ok, indicators, catalog?, lines?, dates?, error? }`，其中 `indicators` 是交回给图表的新列表，`error` 是 `{ code, message }`。`kLineCommandSchema()` 返回由指标目录生成的命令 JSON schema，可直接注册成 agent 的工具；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-command.schema.json`。
+`chartType` 决定主图怎么画：`candle`（默认）、`hollowCandle`（空心蜡烛）、`ohlc`（美国线）、`line`（收盘线）、`area`（面积图）或 `heikinAshi`（平均 K 线）。收盘线和面积图用 `lineClass` 的颜色，面积填充会画得较淡。平均 K 线只改变蜡烛本身：指标、最新价、图例和十字光标仍用真实价格。`priceScale` 决定价格轴的刻度：`linear`（默认）、`log`（对数，相同涨跌比例占相同高度；有价格小于或等于零时仍用线性），或 `percent`（百分比，坐标轴、最新价和十字光标标签显示相对于第一根可见 K 线收盘价的涨跌幅）。
+
+app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, data)` 修改 `indicators` 列表。命令是 `{ op, name?, params?, last? }`：`list`、`add`、`update`、`remove`、`clear`，或 `compute`（在 `data` 上算出某个指标的数值，不改变图上显示的内容）。命令严格校验参数，不抛异常：返回 `{ ok, indicators, catalog?, lines?, dates?, error? }`，其中 `indicators` 是交回给图表的新列表，`error` 是 `{ code, message }`。`kLineCommandSchema()` 返回由指标目录生成的命令 JSON schema，可直接注册成 agent 的工具；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-command.schema.json`。
 
 ## 静态投影
 

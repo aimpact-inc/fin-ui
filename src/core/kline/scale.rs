@@ -1,4 +1,4 @@
-//! Linear vertical pane scale and nice `1/2/5 × 10^n` tick selection.
+//! Vertical pane scale (linear, logarithmic or percent from a base) and nice `1/2/5 × 10^n` tick selection.
 
 /// Default symmetric vertical domain padding fraction (8% above max and 8% below min).
 pub const DEFAULT_PADDING: f64 = 0.08;
@@ -12,7 +12,22 @@ pub const MIN_TICKS: usize = 2;
 /// Maximum number of target value ticks per pane.
 pub const MAX_TICKS: usize = 8;
 
-/// Linear mapping between data values (`f64`) and vertical pane coordinates (`f32` points, top-down).
+/// How a [`Scale`] spaces its values.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ScaleMode {
+    /// Equal value steps take equal heights.
+    #[default]
+    Linear,
+    /// Equal ratios take equal heights, so a doubling looks the same at any price. Only for positive domains.
+    Log,
+    /// Linear, read as the change from `base` in percent; ticks fall on round percentages.
+    Percent {
+        /// The value that reads `0%`, such as the first visible close.
+        base: f64,
+    },
+}
+
+/// Mapping between data values (`f64`) and vertical pane coordinates (`f32` points, top-down).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scale {
     /// Minimum data value of the scale domain (maps to `bottom`).
@@ -23,6 +38,8 @@ pub struct Scale {
     pub top: f32,
     /// Bottom y coordinate of the pane, in points (`bottom >= top`).
     pub bottom: f32,
+    /// How values are spaced between `min` and `max`; `min` and `max` stay in data units whatever the mode.
+    pub mode: ScaleMode,
 }
 
 impl Scale {
@@ -37,6 +54,7 @@ impl Scale {
             max,
             top,
             bottom,
+            mode: ScaleMode::Linear,
         }
     }
 
@@ -76,6 +94,7 @@ impl Scale {
                 max: hi + pad,
                 top,
                 bottom,
+                mode: ScaleMode::Linear,
             }
         } else {
             let pad = if lo != 0.0 {
@@ -88,6 +107,7 @@ impl Scale {
                 max: hi + pad,
                 top,
                 bottom,
+                mode: ScaleMode::Linear,
             }
         }
     }
@@ -117,6 +137,72 @@ impl Scale {
             max,
             top,
             bottom,
+            mode: ScaleMode::Linear,
+        }
+    }
+
+    /// Builds a logarithmic scale over the visible `values` with [`DEFAULT_PADDING`] applied in log space, so the
+    /// margins look alike above and below. Any value at or below zero, or none finite, gives the linear scale
+    /// instead: a logarithm has no place for them.
+    pub fn log_from_values(values: impl IntoIterator<Item = f64>, top: f32, bottom: f32) -> Self {
+        let values: Vec<f64> = values.into_iter().filter(|v| v.is_finite()).collect();
+        if values.is_empty() || values.iter().any(|v| *v <= 0.0) {
+            return Self::from_values(values, top, bottom);
+        }
+        let logs = values.iter().map(|v| v.ln());
+        let linear = Self::from_values(logs, top, bottom);
+        let (min, max) = (linear.min.exp(), linear.max.exp());
+        if !min.is_finite() || !max.is_finite() || min <= 0.0 || max <= min {
+            return Self::from_values(values, top, bottom);
+        }
+        Self {
+            min,
+            max,
+            top,
+            bottom,
+            mode: ScaleMode::Log,
+        }
+    }
+
+    /// This scale read as the change from `base` in percent. A `base` that is not a positive finite number leaves
+    /// the scale as it was.
+    pub fn percent_from(self, base: f64) -> Self {
+        if !base.is_finite() || base <= 0.0 {
+            return self;
+        }
+        Self {
+            mode: ScaleMode::Percent { base },
+            ..self
+        }
+    }
+
+    /// `value` as the change from the percent base, in percent (`+12.5` for 12.5% above it); `None` unless the scale
+    /// reads in percent.
+    pub fn percent(&self, value: f64) -> Option<f64> {
+        match self.mode {
+            ScaleMode::Percent { base } => Some((value / base - 1.0) * 100.0),
+            _ => None,
+        }
+    }
+
+    /// The scale's position of `value` along its axis: the value itself, or its logarithm for a log scale.
+    fn axis(&self, value: f64) -> f64 {
+        match self.mode {
+            ScaleMode::Log => {
+                if value > 0.0 {
+                    value.ln()
+                } else {
+                    f64::NEG_INFINITY
+                }
+            }
+            _ => value,
+        }
+    }
+
+    fn unaxis(&self, position: f64) -> f64 {
+        match self.mode {
+            ScaleMode::Log => position.exp(),
+            _ => position,
         }
     }
 
@@ -126,29 +212,83 @@ impl Scale {
     }
 
     /// Maps a data `value` to a vertical coordinate in points (`max -> top`, `min -> bottom`).
+    ///
+    /// On a log scale a value at or below zero lies far below the pane.
     pub fn value_to_y(&self, value: f64) -> f32 {
-        let span = self.max - self.min;
+        let (lo, hi) = (self.axis(self.min), self.axis(self.max));
+        let span = hi - lo;
         let height = (self.bottom - self.top) as f64;
         if !span.is_finite() || span.abs() <= f64::EPSILON || !height.is_finite() || height <= 0.0 {
             return (self.top + self.bottom) * 0.5;
         }
-        self.top + (((self.max - value) / span) * height) as f32
+        let at = self.axis(value);
+        if at == f64::NEG_INFINITY {
+            return self.bottom + height as f32 * 10.0;
+        }
+        self.top + (((hi - at) / span) * height) as f32
     }
 
     /// Maps a vertical coordinate `y` (points) back to a data value (`top -> max`, `bottom -> min`).
     pub fn y_to_value(&self, y: f32) -> f64 {
-        let span = self.max - self.min;
+        let (lo, hi) = (self.axis(self.min), self.axis(self.max));
+        let span = hi - lo;
         let height = (self.bottom - self.top) as f64;
         if !span.is_finite() || span.abs() <= f64::EPSILON || !height.is_finite() || height <= 0.0 {
-            return (self.min + self.max) * 0.5;
+            return self.unaxis((lo + hi) * 0.5);
         }
-        self.max - ((y - self.top) as f64 / height) * span
+        self.unaxis(hi - ((y - self.top) as f64 / height) * span)
     }
 
-    /// Computes nice tick values for this scale using [`target_ticks`] derived from the pane height.
+    /// Computes nice tick values for this scale using [`target_ticks`] derived from the pane height: round values
+    /// for a linear scale, round percentages for a percent one (returned as values), and values of two significant
+    /// figures spread evenly up a log scale.
     pub fn ticks(&self) -> Vec<f64> {
-        nice_ticks(self.min, self.max, target_ticks(self.height()))
+        let target = target_ticks(self.height());
+        match self.mode {
+            ScaleMode::Linear => nice_ticks(self.min, self.max, target),
+            ScaleMode::Percent { base } => {
+                let pct = |v: f64| (v / base - 1.0) * 100.0;
+                nice_ticks(pct(self.min), pct(self.max), target)
+                    .into_iter()
+                    .map(|p| base * (1.0 + p / 100.0))
+                    .collect()
+            }
+            ScaleMode::Log => log_ticks(self.min, self.max, target),
+        }
     }
+}
+
+/// Ticks for a log scale over `[min, max]`: `target` points evenly spaced in log space, each rounded to two
+/// significant figures, kept inside the range, without repeats. A range narrower than a tripling is close enough to
+/// linear that round linear steps read better, and two figures would leave it with too few ticks.
+fn log_ticks(min: f64, max: f64, target: usize) -> Vec<f64> {
+    if !min.is_finite() || !max.is_finite() || min <= 0.0 || max <= min || target == 0 {
+        return Vec::new();
+    }
+    if max / min < 3.0 {
+        return nice_ticks(min, max, target);
+    }
+    let (lo, hi) = (min.ln(), max.ln());
+    let steps = target.max(2) - 1;
+    let mut out: Vec<f64> = Vec::with_capacity(target);
+    for k in 0..=steps {
+        let v = round_significant((lo + (hi - lo) * k as f64 / steps as f64).exp(), 2);
+        if v >= min && v <= max && out.last().is_none_or(|last| *last < v) {
+            out.push(v);
+        }
+    }
+    out
+}
+
+fn round_significant(value: f64, figures: i32) -> f64 {
+    if value == 0.0 || !value.is_finite() {
+        return value;
+    }
+    let exp = value.abs().log10().floor() as i32 - (figures - 1);
+    clean_decimal(
+        (value / 10.0_f64.powi(exp)).round() * 10.0_f64.powi(exp),
+        exp,
+    )
 }
 
 /// Computes the target tick count from a pane's `height` in points (~1 tick per 40 pt, clamped to `2..=8`).
@@ -336,5 +476,60 @@ mod tests {
         let signed = nice_ticks(-5.0, 5.0, 5);
         assert!(signed.contains(&0.0));
         assert!(signed.iter().all(|v| !v.is_sign_negative() || *v < 0.0));
+    }
+
+    #[test]
+    fn log_scale_maps_equal_ratios_to_equal_heights() {
+        let scale = Scale::log_from_values([10.0, 1000.0], 0.0, 300.0);
+        assert_eq!(scale.mode, ScaleMode::Log);
+        let (a, b, c) = (
+            scale.value_to_y(10.0),
+            scale.value_to_y(100.0),
+            scale.value_to_y(1000.0),
+        );
+        assert!(((a - b) - (b - c)).abs() < 1e-3);
+        assert!((scale.y_to_value(b) - 100.0).abs() < 1e-6);
+        // Log padding keeps the same share of height above and below.
+        assert!((c - scale.top - (scale.bottom - a)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn log_scale_ticks_are_round_and_inside() {
+        let scale = Scale::log_from_values([3.0, 900.0], 0.0, 320.0);
+        let ticks = scale.ticks();
+        assert!(ticks.len() >= 3);
+        assert!(ticks.windows(2).all(|w| w[0] < w[1]));
+        for t in &ticks {
+            assert!(*t >= scale.min && *t <= scale.max);
+            let exp = t.log10().floor() as i32 - 1;
+            let mantissa = t / 10f64.powi(exp);
+            assert!((mantissa - mantissa.round()).abs() < 1e-9, "{t}");
+        }
+        // A narrow range takes round linear steps.
+        let narrow = Scale::log_from_values([100.0, 120.0], 0.0, 320.0);
+        assert!(narrow.ticks().iter().all(|t| (t - t.round()).abs() < 1e-9));
+    }
+
+    #[test]
+    fn log_scale_falls_back_to_linear_at_or_below_zero() {
+        let scale = Scale::log_from_values([-1.0, 5.0], 0.0, 100.0);
+        assert_eq!(scale.mode, ScaleMode::Linear);
+        let scale = Scale::log_from_values([0.0, 5.0], 0.0, 100.0);
+        assert_eq!(scale.mode, ScaleMode::Linear);
+        assert!(Scale::log_from_values([2.0, 5.0], 0.0, 100.0).value_to_y(-1.0) > 100.0);
+    }
+
+    #[test]
+    fn percent_scale_reads_from_its_base_and_keeps_linear_geometry() {
+        let linear = Scale::from_values([90.0, 130.0], 0.0, 200.0);
+        let scale = linear.percent_from(100.0);
+        assert_eq!(scale.value_to_y(110.0), linear.value_to_y(110.0));
+        assert_eq!(scale.percent(125.0), Some(25.0));
+        assert_eq!(linear.percent(125.0), None);
+        for t in scale.ticks() {
+            let pct = scale.percent(t).unwrap();
+            assert!((pct - pct.round()).abs() < 1e-9, "{pct}");
+        }
+        assert_eq!(linear.percent_from(0.0).mode, ScaleMode::Linear);
     }
 }

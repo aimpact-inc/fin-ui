@@ -35,17 +35,18 @@ impl Point {
 }
 
 pub use axis::{DateTick, DateTickKind, Session, UtcDateTime, date_ticks, time_ticks};
-pub use bars::{Bar, Direction, bars_from_columns, series_from_columns};
+pub use bars::{Bar, Direction, bars_from_columns, heikin_ashi, series_from_columns};
 pub use gesture::{Action, Claim, GestureOutput, GestureRecognizer, InputEvent, Key};
 pub use indicators::{
     BollOutput, Indicator, IndicatorName, IndicatorOutput, KdjOutput, MacdOutput, compute,
 };
 pub use layout::{
-    Candle, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice, LayoutOptions, Pane,
-    PaneRatios, PaneSeries, Polyline, PositionedDateTick, Readout, Rect, SeriesKind, SeriesPane,
-    SeriesStyle, Sign, Size, SubPaneFamily, ValueTick, VolumeBar, VolumePane, layout, readout,
+    Candle, ChartType, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice,
+    LayoutOptions, Pane, PaneRatios, PaneSeries, Polyline, PositionedDateTick, PriceScale, Readout,
+    Rect, SeriesKind, SeriesPane, SeriesStyle, Sign, Size, SubPaneFamily, ValueTick, VolumeBar,
+    VolumePane, layout, readout,
 };
 pub use markers::marker_bar;
-pub use scale::{Scale, nice_ticks, target_ticks};
+pub use scale::{Scale, ScaleMode, nice_ticks, target_ticks};
 pub use update::SeriesChange;
 pub use viewport::{Fling, Viewport};

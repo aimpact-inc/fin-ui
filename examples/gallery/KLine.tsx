@@ -15,6 +15,9 @@ const PAGE = 30;
 /** A tick moves the last close; every so many ticks a new session opens. */
 const TICK_MS = 1000;
 const TICKS_PER_BAR = 8;
+/** The chart types and price scales the header steps through. */
+const CHART_TYPES = ["candle", "hollowCandle", "ohlc", "line", "area", "heikinAshi"] as const;
+const PRICE_SCALES = ["linear", "log", "percent"] as const;
 
 /** The weekday after `date` (`YYYY-MM-DD`), for the demo's made-up sessions. */
 function nextSession(date: string): string {
@@ -29,6 +32,8 @@ mount(() => {
   let loaded = Math.max(0, bars.length - FIRST);
   const rows = signal<Row[]>(bars.slice(loaded));
   const live = signal(true);
+  const chartType = signal(0);
+  const priceScale = signal(0);
   let ticks = 0;
 
   setInterval(() => {
@@ -62,20 +67,31 @@ mount(() => {
     }}>
       <View class="flex-row items-center justify-between px-3 py-2">
         <Text class="text-sm font-semibold text-foreground">{subject.code} · {currency}</Text>
-        <Button class="rounded-md px-2 py-1" onPress={() => live.set(!live())}>
-          <Text class="text-xs text-muted-foreground">{live() ? "Live · pause" : `Paused · as of ${asOf}`}</Text>
-        </Button>
+        <View class="flex-row items-center gap-1">
+          <Button class="rounded-md px-2 py-1" onPress={() => chartType.set((chartType() + 1) % CHART_TYPES.length)}>
+            <Text class="text-xs text-muted-foreground">{CHART_TYPES[chartType()]}</Text>
+          </Button>
+          <Button class="rounded-md px-2 py-1" onPress={() => priceScale.set((priceScale() + 1) % PRICE_SCALES.length)}>
+            <Text class="text-xs text-muted-foreground">{PRICE_SCALES[priceScale()]}</Text>
+          </Button>
+          <Button class="rounded-md px-2 py-1" onPress={() => live.set(!live())}>
+            <Text class="text-xs text-muted-foreground">{live() ? "Live · pause" : `Paused · as of ${asOf}`}</Text>
+          </Button>
+        </View>
       </View>
       <KLine
         class="flex-1"
         data={rows()}
         onReachStart={loadOlder}
+        chartType={CHART_TYPES[chartType()]}
+        priceScale={PRICE_SCALES[priceScale()]}
         indicators={[{ name: "ma", params: [5, 10, 20] }, { name: "vol" }, { name: "macd" }, { name: "rsi", params: [6, 14] }]}
         tools={platform.desktop || undefined}
         accessibilityLabel="Price history"
         upClass="fill-price-up stroke-price-up"
         downClass="fill-price-down stroke-price-down"
         flatClass="fill-muted-foreground stroke-muted-foreground"
+        lineClass="fill-chart-1 stroke-chart-1"
         seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
         gridClass="stroke-border"
         crosshairClass="stroke-muted-foreground"
