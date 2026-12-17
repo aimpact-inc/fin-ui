@@ -229,6 +229,12 @@ command, it never throws: the result is `{ ok, drawings, id?, readings?, kinds?,
 `kLineDrawingCommandSchema()` returns its JSON schema; `@aimpact-inc/fin-ui-spec` ships it as
 `kline-drawing-command.schema.json`.
 
+The reader draws too. Set `drawingTool` to a kind and a tap or click places each point, or a drag places two at once;
+the tool stays on until the app clears it, often in `onDrawingComplete`. With no tool, a press on a drawing selects it
+(`onDrawingSelect`) and shows its handles, a drag moves it or one of its points, Escape lets go of it and Delete removes
+it; a locked drawing selects but does not move. Each change arrives as `onDrawingsChange` with the whole list, to keep
+and pass back as `drawings`, so the reader's and the agent's drawings are one list.
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one
