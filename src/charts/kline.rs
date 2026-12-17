@@ -176,7 +176,7 @@ pub enum KLineChartType {
 }
 
 impl KLineChartType {
-    fn core(self) -> ChartType {
+    pub(crate) fn core(self) -> ChartType {
         match self {
             Self::Candle => ChartType::Candle,
             Self::HollowCandle => ChartType::HollowCandle,
@@ -203,7 +203,7 @@ pub enum KLinePriceScale {
 }
 
 impl KLinePriceScale {
-    fn core(self) -> PriceScale {
+    pub(crate) fn core(self) -> PriceScale {
         match self {
             Self::Linear => PriceScale::Linear,
             Self::Log => PriceScale::Log,
@@ -530,6 +530,11 @@ pub enum KLineEvent {
     /// The drawing tool finished a drawing: its id. The new drawing comes selected, in `onDrawingsChange` just before.
     #[args(id)]
     DrawingComplete(SharedString),
+    /// The sessions on screen changed: the oldest and newest bars' dates, `from` first. Sent when the chart first
+    /// lays out and each time a pan, a zoom or new data shows other bars. Hand them to `renderKLineSvg` to picture
+    /// what the reader sees, or to another chart to show the same dates.
+    #[args(from, to)]
+    RangeChange(SharedString, SharedString),
 }
 
 /// A tap fixes a point, while the toolbar follows the closing price at the cursor.
@@ -681,6 +686,8 @@ pub(crate) struct Callbacks {
     pub drawing_select: Option<Rc<dyn Fn(Option<SharedString>)>>,
     /// A drawing tool finished a drawing.
     pub drawing_complete: Option<Rc<dyn Fn(SharedString)>>,
+    /// The oldest and newest dates on screen, when they change.
+    pub range_change: Option<Rc<dyn Fn(SharedString, SharedString)>>,
 }
 
 /// The pointer's drawings: the editor and what it works on.
@@ -785,6 +792,9 @@ pub fn KLine(props: KLineProps, cx: Scope<KLineEvent>) -> impl IntoElement {
         drawing_complete: Some(Rc::new(move |id| {
             cx.emit(KLineEvent::DrawingComplete(id));
         })),
+        range_change: Some(Rc::new(move |from, to| {
+            cx.emit(KLineEvent::RangeChange(from, to));
+        })),
     };
     kline_view(
         computed(move || bars_of(&data.get())),
@@ -886,6 +896,27 @@ pub(crate) fn kline_view(
             if let Some(date) = date {
                 untracked(|| on_reach_start(date));
             }
+        });
+    }
+    if let Some(on_range_change) = callbacks.range_change.clone() {
+        let told = Rc::new(RefCell::new(None::<(String, String)>));
+        effect(move || {
+            let visible = frame.with(|f| f.visible.clone());
+            let range = bars.with(|b| {
+                let first = b.get(visible.start)?;
+                let last = b.get(visible.end.checked_sub(1)?)?;
+                Some((first.date.clone(), last.date.clone()))
+            });
+            let Some(range) = range else {
+                return;
+            };
+            if told.borrow().as_ref() == Some(&range) {
+                return;
+            }
+            told.replace(Some(range.clone()));
+            // Told from a task, not from inside the effect, so the app can write its signals as it hears it.
+            let on_range_change = on_range_change.clone();
+            spawn(async move { on_range_change(range.0.into(), range.1.into()) });
         });
     }
 

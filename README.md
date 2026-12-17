@@ -256,6 +256,16 @@ wide; it follows the settings' `extremes`, which the toolbar and `setExtremes` t
 the date the price adjustment stops at and draws a dashed line between the bar before it and the bar on or after it,
 labeled `Adj. cutoff`. The levels, the line and their labels take `referenceClass`.
 
+More also has Screenshot, and the toolbar ends with a full-screen button. NSH cannot capture what a canvas paints, so
+`onScreenshot` asks the app for a picture and `renderKLineSvg(data, settings, drawings, view, options)` makes one: the
+same bars, settings and drawings as one self-contained SVG, over the sessions `view` names (`{ session?, from?, to?,
+height? }`) at the `options` of `renderChartSvg`. `KLine`'s `onRangeChange` sends the oldest and newest dates on screen
+as the reader pans and zooms, so passing them as `from` and `to` pictures what the reader sees. The app saves the SVG,
+or turns it into a PNG where it needs one; an agent can call it to show what it drew. `onFullscreenChange` asks to fill
+the window or to leave: the app keeps `fullscreen`, hands it back to the toolbar and lays the workbench out to fill its
+window, without making the chart again. On desktop it can also make the window full screen (`nsh/desktop`'s
+`toggleFullScreen`).
+
 ## Static projection
 
 `renderChartSvg(item, options)` (Rust `cards::print::render_chart_svg`) draws a catalog item's view as one

@@ -28,10 +28,12 @@ mod cards;
 mod charts;
 mod kline;
 mod svg;
+mod workbench;
 
 use std::fmt;
 
 pub use svg::escape;
+pub use workbench::{DEFAULT_KLINE_HEIGHT, KLinePicture, MIN_KLINE_HEIGHT, render_kline_svg};
 
 use crate::base::{ChartPaletteName, Locale, PriceConvention, direction_class};
 use crate::cards::data::FinanceItem;

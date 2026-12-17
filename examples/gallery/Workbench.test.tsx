@@ -69,3 +69,23 @@ test("Workbench marks the high, the low, a risk note and the adjustment cutoff",
   // The cutoff and the markers stay.
   expect(app.texts()).toContain("Adj. cutoff");
 });
+
+test("Workbench takes a screenshot of the sessions on screen", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 900, height: 700 });
+  await app.press("label:More");
+  await app.press("role:menuitem[Screenshot]");
+  const shot = status(app).match(/screenshot (\S+) to (\S+), (\d+) KB/);
+  expect(shot).toBeTruthy();
+  expect(shot![1]! < shot![2]!).toBe(true);
+  expect(Number(shot![3])).toBeGreaterThan(0);
+});
+
+test("Workbench fills the window in full screen and comes back", async () => {
+  const app = await open("./Workbench.tsx", { platform: "ios", width: 390, height: 844 });
+  expect(app.texts()).toContain("Ask agent");
+  await app.press("role:button[Full screen]");
+  expect(app.texts()).not.toContain("Ask agent");
+  expect(status(app)).toBe("");
+  await app.press("role:button[Exit full screen]");
+  expect(app.texts()).toContain("Ask agent");
+});
