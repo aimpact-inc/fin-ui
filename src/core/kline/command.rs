@@ -151,6 +151,30 @@ const SAR: &[ParamSpec] = &[
     percent("maxPercent", 20.0),
 ];
 
+const BRAR: &[ParamSpec] = &[period("period", 26.0)];
+const CCI: &[ParamSpec] = &[period("period", 20.0)];
+const DMI: &[ParamSpec] = &[period("period", 14.0), period("adxPeriod", 6.0)];
+const CR: &[ParamSpec] = &[
+    period("period", 26.0),
+    period("ma1", 10.0),
+    period("ma2", 20.0),
+    period("ma3", 40.0),
+    period("ma4", 60.0),
+];
+const PSY: &[ParamSpec] = &[period("period", 12.0), period("maPeriod", 6.0)];
+const DMA: &[ParamSpec] = &[
+    period("short", 10.0),
+    period("long", 50.0),
+    period("maPeriod", 10.0),
+];
+const TRIX: &[ParamSpec] = &[period("period", 12.0), period("maPeriod", 9.0)];
+const OBV: &[ParamSpec] = &[period("maPeriod", 30.0)];
+const VR: &[ParamSpec] = &[period("period", 26.0), period("maPeriod", 6.0)];
+const MTM: &[ParamSpec] = &[period("period", 12.0), period("maPeriod", 6.0)];
+const EMV: &[ParamSpec] = &[period("period", 14.0), period("maPeriod", 9.0)];
+const AO: &[ParamSpec] = &[period("short", 5.0), period("long", 34.0)];
+const ROC: &[ParamSpec] = &[period("period", 12.0), period("maPeriod", 6.0)];
+
 /// Every indicator, in the order of [`IndicatorName::ALL`].
 pub fn catalog() -> [StudyInfo; IndicatorName::ALL.len()] {
     IndicatorName::ALL.map(info)
@@ -204,6 +228,72 @@ pub const fn info(name: IndicatorName) -> StudyInfo {
         ),
         IndicatorName::Rsi => ("Relative strength index", StudyPane::Sub, PERIOD, true),
         IndicatorName::Kdj => ("Stochastic KDJ", StudyPane::Sub, KDJ, false),
+        IndicatorName::Bias => (
+            "Bias: the gap of the close from its moving average, in percent",
+            StudyPane::Sub,
+            PERIOD,
+            true,
+        ),
+        IndicatorName::Brar => (
+            "BRAR: the BR and AR sentiment ratios",
+            StudyPane::Sub,
+            BRAR,
+            false,
+        ),
+        IndicatorName::Cci => ("Commodity channel index", StudyPane::Sub, CCI, false),
+        IndicatorName::Dmi => (
+            "Directional movement: PDI, MDI, ADX and ADXR",
+            StudyPane::Sub,
+            DMI,
+            false,
+        ),
+        IndicatorName::Cr => (
+            "Energy ratio CR and four shifted averages of it",
+            StudyPane::Sub,
+            CR,
+            false,
+        ),
+        IndicatorName::Psy => (
+            "Psychological line: the share of rising bars",
+            StudyPane::Sub,
+            PSY,
+            false,
+        ),
+        IndicatorName::Dma => (
+            "The gap between two moving averages, and its average",
+            StudyPane::Sub,
+            DMA,
+            false,
+        ),
+        IndicatorName::Trix => (
+            "TRIX: the rate of change of a triple EMA",
+            StudyPane::Sub,
+            TRIX,
+            false,
+        ),
+        IndicatorName::Obv => ("On-balance volume", StudyPane::Sub, OBV, false),
+        IndicatorName::Vr => (
+            "Volume ratio of rising to falling bars",
+            StudyPane::Sub,
+            VR,
+            false,
+        ),
+        IndicatorName::Wr => ("Williams %R", StudyPane::Sub, PERIOD, true),
+        IndicatorName::Mtm => (
+            "Momentum: the close less the close some bars back",
+            StudyPane::Sub,
+            MTM,
+            false,
+        ),
+        IndicatorName::Emv => ("Ease of movement", StudyPane::Sub, EMV, false),
+        IndicatorName::Ao => (
+            "Awesome oscillator, drawn as a histogram",
+            StudyPane::Sub,
+            AO,
+            false,
+        ),
+        IndicatorName::Roc => ("Rate of change, in percent", StudyPane::Sub, ROC, false),
+        IndicatorName::Pvt => ("Price and volume trend", StudyPane::Sub, &[], false),
         IndicatorName::VolMa => (
             "Moving averages of the volume",
             StudyPane::Volume,
@@ -217,7 +307,14 @@ pub const fn info(name: IndicatorName) -> StudyInfo {
         pane,
         params,
         repeats,
-        needs_volume: matches!(name, IndicatorName::VolMa | IndicatorName::Avp),
+        needs_volume: matches!(
+            name,
+            IndicatorName::VolMa
+                | IndicatorName::Avp
+                | IndicatorName::Obv
+                | IndicatorName::Vr
+                | IndicatorName::Emv
+        ),
     }
 }
 
@@ -952,6 +1049,34 @@ mod tests {
         .map(|l| l.label)
         .collect();
         assert_eq!(labels, ["SMA", "BBI", "SAR", "AVP"]);
+        for name in [IndicatorName::Obv, IndicatorName::Vr, IndicatorName::Emv] {
+            assert_eq!(code(compute(name, &bars(10, false))), ErrorCode::NoVolume);
+        }
+        let labels: Vec<String> = [
+            (IndicatorName::Bias, &[6.0, 12.0][..]),
+            (IndicatorName::Brar, &[]),
+            (IndicatorName::Cr, &[]),
+            (IndicatorName::Wr, &[14.0]),
+            (IndicatorName::Ao, &[]),
+            (IndicatorName::Pvt, &[]),
+        ]
+        .into_iter()
+        .flat_map(|(n, p)| compute_lines(&b, n, p))
+        .map(|l| l.label)
+        .collect();
+        assert_eq!(
+            labels,
+            [
+                "BIAS6", "BIAS12", "BR", "AR", "CR", "MA1", "MA2", "MA3", "MA4", "WR14", "AO",
+                "PVT"
+            ]
+        );
+        assert_eq!(
+            check_params(IndicatorName::Wr, &[6.0, 10.0, 14.0, 28.0]).unwrap(),
+            [6.0, 10.0, 14.0, 28.0]
+        );
+        assert!(check_params(IndicatorName::Dmi, &[14.0, 0.5]).is_err());
+        assert!(check_params(IndicatorName::Pvt, &[3.0]).is_err());
         assert!(check_params(IndicatorName::Avp, &[5.0]).is_err());
         assert_eq!(
             check_params(IndicatorName::Sar, &[1.5, 1.5, 15.0]).unwrap(),

@@ -114,6 +114,41 @@ pub enum KLineStudy {
     Rsi,
     /// KDJ in its own pane; params are the period and the K and D smoothing (default 9, 3, 3).
     Kdj,
+    /// Bias from the moving average in its own pane, one line per period; params are the periods (default 6, 12, 24).
+    Bias,
+    /// BR and AR in their own pane; param is the period (default 26).
+    Brar,
+    /// The commodity channel index in its own pane; param is the period (default 20).
+    Cci,
+    /// PDI, MDI, ADX and ADXR in their own pane; params are the period and the ADX period (default 14, 6).
+    Dmi,
+    /// The energy ratio CR and four shifted averages in their own pane; params are the period and the four average
+    /// periods (default 26, 10, 20, 40, 60).
+    Cr,
+    /// The psychological line and its average in their own pane; params are the period and the average period
+    /// (default 12, 6).
+    Psy,
+    /// The gap between two moving averages and its average in their own pane; params are the short, long and average
+    /// periods (default 10, 50, 10).
+    Dma,
+    /// TRIX and its average in their own pane; params are the period and the average period (default 12, 9).
+    Trix,
+    /// On-balance volume and its average in their own pane; param is the average period (default 30).
+    Obv,
+    /// The volume ratio and its average in their own pane; params are the period and the average period (default 26, 6).
+    Vr,
+    /// Williams %R in its own pane, one line per period; params are the periods (default 6, 10, 14).
+    Wr,
+    /// Momentum and its average in their own pane; params are the period and the average period (default 12, 6).
+    Mtm,
+    /// Ease of movement and its average in their own pane; params are the period and the average period (default 14, 9).
+    Emv,
+    /// The awesome oscillator, a histogram in its own pane; params are the short and long periods (default 5, 34).
+    Ao,
+    /// The rate of change and its average in their own pane; params are the period and the average period (default 12, 6).
+    Roc,
+    /// The price and volume trend in its own pane; takes no params.
+    Pvt,
     /// Volume averages on the volume pane; params are the periods (default 5, 10).
     Vol,
 }
@@ -132,6 +167,22 @@ impl KLineStudy {
             Self::Macd => IndicatorName::Macd,
             Self::Rsi => IndicatorName::Rsi,
             Self::Kdj => IndicatorName::Kdj,
+            Self::Bias => IndicatorName::Bias,
+            Self::Brar => IndicatorName::Brar,
+            Self::Cci => IndicatorName::Cci,
+            Self::Dmi => IndicatorName::Dmi,
+            Self::Cr => IndicatorName::Cr,
+            Self::Psy => IndicatorName::Psy,
+            Self::Dma => IndicatorName::Dma,
+            Self::Trix => IndicatorName::Trix,
+            Self::Obv => IndicatorName::Obv,
+            Self::Vr => IndicatorName::Vr,
+            Self::Wr => IndicatorName::Wr,
+            Self::Mtm => IndicatorName::Mtm,
+            Self::Emv => IndicatorName::Emv,
+            Self::Ao => IndicatorName::Ao,
+            Self::Roc => IndicatorName::Roc,
+            Self::Pvt => IndicatorName::Pvt,
             Self::Vol => IndicatorName::VolMa,
         }
     }
@@ -149,6 +200,22 @@ impl KLineStudy {
             IndicatorName::Macd => Self::Macd,
             IndicatorName::Rsi => Self::Rsi,
             IndicatorName::Kdj => Self::Kdj,
+            IndicatorName::Bias => Self::Bias,
+            IndicatorName::Brar => Self::Brar,
+            IndicatorName::Cci => Self::Cci,
+            IndicatorName::Dmi => Self::Dmi,
+            IndicatorName::Cr => Self::Cr,
+            IndicatorName::Psy => Self::Psy,
+            IndicatorName::Dma => Self::Dma,
+            IndicatorName::Trix => Self::Trix,
+            IndicatorName::Obv => Self::Obv,
+            IndicatorName::Vr => Self::Vr,
+            IndicatorName::Wr => Self::Wr,
+            IndicatorName::Mtm => Self::Mtm,
+            IndicatorName::Emv => Self::Emv,
+            IndicatorName::Ao => Self::Ao,
+            IndicatorName::Roc => Self::Roc,
+            IndicatorName::Pvt => Self::Pvt,
             IndicatorName::VolMa => Self::Vol,
         }
     }
@@ -2583,7 +2650,8 @@ fn pane_of(kind: kline::SeriesKind) -> PaneOf {
         K::MacdDif | K::MacdDea | K::MacdHistogram => PaneOf::Indicator(SubPaneFamily::Macd),
         K::Rsi(_) => PaneOf::Indicator(SubPaneFamily::Rsi),
         K::KdjK | K::KdjD | K::KdjJ => PaneOf::Indicator(SubPaneFamily::Kdj),
-        K::Study { .. } => PaneOf::Main,
+        K::Study { name, .. } if name.is_main_overlay() => PaneOf::Main,
+        K::Study { name, .. } => PaneOf::Indicator(SubPaneFamily::Study(name)),
     }
 }
 

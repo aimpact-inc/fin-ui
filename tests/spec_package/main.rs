@@ -77,7 +77,9 @@ fn kline_command_schema_parses_and_names_every_indicator() {
     assert_eq!(
         names,
         [
-            "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj", "vol"
+            "ma", "ema", "sma", "boll", "bbi", "sar", "avp", "macd", "rsi", "kdj", "bias", "brar",
+            "cci", "dmi", "cr", "psy", "dma", "trix", "obv", "vr", "wr", "mtm", "emv", "ao", "roc",
+            "pvt", "vol"
         ]
     );
     // Every operation the schema lists, with every name it lists, decodes as `applyKLineCommand`'s command.

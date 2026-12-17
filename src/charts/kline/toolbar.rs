@@ -176,13 +176,36 @@ const STUDY_GROUPS: [(&str, &str, &str, &[KLineStudy]); 3] = [
         "Sub chart",
         "副图",
         "副圖",
-        &[KLineStudy::Macd, KLineStudy::Rsi, KLineStudy::Kdj],
+        &[
+            KLineStudy::Macd,
+            KLineStudy::Rsi,
+            KLineStudy::Kdj,
+            KLineStudy::Bias,
+            KLineStudy::Brar,
+            KLineStudy::Cci,
+            KLineStudy::Dmi,
+            KLineStudy::Cr,
+            KLineStudy::Psy,
+            KLineStudy::Dma,
+            KLineStudy::Trix,
+            KLineStudy::Obv,
+            KLineStudy::Vr,
+            KLineStudy::Wr,
+            KLineStudy::Mtm,
+            KLineStudy::Emv,
+            KLineStudy::Ao,
+            KLineStudy::Roc,
+            KLineStudy::Pvt,
+        ],
     ),
     ("Volume", "成交量", "成交量", &[KLineStudy::Vol]),
 ];
 
 const POPUP: &str =
     "min-w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md";
+/// The indicator menu, wide enough for the sub chart's three columns.
+const WIDE_POPUP: &str =
+    "min-w-64 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md";
 const ITEM: &str =
     "flex-row items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted focus:bg-muted";
 const HEADING: &str = "px-2 pt-2 pb-1 text-xs text-muted-foreground";
@@ -365,15 +388,21 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
         ));
 
     let indicator_menu = menu()
-        .popup_class(cls(POPUP))
+        .popup_class(cls(WIDE_POPUP))
         .trigger(trigger(
             move || tr(locale.get(), "Indicators", "指标", "指標").into(),
             move || tr(locale.get(), "Indicators", "指标", "指標"),
         ))
         .children(STUDY_GROUPS.map(|(en, hans, hant, list)| {
+            // The sub chart's nineteen go three to a row, so the menu stays about as tall as the main chart's list.
+            let items = view().app_class(cls(if list.len() > 8 {
+                "grid grid-cols-3"
+            } else {
+                "flex flex-col"
+            }));
             view()
                 .child(heading(move || tr(locale.get(), en, hans, hant)))
-                .children(list.iter().map(|&study| {
+                .child(items.children(list.iter().map(|&study| {
                     let name = study.name();
                     check_item(
                         move || name.as_str().into(),
@@ -402,7 +431,7 @@ pub fn KLineToolbar(props: KLineToolbarProps, cx: Scope<KLineToolbarEvent>) -> i
                             });
                         },
                     )
-                }))
+                })))
         }));
 
     let draw_menu = menu()
