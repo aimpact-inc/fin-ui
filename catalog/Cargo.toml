@@ -1,6 +1,6 @@
 [package]
 name = "fin-ui-catalog"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "fin-ui's finance catalog for gen-ui's native renderer (gen-ui-nsh), in Rust"
@@ -22,13 +22,13 @@ path = "rust/tests/surface.rs"
 nsh-design = ["fin-ui/nsh-design"]
 
 [dependencies]
-fin-ui = { path = "..", version = "0.9.0" }
-gen-ui-nsh = "0.6"
-nsh-core = "0.10"
+fin-ui = { path = "..", version = "0.10.0" }
+gen-ui-nsh = "0.8"
+nsh-core = "0.11"
 serde_json = "1"
 
 # The headless engine does not build for the web.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-nsh-base = { version = "0.10", default-features = false }
-nsh-engine = { version = "0.10", default-features = false }
-nsh-testing = { version = "0.10", default-features = false }
+nsh-base = { version = "0.11", default-features = false }
+nsh-engine = { version = "0.11", default-features = false }
+nsh-testing = { version = "0.11", default-features = false }
