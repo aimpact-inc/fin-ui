@@ -1,6 +1,6 @@
 {
   "name": "@aimpact-inc/fin-ui-static",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "fin-ui's static projection without NSH: every finance catalog component as one self-contained SVG, from a WebAssembly module with no imports.",
   "license": "Apache-2.0",
   "repository": {

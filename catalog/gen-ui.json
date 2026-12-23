@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/aimpact-inc/gen-ui",
-  "tag": "v0.6.0",
-  "commit": "b1f7441b4e46624f5a41a2a3e327a7faf6e3d7ca221f6fc834fd77b2a3457a20",
-  "version": "0.6.0",
-  "checksum": "sha256-769eb6c92e6f86db1e0c916a693a32bc330172066a95cffd8e76d78dbdc6f224",
+  "tag": "v0.8.0",
+  "commit": "3e477e199cc578e94c031c5c7afa2fbcbbeb022e401359e0c14dac12e4e80555",
+  "version": "0.8.0",
+  "checksum": "sha256-5b281f59bb322fe3efe42f2cafa418b53e67677cf0941e389e60cd236919ee4a",
   "hostVersion": "0.6.0"
 }

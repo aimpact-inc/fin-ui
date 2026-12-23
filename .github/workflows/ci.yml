@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # GitHub often has no arm64 macOS runner free and cancels the job; the crate is architecture-neutral.
+        os: [ubuntu-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -114,12 +115,12 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: Install Linux libclang for the NSH QuickJS test runner
         run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libclang-dev pkg-config
-      - name: Install pinned NSH CLI v0.10.0 (138a434)
+      - name: Install pinned NSH CLI v0.11.0 (02c8f4f)
         run: |
-          NSH_DIR="$RUNNER_TEMP/nsh-0.10.0"
+          NSH_DIR="$RUNNER_TEMP/nsh-0.11.0"
           mkdir -p "$NSH_DIR"
-          curl -fsSLo "$NSH_DIR/nsh.tar.gz" "https://github.com/longbridge/nsh/releases/download/v0.10.0/nsh-linux-x86_64.tar.gz"
-          echo "e3cf02629ba3efc781f76a60a29b7a85d89c5fba700dc868f346136f987e7f01  $NSH_DIR/nsh.tar.gz" | sha256sum -c -
+          curl -fsSLo "$NSH_DIR/nsh.tar.gz" "https://github.com/longbridge/nsh/releases/download/v0.11.0/nsh-linux-x86_64.tar.gz"
+          echo "518c8536ce9c4bbcf47b5827af70404027a2bb7d287c05f1537d0dbbdd4dc287  $NSH_DIR/nsh.tar.gz" | sha256sum -c -
           tar -xzf "$NSH_DIR/nsh.tar.gz" -C "$NSH_DIR"
           NSH_BIN="$(find "$NSH_DIR" -maxdepth 3 -type f -name nsh | head -n 1)"
           test -x "$NSH_BIN"
@@ -131,8 +132,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target/nsh
-          key: nsh-linux-v0.10.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'nsh.json', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
-          restore-keys: nsh-linux-v0.10.0-
+          key: nsh-linux-v0.11.0-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'nsh.json', 'catalog/test/nsh.json', 'examples/gallery/nsh.json') }}
+          restore-keys: nsh-linux-v0.11.0-
       # The root nsh.json requires nsh-gen-ui from crates.io; catalog/test/nsh.lock pins the version and checksum catalog/gen-ui.json names.
       - name: Type check the catalog implementation and its test app, installing nsh-gen-ui from crates.io (nsh check)
         working-directory: catalog/test
