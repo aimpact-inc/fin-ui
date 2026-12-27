@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use super::{ChartSvgError, Ink};
-use crate::core::layout::{LinearScale, nice_linear_ticks};
+use crate::core::layout::{LinearScale, nice_linear_ticks, text_em};
 
 /// Chrome text size: the screen's `text-xs` at print scale.
 pub(super) const FONT: f64 = 11.0;
@@ -48,25 +48,10 @@ pub(super) fn n(v: f64) -> String {
     }
 }
 
-/// An estimate of `text`'s width at `size`: 1 em for CJK and full-width forms, 0.6 em otherwise, 0.3 em a space.
-/// Print has no font metrics, so this decides room for labels and legend wrapping only.
+/// [`text_em`]'s estimate of `text`'s width at `size`. Print has no font metrics, so this decides room for labels and
+/// legend wrapping only.
 pub(super) fn text_width(text: &str, size: f64) -> f64 {
-    text.chars()
-        .map(|c| match c as u32 {
-            0x20 => 0.3,
-            0x41..=0x5A => 0.68,
-            0x1100..=0x115F
-            | 0x2460..=0x27BF
-            | 0x2E80..=0xA4CF
-            | 0xAC00..=0xD7A3
-            | 0xF900..=0xFAFF
-            | 0xFE30..=0xFE4F
-            | 0xFF00..=0xFF60
-            | 0xFFE0..=0xFFE6 => 1.0,
-            _ => 0.6,
-        })
-        .sum::<f64>()
-        * size
+    text_em(text) * size
 }
 
 /// Where a text's `x` is.

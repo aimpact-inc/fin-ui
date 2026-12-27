@@ -15,6 +15,7 @@ mod card;
 mod cue;
 mod delta;
 mod frozen_table;
+mod ledger;
 mod locale;
 mod look;
 mod missing;
@@ -37,6 +38,10 @@ pub use delta::{delta, direction_class};
 pub use frozen_table::{
     FrozenCell, FrozenCellTone, FrozenColumn, FrozenQuoteTable, FrozenQuoteTableProps, FrozenRow,
     FrozenSortDirection, FrozenTableSnapshot, next_frozen_sort, order_frozen_rows,
+};
+pub use ledger::{
+    LedgerAlign, LedgerColumn, LedgerFigure, LedgerFigures, LedgerFiguresProps, LedgerTable,
+    LedgerTableProps,
 };
 pub use locale::{Locale, PriceConvention};
 pub use missing::{MISSING_VALUE_TEST_ID, missing_value};

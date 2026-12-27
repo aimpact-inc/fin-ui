@@ -100,6 +100,8 @@ pub use crate::charts::depth::{DepthChart, DepthChartProps};
 // Order book ladder, chip distribution (#25).
 pub use crate::cards::order_book::{OrderBook, OrderBookProps};
 pub use crate::charts::chips::{ChipDistribution, ChipDistributionProps};
+// Written tables and figures, ruled as a statement.
+pub use crate::base::{LedgerFigures, LedgerFiguresProps, LedgerTable, LedgerTableProps};
 // Frozen-column sortable quote table & fixed-income / bonds vertical.
 pub use crate::base::{FrozenQuoteTable, FrozenQuoteTableProps};
 pub use crate::cards::bonds::calculator::{BondCalculator, BondCalculatorProps};
@@ -133,6 +135,8 @@ pub use crate::charts::bonds::{
 fn native(registry: &mut Registry) {
     registry.register::<AsOf>();
     registry.register::<FrozenQuoteTable>();
+    registry.register::<LedgerTable>();
+    registry.register::<LedgerFigures>();
     registry.register::<SourceLine>();
     registry.register::<KLine>();
     registry.register::<KLineToolbar>();
