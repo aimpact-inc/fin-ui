@@ -14,6 +14,9 @@ WebAssembly does.
 - `financeTables(item, locale)`: every component's Data tables. They are `metric_table`'s projection, since it is a
   table on screen too, and the figures under any other view. Each carries the snapshot's `source` line when it names
   one.
+- `renderWebSourcedSvg(snapshot, options)` and `webSourcedTables(snapshot, props, locale)`: a view of figures read on
+  public web pages (`WebSourcedSnapshot`). The image and every table title say that the figures are not verified; the
+  tables also give each figure's page wording, quote, address and dates. A web-sourced metric table has only tables.
 - `renderKLineSvg(data, settings, drawings, view, options)`: the K-line workbench's chart, as its Screenshot pictures
   it. `data` is the bars (`{ date, open, high, low, close, volume? }`, oldest first); `settings` and `drawings` are
   what the workbench saves, so an agent's lines and indicators come out as the reader saw them; `view` picks the
@@ -42,7 +45,7 @@ import module from '@aimpact-inc/fin-ui-static/fin-ui-static.wasm';
 await init(module);
 ```
 
-The module is about 690 KB, 230 KB gzipped. Compile it once; every call after `init()` is synchronous.
+The module is about 970 KB, 310 KB gzipped. Compile it once; every call after `init()` is synchronous.
 
 ## Errors
 

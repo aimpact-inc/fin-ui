@@ -8,10 +8,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { admitModelSubmission, registerCatalog, snapshotValidatorKey } from "@aimpact-inc/gen-ui-host";
+import { admitModelSubmission, projectSurfaceForRenderer, registerCatalog, snapshotValidatorKey } from "@aimpact-inc/gen-ui-host";
 
 import { FIXTURES } from "../../examples/gallery/fixtures.ts";
-import { FINANCE_CATALOG_ID, financeAdapters } from "../../packages/fin-ui-spec/adapters.js";
+import { WEB_FIXTURES } from "../../examples/gallery/web-fixtures.ts";
+import { FINANCE_CATALOG_ID, WEB_SOURCED_CATALOG_ID, financeAdapters, webSourcedAdapter } from "../../packages/fin-ui-spec/adapters.js";
 
 const json = (path: string | URL) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const pin = json("../gen-ui.json");
@@ -20,6 +21,7 @@ const locked = json("../test/nsh.lock").packages.find((p: { name: string }) => p
 const genUi = pathToFileURL(join(process.env.NSH_HOME ?? join(homedir(), ".nsh"), "nshms", locked.dir, "/"));
 const { checkVisibleWhenCopy } = await import(new URL("testkit/catalog-checks.ts", genUi).href);
 const catalog = json("../catalog.json");
+const webCatalog = json("../web-catalog.json");
 const standard = json(new URL("catalogs/standard/catalog.json", genUi));
 
 test("NSH resolves gen-ui to the pinned crates.io release and matching Host version", () => {
@@ -43,7 +45,9 @@ const KPI = {
 };
 
 test("copies gen-ui's visibleWhen schema byte for byte", () => {
-  assert.deepEqual(checkVisibleWhenCopy(catalog, json(new URL("schemas/visible-when.json", genUi))), []);
+  for (const definition of [catalog, webCatalog]) {
+    assert.deepEqual(checkVisibleWhenCopy(definition, json(new URL("schemas/visible-when.json", genUi))), []);
+  }
 });
 
 test("a prop name shared with the standard catalog keeps its schema", () => {
@@ -124,4 +128,55 @@ test("rejects a MetricCompare that selects one metric twice", () => {
   assert.deepEqual(!result.ok && result.errors.map(({ code, pointer }) => ({ code, pointer })), [
     { code: "schema_invalid", pointer: "/components/0/metrics/1" },
   ]);
+});
+
+test("the web-sourced catalog registers on its own and admits a snapshot its adapter accepts", () => {
+  const registered = registerCatalog(webCatalog);
+  assert.ok(registered.ok, JSON.stringify(!registered.ok && registered.errors));
+  assert.equal(webCatalog.catalogId, WEB_SOURCED_CATALOG_ID);
+  const submit = (snapshot: unknown) =>
+    admitModelSubmission(
+      { components: [{ id: "root", component: "WebSourced", snapshot: { "@path": "/bindings/data" } }], bindings: { data: { ref: "data" } } },
+      {
+        defaultCatalogId: WEB_SOURCED_CATALOG_ID,
+        catalogs: new Map([[WEB_SOURCED_CATALOG_ID, registered.catalog]]),
+        snapshotValidators: new Map([[snapshotValidatorKey(WEB_SOURCED_CATALOG_ID, "WebSourced"), webSourcedAdapter().validateSnapshot]]),
+        presentation: "card",
+        resolver: () => ({ ok: true, snapshotRoot: snapshot, sourceId: "web-evidence" }),
+        trustedSources: new Set(["web-evidence"]),
+        checkText: () => ({ ok: true }),
+      },
+    );
+  for (const [name, snapshot] of Object.entries(WEB_FIXTURES)) assert.equal(submit(snapshot).ok, true, name);
+  assert.equal(submit({ ...WEB_FIXTURES.kpi, figures: {} }).ok, false);
+});
+
+test("the Host sends a renderer without the web-sourced catalog an upgrade notice and none of its figures", () => {
+  const standardId = "aimpact-inc/gen-ui/standard/v1";
+  const read = (supported: string[]) =>
+    projectSurfaceForRenderer(
+      {
+        itemId: "report",
+        rev: 1,
+        defaultCatalogId: standardId,
+        components: [
+          { id: "root", component: "Column", children: ["web"] },
+          { id: "web", component: "WebSourced", "@catalogId": WEB_SOURCED_CATALOG_ID, snapshot: { "@path": "/bindings/data" } },
+        ],
+        bindings: new Map([["data", { snapshotRoot: WEB_FIXTURES.kpi }]]),
+        hostBoundByComponentId: new Map([["web", { catalogId: WEB_SOURCED_CATALOG_ID, component: "WebSourced", bindingName: "data" }]]),
+        statusByComponentId: { web: "ready" },
+        uiInitial: {},
+      },
+      new Set([standardId, ...supported]),
+    );
+  const old = read([FINANCE_CATALOG_ID]);
+  assert.ok(old.kind === "surface");
+  assert.deepEqual(old.substitutedBlocks, ["web"]);
+  const text = JSON.stringify(old.createSurface);
+  assert.match(text, /"component":"UpgradeRequired"/);
+  assert.doesNotMatch(text, /751/);
+  const current = read([FINANCE_CATALOG_ID, WEB_SOURCED_CATALOG_ID]);
+  assert.ok(current.kind === "surface");
+  assert.deepEqual(current.substitutedBlocks, []);
 });

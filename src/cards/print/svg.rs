@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use super::{ChartSvgError, Ink};
+use super::{ChartSvgError, Ink, WebFrame};
 use crate::core::layout::{LinearScale, nice_linear_ticks, text_em};
 
 /// Chrome text size: the screen's `text-xs` at print scale.
@@ -454,8 +454,11 @@ impl<'a> Doc<'a> {
     }
 
     /// The finished, self-contained document: the body drawn down to `height`, then the snapshot's source line when
-    /// it names one.
+    /// it names one. A web-sourced view's mark stands over the body and its pages under it.
     pub(super) fn finish(mut self, mut height: f64, label: &str) -> String {
+        if let Some(frame) = &self.ink.web {
+            height = self.web_frame(frame, height);
+        }
         if let Some(source) = self.ink.source.as_deref() {
             let (top, width, muted) = (height + GAP, self.width, self.ink.muted.clone());
             self.clipped_text(0.0, top, width, ROW, source, &muted);
@@ -477,6 +480,55 @@ impl<'a> Doc<'a> {
         out.push_str(&self.body);
         out.push_str("</svg>");
         out
+    }
+
+    /// Puts `frame` around the body drawn down to `height`; returns the new height.
+    fn web_frame(&mut self, frame: &WebFrame, height: f64) -> f64 {
+        const PAD: f64 = 6.0;
+        let (foreground, muted) = (self.ink.foreground.clone(), self.ink.muted.clone());
+        let drawing = std::mem::take(&mut self.body);
+        let (style, row) = (Style::CHROME_MEDIUM, ROW + 4.0);
+        // The box is the mark's estimated width with room to spare: print has no font metrics.
+        let mark = (text_width(frame.mark, style.size) * 1.08 + PAD * 2.0).min(self.width);
+        self.rounded((0.5, 0.5, mark, row), 6.0, None, Some(&foreground));
+        let at = row / 2.0 + style.size * 0.35 + 0.5;
+        self.styled_text(PAD, at, frame.mark, Anchor::Start, &foreground, style);
+        let beside = mark + GAP;
+        let fits = text_width(&frame.facts, FONT) <= self.width - beside;
+        let mut top = row + 1.0;
+        if fits {
+            self.styled_text(
+                beside,
+                at,
+                &frame.facts,
+                Anchor::Start,
+                &muted,
+                Style::CHROME,
+            );
+        } else {
+            top += self.paragraph(top + GAP / 2.0, &frame.facts, &muted) + GAP / 2.0;
+        }
+        top += GAP;
+        let _ = write!(
+            self.body,
+            r#"<g transform="translate(0 {})">{drawing}</g>"#,
+            n(top)
+        );
+        top += height + GAP;
+        for note in &frame.notes {
+            top += self.paragraph(top, note, &muted);
+        }
+        top
+    }
+
+    /// `content` in chrome style from `top`, wrapped at the document width; returns its height.
+    fn paragraph(&mut self, top: f64, content: &str, fill: &str) -> f64 {
+        let lines = wrap(content, self.width, FONT);
+        for (i, line) in lines.iter().enumerate() {
+            let y = Self::baseline(top + i as f64 * ROW);
+            self.text(0.0, y, line, Anchor::Start, fill);
+        }
+        lines.len() as f64 * ROW
     }
 }
 

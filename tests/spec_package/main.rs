@@ -34,7 +34,11 @@ fn package_matches_the_rust_spec() {
             .unwrap_or_else(|e| panic!("cannot read {name}: {e}"));
         files.push((name, text));
     }
-    files.push(("catalog.js", catalog_module()));
+    files.push(("catalog.js", catalog_module("catalog", "FINANCE_CATALOG")));
+    files.push((
+        "web-catalog.js",
+        catalog_module("web-catalog", "WEB_SOURCED_CATALOG"),
+    ));
     files.push(("kline-command.schema.json", command_schema()));
     files.push((
         "kline-drawing-command.schema.json",
@@ -214,21 +218,21 @@ fn command_schema() -> String {
     fin_ui::core::kline::command::command_schema()
 }
 
-/// `catalog/catalog.json` as the package's ES module, for Host code that cannot import JSON.
-fn catalog_module() -> String {
-    let text = std::fs::read_to_string(root().join("catalog/catalog.json"))
-        .unwrap_or_else(|e| panic!("cannot read catalog/catalog.json: {e}"));
+/// `catalog/{name}.json` as the package's ES module, for Host code that cannot import JSON.
+fn catalog_module(name: &str, export: &str) -> String {
     format!(
-        "/* @ts-self-types=\"./catalog.d.ts\" */\n// Generated from catalog/catalog.json: run `{REGEN}`.\nexport const FINANCE_CATALOG = {};\n",
-        text.trim_end()
+        "/* @ts-self-types=\"./{name}.d.ts\" */\n// Generated from catalog/{name}.json: run `{REGEN}`.\nexport const {export} = {};\n",
+        catalog_text(name).trim_end()
     )
 }
 
-fn catalog() -> Value {
-    serde_json::from_str(
-        &std::fs::read_to_string(root().join("catalog/catalog.json")).expect("catalog.json"),
-    )
-    .expect("catalog.json parses")
+fn catalog_text(name: &str) -> String {
+    let path = root().join(format!("catalog/{name}.json"));
+    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read catalog/{name}.json: {e}"))
+}
+
+fn catalog(name: &str) -> Value {
+    serde_json::from_str(&catalog_text(name)).unwrap_or_else(|e| panic!("{name}.json: {e}"))
 }
 
 /// `metric_compare` is `MetricCompare`.
@@ -264,7 +268,7 @@ fn catalog_props_match_the_props_types() {
     let schema: Value =
         serde_json::from_str(&Spec::read(root()).files()[0].1).expect("schema.json parses");
     let defs = schema["$defs"].as_object().expect("$defs");
-    let catalog = catalog();
+    let catalog = catalog("catalog");
     let components = catalog["components"].as_object().expect("components");
     let wires = schema["x-fin-ui-components"]
         .as_object()
@@ -327,6 +331,27 @@ fn catalog_props_match_the_props_types() {
             json!({ "const": name })
         );
     }
+}
+
+/// The web-sourced catalog takes the display props of the finance components it wraps, counts every figure the
+/// contract asks page wording for as evidence, and declares no `asOf`: a report's "Data as of" is of verified data.
+#[test]
+fn web_catalog_matches_the_contract() {
+    let web = catalog("web-catalog");
+    let definition = &web["components"]["WebSourced"];
+    let mut props = definition["properties"].clone();
+    props["component"] = json!({ "const": "KpiStrip" });
+    assert_eq!(
+        props,
+        catalog("catalog")["components"]["KpiStrip"]["properties"]
+    );
+    let host = &definition["metadata"]["extensions"]["com_aimpact_genui"];
+    let figures: Vec<String> = contract::WEB_FIGURES
+        .iter()
+        .map(|path| format!("/{path}"))
+        .collect();
+    assert_eq!(host["evidence"], json!(figures));
+    assert!(host.get("asOf").is_none());
 }
 
 type Decode = fn(&Value) -> Result<(), String>;
@@ -457,6 +482,13 @@ fn decoders() -> BTreeMap<&'static str, Decode> {
         ValuationSensitivityProps,
         ValuationSensitivitySnapshot,
         VenueRate,
+        WebFigure,
+        WebFigureScale,
+        WebQuote,
+        WebScale,
+        WebSign,
+        WebSource,
+        WebSourcedSnapshot,
         WidgetLayout,
         WidgetSize,
     ]
@@ -579,6 +611,9 @@ fn limits_are_only_finance_bounds() {
             "KPIS_MAX",
             "SENSITIVITY_AXIS_MIN",
             "SENSITIVITY_AXIS_MAX",
+            "WEB_SOURCES",
+            "WEB_QUOTES",
+            "WEB_QUOTE_CHARS",
             "LABEL_CHARS",
             "FINANCE_DETAIL_CHARS",
             "IDENTIFIER_CHARS",

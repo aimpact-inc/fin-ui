@@ -23,11 +23,15 @@ pub type MissingReasons = Record<MissingReason>;
 /// The reason given for the figure at `path` (the pointer's unescaped segments), if any.
 #[must_use]
 pub fn missing_reason(reasons: Option<&MissingReasons>, path: &[&str]) -> Option<MissingReason> {
-    let pointer: String = path
-        .iter()
+    reasons?.0.get(&pointer_of(path)).copied()
+}
+
+/// The RFC 6901 pointer of `path`'s unescaped segments.
+#[must_use]
+pub fn pointer_of(path: &[&str]) -> String {
+    path.iter()
         .map(|segment| format!("/{}", segment.replace('~', "~0").replace('/', "~1")))
-        .collect();
-    reasons?.0.get(&pointer).copied()
+        .collect()
 }
 
 /// A company in a metric table or comparison.

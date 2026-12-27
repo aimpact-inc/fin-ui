@@ -11,6 +11,7 @@ mod security;
 mod signals;
 mod supply;
 mod tables;
+mod web;
 
 pub use book::{
     BookRowText, book_depth, book_row_text, distance_text, liquidation_bands, liquidation_size_text,
@@ -39,6 +40,10 @@ pub use signals::{bias_text, regime_inputs, signal_age_text, signal_value_text, 
 pub use supply::{
     SupplyModel, SupplyTierKind, SupplyTierText, UnlockRow, supply_model, unlock_marker,
     unlock_rows,
+};
+
+pub use web::{
+    WebFigureModel, WebModel, WebQuoteText, WebSourceModel, WebView, web_model, web_sourced_tables,
 };
 
 use super::labels::labels;

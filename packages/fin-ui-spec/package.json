@@ -24,6 +24,10 @@
       "types": "./catalog.d.ts",
       "default": "./catalog.js"
     },
+    "./web-catalog": {
+      "types": "./web-catalog.d.ts",
+      "default": "./web-catalog.js"
+    },
     "./schema.json": "./schema.json",
     "./kline-command.schema.json": "./kline-command.schema.json",
     "./kline-drawing-command.schema.json": "./kline-drawing-command.schema.json",
@@ -40,6 +44,8 @@
     "adapters.d.ts",
     "catalog.js",
     "catalog.d.ts",
+    "web-catalog.js",
+    "web-catalog.d.ts",
     "schema.json",
     "kline-command.schema.json",
     "kline-drawing-command.schema.json",
@@ -49,7 +55,7 @@
     "NOTICE"
   ],
   "scripts": {
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/validate.test.js test/adapters.test.js",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/validate.test.js test/adapters.test.js test/web.test.js",
     "check": "deno check test/types.ts"
   }
 }

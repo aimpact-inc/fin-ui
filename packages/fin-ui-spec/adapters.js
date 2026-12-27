@@ -5,9 +5,19 @@
 
 import { FINANCE_CATALOG } from './catalog.js';
 import { FINANCE_COMPONENTS } from './contract.js';
-import { validateSnapshot } from './validate.js';
+import { validate, validateSnapshot } from './validate.js';
+import { WEB_SOURCED_CATALOG } from './web-catalog.js';
 
 export const FINANCE_CATALOG_ID = FINANCE_CATALOG.catalogId;
+export const WEB_SOURCED_CATALOG_ID = WEB_SOURCED_CATALOG.catalogId;
+
+/** The members of a web-sourced snapshot to the finance widget components whose snapshots they hold. */
+const WEB_VIEWS = {
+  kpiStrip: 'kpi_strip',
+  metricTable: 'metric_table',
+  statementChart: 'statement_chart',
+  peerComparison: 'peer_comparison',
+};
 
 const UNIT_SCALE = { one: 1, thousand: 1e3, ten_thousand: 1e4, million: 1e6, hundred_million: 1e8, trillion: 1e12 };
 
@@ -96,6 +106,11 @@ function declarationOf(name) {
   return FINANCE_CATALOG.components[name].metadata.extensions.com_aimpact_genui;
 }
 
+function verdict(result) {
+  if (result.ok) return { ok: true };
+  return { ok: false, error: result.issues.map(({ path, message }) => `/${path.join('/')}: ${message}`).join('; ') };
+}
+
 function adapter(component, textEvidence) {
   const name = catalogComponentOf(component);
   const pointers = declarationOf(name).evidence.map(tokensOf);
@@ -103,10 +118,7 @@ function adapter(component, textEvidence) {
   return Object.freeze({
     component,
     validateSnapshot(raw) {
-      const result = validateSnapshot(component, raw);
-      if (result.ok) return { ok: true };
-      const error = result.issues.map(({ path, message }) => `/${path.join('/')}: ${message}`).join('; ');
-      return { ok: false, error };
+      return verdict(validateSnapshot(component, raw));
     },
     deriveStatus: snapshot => (STATES[component] ?? (() => 'ready'))(snapshot),
     extractEvidence(snapshot) {
@@ -145,6 +157,28 @@ export function financeAdapters({ textEvidence }) {
   return Object.freeze(
     Object.fromEntries(Object.entries(CATALOG_COMPONENTS).map(([name, component]) => [name, adapter(component, textEvidence)])),
   );
+}
+
+/**
+ * The adapter of `WebSourced`, the one component of the web-sourced catalog: the state, evidence numbers and subject
+ * codes of the view the snapshot holds. A Host registers it for that catalog only, and lets its numbers support only
+ * the text that cites the block and the block's own title. The validator checks the shape and that every figure, date
+ * and currency names a quote; whether a quote is on its page is for the Host that read the page.
+ */
+export function webSourcedAdapter() {
+  // None of the four views has data-tool text.
+  const views = Object.fromEntries(Object.entries(WEB_VIEWS).map(([member, component]) => [member, adapter(component, () => [])]));
+  const of = (snapshot, read) => {
+    const member = Object.keys(views).find(name => snapshot[name] !== undefined);
+    return views[member][read](snapshot[member]);
+  };
+  return Object.freeze({
+    component: 'web_sourced',
+    validateSnapshot: raw => verdict(validate('WebSourcedSnapshot', raw)),
+    deriveStatus: snapshot => of(snapshot, 'deriveStatus'),
+    extractEvidence: snapshot => of(snapshot, 'extractEvidence'),
+    subjectCodes: snapshot => of(snapshot, 'subjectCodes'),
+  });
 }
 
 /** The finance units the Host's number comparator reads beyond its generic ones. */

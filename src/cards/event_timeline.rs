@@ -26,7 +26,7 @@ pub struct EventTimelineCardProps {
 }
 
 /// `url`'s origin (`https://host[:port]`, host lowercased, port 443 dropped) when it is an `https` URL.
-fn https_origin(url: &str) -> Option<String> {
+pub(crate) fn https_origin(url: &str) -> Option<String> {
     let rest = url
         .get(..8)
         .filter(|s| s.eq_ignore_ascii_case("https://"))

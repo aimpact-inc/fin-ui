@@ -1518,3 +1518,132 @@ pub const fn sectors(locale: Locale) -> &'static SectorLabels {
         Locale::ZhHant | Locale::ZhHk => &ZH_HANT_SECTOR,
     }
 }
+
+use super::spec::WebScale;
+
+/// Localized words of a web-sourced view: the mark, its dates and what the page prints.
+#[derive(Debug)]
+pub struct WebLabels {
+    /// Says that a figure is from the web and that nobody verified it.
+    pub mark: &'static str,
+    pub separator: &'static str,
+    pub captured_on: fn(&str) -> String,
+    pub published_on: fn(&str) -> String,
+    pub quotes: &'static str,
+    pub sources: &'static str,
+    pub printed: &'static str,
+    pub row: &'static str,
+    pub status: &'static str,
+    pub data_date: &'static str,
+    pub published: &'static str,
+    pub captured: &'static str,
+    pub quote: &'static str,
+    pub site: &'static str,
+    pub page: &'static str,
+    pub address: &'static str,
+    /// The scales, `hundredth` first, each as it follows the digits.
+    pub scales: [&'static str; 8],
+}
+
+impl WebLabels {
+    /// What follows a page's digits in `scale`.
+    #[must_use]
+    pub const fn scale(&self, scale: WebScale) -> &'static str {
+        self.scales[match scale {
+            WebScale::Hundredth => 0,
+            WebScale::One => 1,
+            WebScale::Thousand => 2,
+            WebScale::TenThousand => 3,
+            WebScale::Million => 4,
+            WebScale::HundredMillion => 5,
+            WebScale::Billion => 6,
+            WebScale::Trillion => 7,
+        }]
+    }
+}
+
+static EN_WEB: WebLabels = WebLabels {
+    mark: "From the web · not verified",
+    separator: ", ",
+    captured_on: |date| format!("Captured {date}"),
+    published_on: |date| format!("Published {date}"),
+    quotes: "Page wording",
+    sources: "Sources",
+    printed: "As printed",
+    row: "Row on page",
+    status: "Status",
+    data_date: "Data date",
+    published: "Published",
+    captured: "Captured",
+    quote: "Quote",
+    site: "Site",
+    page: "Page",
+    address: "Address",
+    scales: [
+        " cents",
+        "",
+        " thousand",
+        " ten thousand",
+        " million",
+        " hundred million",
+        " billion",
+        " trillion",
+    ],
+};
+
+static ZH_HANS_WEB: WebLabels = WebLabels {
+    mark: "网页来源 · 未核实",
+    separator: "、",
+    captured_on: |date| format!("读取于 {date}"),
+    published_on: |date| format!("发布于 {date}"),
+    quotes: "网页原文",
+    sources: "来源",
+    printed: "网页写法",
+    row: "网页项目",
+    status: "状态",
+    data_date: "数据日期",
+    published: "发布日期",
+    captured: "读取时间",
+    quote: "原文",
+    site: "网站",
+    page: "页面",
+    address: "网址",
+    scales: ["分", "", "千", "万", "百万", "亿", "十亿", "万亿"],
+};
+
+// A const, so that zh-HK can take it as the base of a struct update.
+const ZH_HANT_WEB: WebLabels = WebLabels {
+    mark: "網頁來源 · 未核實",
+    separator: "、",
+    captured_on: |date| format!("讀取於 {date}"),
+    published_on: |date| format!("發佈於 {date}"),
+    quotes: "網頁原文",
+    sources: "來源",
+    printed: "網頁寫法",
+    row: "網頁項目",
+    status: "狀態",
+    data_date: "資料日期",
+    published: "發佈日期",
+    captured: "讀取時間",
+    quote: "原文",
+    site: "網站",
+    page: "頁面",
+    address: "網址",
+    scales: ["分", "", "千", "萬", "百萬", "億", "十億", "萬億"],
+};
+
+static ZH_HK_WEB: WebLabels = WebLabels {
+    data_date: "數據日期",
+    ..ZH_HANT_WEB
+};
+
+/// Looks up the web-sourced labels for a display locale.
+#[must_use]
+pub const fn web(locale: Locale) -> &'static WebLabels {
+    match locale {
+        Locale::En => &EN_WEB,
+        Locale::ZhHans => &ZH_HANS_WEB,
+        Locale::ZhHant => &ZH_HANT_WEB,
+        Locale::ZhHk => &ZH_HK_WEB,
+    }
+}

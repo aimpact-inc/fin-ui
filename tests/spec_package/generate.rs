@@ -475,6 +475,25 @@ impl Spec {
                 path(record);
                 json!({ "rule": "nullPointers", "record": record })
             }
+            Rule::OneOf { members } => {
+                for member in members {
+                    assert_eq!(
+                        self.member(owner, member).presence,
+                        Presence::Optional,
+                        "`{owner}.{member}` must be optional to be one of several"
+                    );
+                }
+                json!({ "rule": "oneOf", "members": members })
+            }
+            Rule::Absent { paths } => {
+                paths.iter().for_each(|p| path(p));
+                json!({ "rule": "absent", "paths": paths })
+            }
+            Rule::PointerKeys { record, paths } => {
+                path(record);
+                paths.iter().for_each(|p| path(p));
+                json!({ "rule": "pointerKeys", "record": record, "paths": paths })
+            }
             Rule::Flow { links } => {
                 for member in ["source", "target", "value"] {
                     under(links, member);
@@ -948,6 +967,9 @@ fn apply(schema: &mut Value, ty: &Ty, check: &Check) {
                     r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$",
                 ),
                 Format::Currency => (None, "^[A-Z]{3}$"),
+                Format::Digits => (None, r"^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$"),
+                Format::WebAddress => (None, r"^https?://[^\s/?#@]+([/?#]\S*)?$"),
+                Format::Sha256 => (None, "^[0-9a-f]{64}$"),
             };
             if let Some(name) = name {
                 object.insert("format".into(), json!(name));

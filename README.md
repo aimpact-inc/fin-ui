@@ -133,6 +133,29 @@ same name; `securityName(names, locale)` gives it to an app.
 
 The Host side (catalog definition and domain adapters) is `@aimpact-inc/fin-ui-spec` on npm, below.
 
+### Web-sourced figures
+
+A second catalog, `aimpact-inc/fin-ui/finance-web/v1`, is for figures that a model read on public web pages. Its one
+component, `WebSourced`, holds a KPI strip, a metric table, a statement chart or a peer comparison and draws it with the
+same code. Above the drawing it always writes "From the web · not verified", the sites, the data date and the capture
+date. Under the drawing, each figure opens the words of the page, the page's own name for the row, the digits as printed
+(`32.47 cents → CNY 0.3247`) and the address.
+
+- **It is not part of the finance catalog.** For a renderer that does not declare it, the gen-ui Host replaces the block
+  with an upgrade notice; the renderer itself never draws a block of a catalog it does not know. A Rust app registers
+  `web_sourced_catalog` beside `finance_catalog`; a TSX app registers `webSourcedCatalog`.
+- **The snapshot carries its evidence.** `WebSourcedSnapshot` has one view, how the page prints each figure (`figures`),
+  the quotes of each date and currency (`citations`), the `quotes` and the `sources`. A figure without page wording or a
+  quote is refused, not drawn.
+- **The Host does the checking.** fin-ui checks only that the evidence is complete. The Host that read the page checks
+  that each quote is on it and computes each figure from its digits and scale.
+- **An address is a link only when the app opens it.** Give its origin in `allowed_origins` / `allowedOrigins`, or `*`
+  for an app that opens any page in a panel of its own. In print an address is always text.
+
+`renderWebSourcedSvg` draws a view for print, with the mark and the numbered pages in the image. `webSourcedTables` gives
+the view's table, one row per figure with its status, wording, dates, quote and address, and the pages, for CSV,
+Markdown and `metric_table`, which has no drawing.
+
 ### Optional NSH Design cards
 
 An app that already uses [NSH Design](https://github.com/aimpact-inc/nsh-design) can choose the finance block surface when registering its catalog.

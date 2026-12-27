@@ -6,8 +6,9 @@ import {
   type FinanceSnapshotMap,
   type MetricCompareSnapshot,
 } from '../index.js';
-import { financeAdapters, type FinanceBlockStatus } from '../adapters.js';
+import { financeAdapters, webSourcedAdapter, type FinanceBlockStatus } from '../adapters.js';
 import { FINANCE_CATALOG } from '../catalog.js';
+import { WEB_SOURCED_CATALOG } from '../web-catalog.js';
 
 const snapshot: MetricCompareSnapshot = {
   asOf: '2026-03-27',
@@ -45,6 +46,10 @@ const adapters = financeAdapters({ textEvidence: () => [] });
 const status: FinanceBlockStatus = adapters.MetricCompare.deriveStatus(snapshot);
 const codes: readonly string[] = adapters.MetricCompare.subjectCodes(snapshot);
 const catalogId: 'aimpact-inc/fin-ui/finance/v1' = FINANCE_CATALOG.catalogId;
+const webCatalogId: 'aimpact-inc/fin-ui/finance-web/v1' = WEB_SOURCED_CATALOG.catalogId;
+const webCodes: readonly string[] = webSourcedAdapter().subjectCodes({ figures: {}, citations: {}, quotes: [], sources: [] });
+void webCatalogId;
+void webCodes;
 void status;
 void codes;
 void catalogId;

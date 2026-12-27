@@ -1,4 +1,4 @@
-import type { FinanceComponent, FinancePropsMap, FinanceSnapshotMap, Locale } from '@aimpact-inc/fin-ui-spec';
+import type { FinanceComponent, FinanceProps, FinancePropsMap, FinanceSnapshotMap, Locale, WebSourcedSnapshot } from '@aimpact-inc/fin-ui-spec';
 
 /** A catalog item as fin-ui draws it: its component, the Bot's display props and the Host-bound snapshot. */
 export type FinanceItem = {
@@ -89,6 +89,20 @@ export declare function renderChartSvg(item: FinanceItem, options: ChartSvgOptio
 
 /** The item's Data tables, as fin-ui's NSH export gives them. */
 export declare function financeTables(item: FinanceItem, locale: Locale): DataTableModel[];
+
+/**
+ * A web-sourced view as one self-contained SVG document: the drawing of the view it holds, under the words that say the
+ * figures are from the web and not verified, the sites and the dates, and over the numbered page addresses in plain
+ * text. `options.label` follows the mark. Throws a `TypeError` for a metric table (print its `webSourcedTables`), a
+ * width out of range, or a figure without page wording or a quote.
+ */
+export declare function renderWebSourcedSvg(snapshot: WebSourcedSnapshot, options: ChartSvgOptions): string;
+
+/**
+ * The Data tables of a web-sourced view, each title starting with the mark: the view's own, its last column the status; one row per figure with its
+ * page wording, status, data date, capture time, quote, site and address; and the numbered pages.
+ */
+export declare function webSourcedTables(snapshot: WebSourcedSnapshot, props: FinanceProps, locale: Locale): DataTableModel[];
 
 /** One session of a K-line series: `date` as `YYYY-MM-DD`, or a UTC timestamp for a `continuous` session. */
 export interface KLineBar {

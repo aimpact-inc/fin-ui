@@ -32,6 +32,12 @@ pub enum Format {
     DateOrDateTime,
     /// A three-letter currency code, `[A-Z]{3}`.
     Currency,
+    /// Digits as a page prints them: optional commas every three, optional decimal point.
+    Digits,
+    /// An `http` or `https` address without credentials.
+    WebAddress,
+    /// A SHA-256 digest in lowercase hexadecimal.
+    Sha256,
 }
 
 /// A bound on the value at a path.
@@ -191,6 +197,24 @@ pub enum Rule {
         /// The record.
         record: &'static str,
     },
+    /// Exactly one of the optional members `members` is present.
+    OneOf {
+        /// The members.
+        members: &'static [&'static str],
+    },
+    /// Nothing is present at `paths`.
+    Absent {
+        /// The paths that must select nothing.
+        paths: &'static [&'static str],
+    },
+    /// The keys of the record at `record` are exactly the RFC 6901 pointers from this object to the values at `paths`
+    /// that are not null, and there is at least one.
+    PointerKeys {
+        /// The record.
+        record: &'static str,
+        /// The values that need a key.
+        paths: &'static [&'static str],
+    },
     /// The links at `links` (`source`, `target`, `value`) flow forward: none from a node into itself, none closing a
     /// cycle, and none leaving a node with more than flows into it, except a node no link enters. Sums compare
     /// within [`FLOW_TOLERANCE`] of the inflow, so `0.1 + 0.2` may leave a node that takes in `0.3`.
@@ -227,10 +251,20 @@ const DETAIL: Check = Check::Chars {
 };
 const DATE: Check = Check::Format(Format::Date);
 const TIMESTAMP: Check = Check::Format(Format::DateTime);
+const DIGITS: Check = Check::Format(Format::Digits);
 const CURRENCY: Check = Check::Format(Format::Currency);
 const PRICE_DIGITS: Check = Check::Between(PRICE_DIGITS_MIN as f64, PRICE_DIGITS_MAX as f64);
 const DECIMALS: Check = Check::Between(0.0, DECIMALS_MAX as f64);
 const NOT_NEGATIVE: Check = Check::AtLeast(0.0);
+
+/// Every figure a [`super::WebSourcedSnapshot`] can draw; the catalog declares the same paths as its evidence.
+pub const WEB_FIGURES: &[&str] = &[
+    "kpiStrip/items/*/value",
+    "kpiStrip/items/*/change/value",
+    "metricTable/cells/*/*/value",
+    "statementChart/periods/*/metrics/*",
+    "peerComparison/values/*/*",
+];
 
 const fn items(min: usize, max: usize) -> Check {
     Check::Items { min, max }
@@ -710,6 +744,135 @@ pub const CONTRACTS: &[TypeContract] = &[
                 items: "columns/values",
             },
             MISSING_REASONS,
+        ],
+    },
+    TypeContract {
+        name: "WebFigureScale",
+        checks: &[("cite", ID)],
+        rules: &[],
+    },
+    TypeContract {
+        name: "WebFigure",
+        checks: &[
+            ("row", NAMED),
+            (
+                "digits",
+                Check::Chars {
+                    min: 1,
+                    max: IDENTIFIER_CHARS,
+                },
+            ),
+            ("digits", DIGITS),
+            ("cite", ID),
+        ],
+        rules: &[],
+    },
+    TypeContract {
+        name: "WebQuote",
+        checks: &[
+            ("id", ID),
+            ("sourceId", ID),
+            (
+                "text",
+                Check::Chars {
+                    min: 1,
+                    max: WEB_QUOTE_CHARS,
+                },
+            ),
+        ],
+        rules: &[],
+    },
+    TypeContract {
+        name: "WebSource",
+        checks: &[
+            ("id", ID),
+            (
+                "url",
+                Check::Chars {
+                    min: 1,
+                    max: URL_CHARS,
+                },
+            ),
+            ("url", Check::Format(Format::WebAddress)),
+            ("site", NAMED),
+            ("title", DETAIL),
+            ("publishedAt", Check::Format(Format::DateOrDateTime)),
+            ("capturedAt", TIMESTAMP),
+            ("textHash", Check::Format(Format::Sha256)),
+        ],
+        rules: &[],
+    },
+    TypeContract {
+        name: "WebSourcedSnapshot",
+        checks: &[
+            ("quotes", items(1, WEB_QUOTES)),
+            ("sources", items(1, WEB_SOURCES)),
+            ("citations/*", items(1, WEB_QUOTES)),
+            ("citations/*/*", ID),
+        ],
+        rules: &[
+            Rule::OneOf {
+                members: &[
+                    "kpiStrip",
+                    "metricTable",
+                    "statementChart",
+                    "peerComparison",
+                ],
+            },
+            // The view draws both as the data tool's own words, and no tool stands behind these figures.
+            Rule::Absent {
+                paths: &[
+                    "kpiStrip/source",
+                    "kpiStrip/missingReasons",
+                    "metricTable/source",
+                    "metricTable/missingReasons",
+                    "statementChart/source",
+                    "peerComparison/source",
+                ],
+            },
+            Rule::PointerKeys {
+                record: "figures",
+                paths: WEB_FIGURES,
+            },
+            Rule::PointerKeys {
+                record: "citations",
+                paths: &[
+                    "kpiStrip/asOf",
+                    "kpiStrip/currency",
+                    "metricTable/asOf",
+                    "metricTable/companies/*/currency",
+                    "metricTable/cells/*/*/asOf",
+                    "statementChart/asOf",
+                    "statementChart/currency",
+                    "statementChart/periods/*/periodEnd",
+                    "peerComparison/asOf",
+                    "peerComparison/companies/*/currency",
+                ],
+            },
+            Rule::Unique {
+                items: "quotes",
+                key: &["id"],
+            },
+            Rule::Unique {
+                items: "sources",
+                key: &["id"],
+            },
+            Rule::MemberOf {
+                value: "quotes/*/sourceId",
+                of: "sources/*/id",
+            },
+            Rule::MemberOf {
+                value: "figures/*/cite",
+                of: "quotes/*/id",
+            },
+            Rule::MemberOf {
+                value: "figures/*/scale/cite",
+                of: "quotes/*/id",
+            },
+            Rule::MemberOf {
+                value: "citations/*/*",
+                of: "quotes/*/id",
+            },
         ],
     },
     TypeContract {

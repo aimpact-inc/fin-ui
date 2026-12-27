@@ -59,6 +59,15 @@ limits! {
     /// Maximum number of values on a sensitivity axis.
     SENSITIVITY_AXIS_MAX = 9;
 
+    /// Maximum web pages one web-sourced view cites.
+    WEB_SOURCES = 20;
+
+    /// Maximum quotes of one web-sourced view.
+    WEB_QUOTES = 200;
+
+    /// Maximum length of a quote from a web page.
+    WEB_QUOTE_CHARS = 200;
+
     /// Maximum label length.
     LABEL_CHARS = 120;
 

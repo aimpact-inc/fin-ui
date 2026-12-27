@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use fin_ui_catalog::{
     FinanceCatalogOptions, Locale, PriceConvention, finance_catalog, finance_catalog_definition,
+    web_sourced_catalog, web_sourced_catalog_definition,
 };
 use gen_ui_nsh::{
     CatalogRegistryHandle, ComponentFallbackProps, DiagnosticKind, SurfaceDiagnosticEvent,
@@ -319,4 +320,97 @@ fn a_snapshot_that_does_not_decode_fails_its_own_block_only() {
             Some("COMPONENT_ERROR")
         )]
     );
+}
+
+const WEB_CATALOG: &str = "aimpact-inc/fin-ui/finance-web/v1";
+
+/// A surface with one web-sourced block per gallery sample, its ID the sample's name.
+fn web_surface(samples: &Map<String, Value>) -> Value {
+    let names: Vec<&String> = samples.keys().collect();
+    let mut components = vec![json!({ "id": "root", "component": "Column", "children": names })];
+    for name in samples.keys() {
+        components.push(json!({
+            "id": name, "component": "WebSourced", "@catalogId": WEB_CATALOG, "title": format!("{name} title"),
+            "snapshot": { "@path": format!("/bindings/{name}") },
+        }));
+    }
+    json!({
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "finance.r1",
+            "catalogId": "aimpact-inc/gen-ui/standard/v1",
+            "components": components,
+            "dataModel": { "bindings": samples, "status": {}, "ui": {} },
+        }
+    })
+}
+
+fn web_samples() -> Map<String, Value> {
+    let source = include_str!("../../../examples/gallery/web-fixtures.ts");
+    let json = source.split_once("= ").expect("an assignment").1;
+    serde_json::from_str(json.trim().trim_end_matches(';')).expect("fixtures are JSON")
+}
+
+#[test]
+fn a_web_sourced_block_is_marked_and_each_figure_opens_its_quote_and_page() {
+    let samples = web_samples();
+    let mut harness = Harness::new(web_surface(&samples));
+    let options = FinanceCatalogOptions {
+        allowed_origins: vec!["*".into()],
+        ..FinanceCatalogOptions::default()
+    };
+    harness.english = CatalogRegistryHandle::with_standard();
+    harness
+        .english
+        .with_mut(|r| {
+            r.register_native_catalog(
+                web_sourced_catalog_definition(),
+                web_sourced_catalog(options),
+            )
+        })
+        .expect("the web-sourced catalog registers");
+    let mut app = harness.start();
+    app.wait_for(&block("kpi")).expect("the surface is drawn");
+    let count = |app: &Headless, selector: String| app.screen().count(&selector).expect("count");
+    for name in samples.keys() {
+        let within = |text: &str| format!("{} >> text:{text}", block(name));
+        for shown in [
+            "From the web · not verified",
+            "As of 2025-12-31",
+            &format!("{name} title"),
+        ] {
+            assert_eq!(count(&app, within(shown)), 1, "{name}: {shown}");
+        }
+        assert_eq!(count(&app, within("Data as of 2025-12-31")), 0, "{name}");
+    }
+
+    let kpi = |rest: &str| format!("{} >> {rest}", block("kpi"));
+    assert_eq!(count(&app, kpi("id:web-figures")), 0);
+    app.press(&kpi("id:web-quotes")).expect("list the figures");
+    // Cents on the page beside the whole units drawn.
+    assert_eq!(count(&app, kpi("text:32.47 cents → CNY 0.3247")), 1);
+    let quote = kpi("text:末期股息每股人民幣32.47分");
+    assert_eq!(count(&app, quote.clone()), 0);
+    app.press(&kpi("id:web-figure-/kpiStrip/items/1/value"))
+        .expect("open a figure");
+    assert_eq!(count(&app, quote), 1);
+    let address = "https://news.example.com/markets/harbour-lighthouse-2025";
+    app.press(&kpi(&format!("text:{address}")))
+        .expect("press the page address");
+    let opened = harness.opened.lock().expect("opened");
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0].url.as_str(), address);
+    assert_eq!(*harness.diagnostics.lock().expect("diagnostics"), []);
+}
+
+#[test]
+fn a_renderer_without_the_web_sourced_catalog_draws_no_figure() {
+    // Only the finance catalog, as in a release before this one. The Host replaces the block with an upgrade notice
+    // (`catalog/node/catalog.test.ts`); a surface that reaches the renderer without that stays blank.
+    let harness = Harness::new(web_surface(&web_samples()));
+    let mut app = harness.start();
+    app.wait_for("text:in_chinese").expect("the app is drawn");
+    let texts = app.screen().texts();
+    assert!(!texts.iter().any(|t| t.contains("751.8")), "{texts:?}");
+    assert!(!harness.diagnostics.lock().expect("diagnostics").is_empty());
 }

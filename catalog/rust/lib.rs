@@ -17,6 +17,9 @@
 //!
 //! Each component draws its bound snapshot with fin-ui's own card: the title is model text, the subject, "Data as of"
 //! and the source line come from the snapshot. The surface supplies the strings and the card's class.
+//!
+//! [`web_sourced_catalog`] is a catalog of its own (`aimpact-inc/fin-ui/finance-web/v1`) for figures that a model read
+//! on public web pages. Its one component draws the same views, always marked as not verified.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -24,19 +27,20 @@ use std::sync::{Arc, LazyLock};
 
 use fin_ui::base::source_text;
 pub use fin_ui::base::{Locale, PriceConvention};
-use fin_ui::cards::data::security_name;
+use fin_ui::cards::data::{WebView, security_name, web_model};
 use fin_ui::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, FinanceProps,
     FinancialTrendSnapshot, KpiSnapshot, MetricCompareProps, MetricCompareSnapshot,
     MetricTableSnapshot, PeerComparisonSnapshot, PriceChartSnapshot, PriceTrendSnapshot,
     RelativeTrendSnapshot, SectorMapSnapshot, SecuritySummarySnapshot, ShareholdingSnapshot,
     StatementChartSnapshot, StatementSankeySnapshot, Subject, ValuationSensitivitySnapshot,
+    WebSourcedSnapshot,
 };
 use fin_ui::cards::{
     change_list::change_list_card, event_timeline::event_timeline_card, figure_chip::figure_chip,
     kpi_strip::kpi_strip, metric_compare::metric_compare_card, metric_table::metric_table_card,
     security_summary::security_summary_card, shareholding::shareholding_card,
-    valuation_sensitivity::valuation_sensitivity_card,
+    valuation_sensitivity::valuation_sensitivity_card, web_sourced::web_sourced,
 };
 use fin_ui::charts::finance::{
     financial_trend_chart, peer_comparison_chart, price_chart, price_trend_chart,
@@ -53,6 +57,10 @@ use serde_json::Value;
 
 static DEFINITION: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../catalog.json")).expect("catalog.json is JSON")
+});
+
+static WEB_DEFINITION: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../web-catalog.json")).expect("web-catalog.json is JSON")
 });
 
 /// The A2UI v1.0 catalog definition (`catalog/catalog.json`).
@@ -89,6 +97,54 @@ pub fn finance_catalog(
             (name.to_owned(), render)
         })
         .collect()
+}
+
+/// The A2UI v1.0 definition of the web-sourced catalog (`catalog/web-catalog.json`).
+#[must_use]
+pub fn web_sourced_catalog_definition() -> &'static Value {
+    &WEB_DEFINITION
+}
+
+/// The renderer of [`web_sourced_catalog_definition`]'s component. In `allowed_origins`, `*` lets every page address
+/// open, for an app that opens pages in a panel of its own.
+#[must_use]
+pub fn web_sourced_catalog(
+    options: FinanceCatalogOptions,
+) -> BTreeMap<String, NativeComponentRenderer> {
+    let render: NativeComponentRenderer = Arc::new(move |ctx| web_sourced_block(ctx, &options));
+    BTreeMap::from([("WebSourced".to_owned(), render)])
+}
+
+/// The card of a web-sourced view. The mark, the sites and the dates are in the drawing; "Data as of" and "Source"
+/// are lines of verified blocks, so the frame writes neither.
+fn web_sourced_block(
+    ctx: &NativeRenderContext<'_>,
+    options: &FinanceCatalogOptions,
+) -> Result<AnyElement, String> {
+    let s: WebSourcedSnapshot = snapshot(ctx).map_err(|error| error.0)?;
+    let subject = match web_model(&s, options.locale)?.view {
+        WebView::KpiStrip(s) => Some(s.subject),
+        WebView::StatementChart(s) => Some(s.subject),
+        WebView::PeerComparison(s) => compared(&s),
+        WebView::MetricTable(_) => None,
+    };
+    let open_link = Rc::clone(&ctx.open_link);
+    let card = web_sourced()
+        .snapshot(s)
+        .locale(options.locale)
+        .convention(options.convention)
+        .allowed_origins(options.allowed_origins.clone())
+        .on_open_link(move |url: &SharedString| open_link(url));
+    Ok(frame(ctx, subject, card).into_element())
+}
+
+/// The company a peer comparison is of.
+fn compared(s: &PeerComparisonSnapshot) -> Option<Subject> {
+    let subject = s.companies.iter().find(|c| c.code == s.subject);
+    subject.map(|c| Subject {
+        code: c.code.clone(),
+        name: c.name.clone(),
+    })
 }
 
 /// What a component draws of its snapshot: whom the snapshot is about, where its data is from, and fin-ui's card.
@@ -223,12 +279,8 @@ const BODIES: [(&str, Body); 17] = [
     }),
     ("PeerComparison", |ctx, o| {
         let s: PeerComparisonSnapshot = snapshot(ctx)?;
-        let subject = s.companies.iter().find(|c| c.code == s.subject);
         Drawn::new(
-            subject.map(|c| Subject {
-                code: c.code.clone(),
-                name: c.name.clone(),
-            }),
+            compared(&s),
             s.source.clone(),
             peer_comparison_chart()
                 .snapshot(s)
@@ -373,6 +425,23 @@ fn block(
             .children(source);
         return Ok(apply_accessibility(chip, ctx.accessibility, None).into_element());
     }
+    let extension = format!(
+        "/components/{}/metadata/extensions/com_aimpact_genui/asOf",
+        ctx.component_type
+    );
+    let as_of = DEFINITION
+        .pointer(&extension)
+        .and_then(Value::as_str)
+        .and_then(|pointer| resolve_data_as_of(&ctx.props["snapshot"], pointer))
+        .map(|date| line(ctx, "as-of", ctx.strings.format_data_as_of(&date), MUTED));
+    Ok(frame(ctx, drawn.subject, drawn.card)
+        .children(as_of)
+        .children(source)
+        .into_element())
+}
+
+/// The card surface with the model's title, the subject and `card`.
+fn frame(ctx: &NativeRenderContext<'_>, subject: Option<Subject>, card: impl IntoElement) -> View {
     let (card_class, recipe) = (ctx.card_class, ctx.design_recipe);
     let frame = view()
         .test_id(ctx.test_id)
@@ -388,22 +457,6 @@ fn block(
             line(ctx, "title", title.to_owned(), class)
         }));
     let frame = apply_accessibility(frame, ctx.accessibility, None);
-    let subject = drawn
-        .subject
-        .map(|s| line(ctx, "subject", format!("{} · {}", s.name, s.code), MUTED));
-    let extension = format!(
-        "/components/{}/metadata/extensions/com_aimpact_genui/asOf",
-        ctx.component_type
-    );
-    let as_of = DEFINITION
-        .pointer(&extension)
-        .and_then(Value::as_str)
-        .and_then(|pointer| resolve_data_as_of(&ctx.props["snapshot"], pointer))
-        .map(|date| line(ctx, "as-of", ctx.strings.format_data_as_of(&date), MUTED));
-    Ok(frame
-        .children(subject)
-        .child(drawn.card)
-        .children(as_of)
-        .children(source)
-        .into_element())
+    let subject = subject.map(|s| line(ctx, "subject", format!("{} · {}", s.name, s.code), MUTED));
+    frame.children(subject).child(card)
 }

@@ -24,6 +24,7 @@ mod snapshots;
 mod supply;
 mod trends;
 mod valuation;
+mod web;
 mod wire;
 
 pub use book::*;
@@ -44,6 +45,7 @@ pub use snapshots::*;
 pub use supply::*;
 pub use trends::*;
 pub use valuation::*;
+pub use web::*;
 pub use wire::Record;
 
 use nsh_core::prelude::*;

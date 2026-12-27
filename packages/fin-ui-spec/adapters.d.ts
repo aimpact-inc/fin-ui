@@ -1,7 +1,10 @@
-import type { FinanceComponent, FinanceSnapshotMap } from './contract.js';
+import type { FinanceComponent, FinanceSnapshotMap, WebSourcedSnapshot } from './contract.js';
 
 /** `FINANCE_CATALOG.catalogId`. */
 export declare const FINANCE_CATALOG_ID: 'aimpact-inc/fin-ui/finance/v1';
+
+/** `WEB_SOURCED_CATALOG.catalogId`. */
+export declare const WEB_SOURCED_CATALOG_ID: 'aimpact-inc/fin-ui/finance-web/v1';
 
 /** A catalog component name: the PascalCase of its finance widget component (`MetricCompare`). */
 export type CatalogComponent = keyof typeof CATALOG_COMPONENTS;
@@ -59,6 +62,24 @@ export type FinanceAdapters = {
 export declare function financeAdapters(options: {
   readonly textEvidence: (text: string) => readonly EvidenceNumber[];
 }): FinanceAdapters;
+
+/** The adapter of `WebSourced`. Every function but `validateSnapshot` takes a snapshot that passed it. */
+export interface WebSourcedAdapter {
+  readonly component: 'web_sourced';
+  /**
+   * The closed snapshot validator: exactly one view, and page wording and a quote for every figure, date and currency.
+   * It does not know the pages: the Host checks that each quote is on its page and computes each figure.
+   */
+  validateSnapshot(raw: unknown): { readonly ok: true } | { readonly ok: false; readonly error: string };
+  deriveStatus(snapshot: WebSourcedSnapshot): FinanceBlockStatus;
+  /** Every number the view shows. It may support only text that cites the block, and the block's own title. */
+  extractEvidence(snapshot: WebSourcedSnapshot): readonly EvidenceNumber[];
+  /** The codes of the securities the view is about. */
+  subjectCodes(snapshot: WebSourcedSnapshot): readonly string[];
+}
+
+/** The adapter of the web-sourced catalog's one component. Register it for that catalog, never for the finance one. */
+export declare function webSourcedAdapter(): WebSourcedAdapter;
 
 /** A unit the Host's number comparator reads after a number. */
 export interface FinanceNumberUnit {

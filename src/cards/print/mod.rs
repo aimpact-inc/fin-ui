@@ -36,8 +36,9 @@ pub use svg::escape;
 pub use workbench::{DEFAULT_KLINE_HEIGHT, KLinePicture, MIN_KLINE_HEIGHT, render_kline_svg};
 
 use crate::base::{ChartPaletteName, Locale, PriceConvention, direction_class};
-use crate::cards::data::FinanceItem;
-use crate::cards::labels::labels;
+use crate::cards::data::{FinanceItem, WebModel, WebView, web_model};
+use crate::cards::labels::{labels, web};
+use crate::cards::spec::{FinanceProps, WebSourcedSnapshot};
 use crate::core::format::Direction;
 use crate::core::layout::LayoutError;
 
@@ -175,6 +176,43 @@ pub(crate) struct Ink {
     /// The localized source line every view ends with, when the snapshot names its source: the line the screen draws
     /// beside its as-of line.
     source: Option<String>,
+    /// What a web-sourced view writes around its drawing.
+    web: Option<WebFrame>,
+}
+
+/// The mark of a web-sourced view and the pages behind it, inside the drawing so that a copy of the image keeps them.
+struct WebFrame {
+    mark: &'static str,
+    facts: String,
+    /// The page's names of the rows that the view names differently, what it prints for each figure with the number of
+    /// the page, then each numbered page.
+    notes: Vec<String>,
+}
+
+impl WebFrame {
+    fn new(model: &WebModel, locale: Locale) -> Self {
+        let web = web(locale);
+        let figures: Vec<String> = model
+            .figures
+            .iter()
+            .map(|f| format!("{} {} [{}]", f.name, f.wording(), f.source() + 1))
+            .collect();
+        let mut notes: Vec<String> = model.row_names(locale).into_iter().collect();
+        notes.push((labels(locale).labelled)(web.quotes, &figures.join("; ")));
+        for (i, s) in model.sources.iter().enumerate() {
+            let mut page = vec![s.site.clone()];
+            page.extend((!s.title.is_empty()).then(|| s.title.clone()));
+            page.extend(s.published.as_deref().map(web.published_on));
+            page.push((web.captured_on)(&s.captured));
+            notes.push(format!("[{}] {}", i + 1, page.join(" · ")));
+            notes.push(s.url.clone());
+        }
+        Self {
+            mark: model.mark,
+            facts: model.facts.join(" · "),
+            notes,
+        }
+    }
 }
 
 impl Ink {
@@ -202,6 +240,7 @@ impl Ink {
             font_family: e(&options.font_family),
             convention: PriceConvention::resolve(options.convention, options.locale),
             source: source.map(|name| options.locale.source(name)),
+            web: None,
         }
     }
 
@@ -231,13 +270,52 @@ pub fn render_chart_svg(
     item: FinanceItem<'_>,
     options: &ChartSvgOptions,
 ) -> Result<String, ChartSvgError> {
+    draw(item, options, Ink::new(options, item.source()))
+}
+
+/// A web-sourced view as a self-contained SVG document: the mark, the sites and the dates above the drawing, and the
+/// numbered pages under it.
+///
+/// # Errors
+///
+/// As [`render_chart_svg`], and for a snapshot [`web_model`] refuses. A web-sourced `metric_table` prints its
+/// [`crate::cards::data::web_sourced_tables`].
+pub fn render_web_sourced_svg(
+    snapshot: &WebSourcedSnapshot,
+    options: &ChartSvgOptions,
+) -> Result<String, ChartSvgError> {
+    let locale = options.locale;
+    let model = web_model(snapshot, locale).map_err(ChartSvgError::new)?;
+    if matches!(model.view, WebView::MetricTable(_)) {
+        return Err(ChartSvgError::new(
+            "a web-sourced metric_table is a table: print its web_sourced_tables",
+        ));
+    }
+    let mut ink = Ink::new(options, None);
+    ink.web = Some(WebFrame::new(&model, locale));
+    let name = options.label.as_deref();
+    let options = ChartSvgOptions {
+        label: Some(format!(
+            "{} · {}",
+            model.mark,
+            name.unwrap_or(model.view.name(locale))
+        )),
+        ..options.clone()
+    };
+    draw(model.view.item(&FinanceProps::default()), &options, ink)
+}
+
+fn draw(
+    item: FinanceItem<'_>,
+    options: &ChartSvgOptions,
+    ink: Ink,
+) -> Result<String, ChartSvgError> {
     if !options.width.is_finite() || !(MIN_WIDTH..=MAX_WIDTH).contains(&options.width) {
         return Err(ChartSvgError::new(format!(
             "width must be {MIN_WIDTH} to {MAX_WIDTH}, got {}",
             options.width
         )));
     }
-    let ink = Ink::new(options, item.source());
     let words = &labels(options.locale).components;
     let label = |default: &str| options.label.clone().unwrap_or_else(|| default.to_owned());
     let locale = options.locale;

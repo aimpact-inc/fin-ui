@@ -78,6 +78,7 @@ pub use crate::charts::warrants::{
     IssuerVol, IssuerVolProps,
 };
 
+pub use crate::cards::web_sourced::{WebSourced, WebSourcedEvent, WebSourcedProps};
 // Signals (#35).
 pub use crate::cards::signal_list::{SignalList, SignalListProps};
 pub use crate::charts::bias_gauge::{BiasGauge, BiasGaugeProps};
@@ -143,6 +144,7 @@ fn native(registry: &mut Registry) {
     registry.register::<KLineWatchlist>();
     registry.register::<KLineTradeTape>();
     registry.register::<KpiStrip>();
+    registry.register::<WebSourced>();
     registry.register::<FigureChip>();
     registry.register::<SecuritySummaryCard>();
     registry.register::<StatementSankeyChart>();

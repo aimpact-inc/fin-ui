@@ -7,7 +7,7 @@ description = "fin-ui's finance catalog for gen-ui's native renderer (gen-ui-nsh
 repository = "https://github.com/aimpact-inc/fin-ui"
 keywords = ["nshm", "nsh", "finance", "a2ui", "generative-ui"]
 categories = ["gui", "finance"]
-include = ["/Cargo.toml", "/LICENSE", "/NOTICE", "/catalog.json", "/rust/lib.rs"]
+include = ["/Cargo.toml", "/LICENSE", "/NOTICE", "/catalog.json", "/web-catalog.json", "/rust/lib.rs"]
 
 # The manifest sits beside catalog.json, so the package carries the wire contract itself and no copy of it.
 [lib]

@@ -74,6 +74,16 @@ export function financeTables(item, locale) {
   return JSON.parse(call('fin_ui_finance_tables', item, locale));
 }
 
+/** A web-sourced view as one self-contained SVG that carries its mark and pages. Throws for a metric table. */
+export function renderWebSourcedSvg(snapshot, options) {
+  return call('fin_ui_render_web_sourced_svg', snapshot, options);
+}
+
+/** A web-sourced view's Data tables: the view's own, then each figure's page wording, then the numbered pages. */
+export function webSourcedTables(snapshot, props, locale) {
+  return JSON.parse(call('fin_ui_web_sourced_tables', snapshot, props, locale));
+}
+
 /**
  * The K-line workbench's chart as one self-contained SVG: the bars, their indicators and the drawings, as an app's
  * Screenshot pictures them. `settings`, `drawings` and `view` may be left out.
