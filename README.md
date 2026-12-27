@@ -11,6 +11,8 @@ Finance components for [Native Shell (NSH)](https://github.com/huacnlee) apps, d
 
 `src/core` is plain Rust with no NSH dependency, so every computation is tested with `cargo test`. `base`, `charts` and `cards` are the NSH components built on it.
 
+Component docs with previews are on the [fin-ui page of AiphaBee](https://aiphabee.com/developer/fin-ui), the Hong Kong stock research tool that maintains this library.
+
 ## Screenshots
 
 Light theme, captured from the gallery components with English fixture data.

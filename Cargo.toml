@@ -5,6 +5,7 @@ edition = "2024"
 license = "Apache-2.0"
 description = "Finance components for Native Shell (NSH) apps: research, asset management and quant"
 repository = "https://github.com/aimpact-inc/fin-ui"
+homepage = "https://aiphabee.com/developer/fin-ui"
 readme = "README.md"
 keywords = ["nshm", "nsh", "finance", "chart", "fintech"]
 categories = ["visualization", "gui", "finance"]
