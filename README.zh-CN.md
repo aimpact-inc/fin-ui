@@ -82,7 +82,7 @@ gen-ui。`v0.5.0` 及更早的 tag 里是 gen-ui 0.2 的 catalog。
 Rust 应用把 `fin-ui-catalog` crate（`catalog/rust`）注册到 `gen-ui-nsh`，不经过 JS：
 
 ```toml
-fin-ui-catalog = "0.10"
+fin-ui-catalog = "0.11"
 gen-ui-nsh = "0.8"
 ```
 
@@ -118,6 +118,17 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
 `RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
+
+### 网页来源的数字
+
+第二个 catalog `aimpact-inc/fin-ui/finance-web/v1` 用来画模型在公开网页上读到的数字。它只有一个组件 `WebSourced`，里面是 KPI 条、指标表、报表图或同行对比中的一种，用同一套代码绘制。图上方始终写着“网页来源 · 未核实”、网站、数据日期和读取日期，这个标记不能关闭。图下方可以逐个打开数字，看到网页原文、网页上的项目名、原样的数字（`32.47分 → CNY 0.3247`）和网址。
+
+- 它不属于金融 catalog。渲染端没有声明它时，gen-ui 的 Host 会把该区块换成升级提示。Rust 应用注册 `web_sourced_catalog`，TSX 应用注册 `webSourcedCatalog`。
+- 数字缺少网页原文或引文、金额缺少币种时，不会画出来。
+- fin-ui 只检查证据是否齐全。引文是否真的在网页上、数字换算是否正确，由读取网页的 Host 检查。
+- 只有 `allowed_origins` / `allowedOrigins` 里的来源可以点开，`*` 表示任何网页；导出时网址一律是纯文字。
+
+`renderWebSourcedSvg` 画出供打印的图，标记、每个数字的网页原文和编号网址都在图里。`webSourcedTables` 给出数据表，每一行数字都带标记；指标表没有图，只有数据表。
 
 ## Ledger 表格
 
