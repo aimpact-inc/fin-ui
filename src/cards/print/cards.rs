@@ -9,7 +9,7 @@ use crate::cards::data::{
     axis_text, cell_text, count_text, figure_text, is_base_cell, metric_figure, percent_text,
     period_text, reference_change, security_fields, security_name,
 };
-use crate::cards::kpi_strip::rows;
+use crate::cards::kpi_strip::{rows, tile_width};
 use crate::cards::labels::{disclosures, labels};
 use crate::cards::spec::{
     ChangeListSnapshot, EventTimelineSnapshot, FigureChipSnapshot, KpiSnapshot, MetricCompareProps,
@@ -120,7 +120,7 @@ fn rule(doc: &mut Doc<'_>, y: f64) {
     doc.line((0.0, y), (width, y), &border, 1.0);
 }
 
-/// Headline figures in tiles, at most three to a row and two rows, each with its change and what it compares with.
+/// Headline figures in tiles, at most three to a row, fewer where a figure would be cut, each with its change and what it compares with.
 pub(super) fn kpi_strip(
     s: &KpiSnapshot,
     locale: Locale,
@@ -168,7 +168,15 @@ pub(super) fn kpi_strip(
     if let Some(currency) = s.currency.as_deref() {
         top += doc.caption(0.0, currency) + GAP;
     }
-    top += tile_rows(&mut doc, top, &tiles, &rows(tiles.len()));
+    let fit = ((width + GAP) / (tile_width(s, locale) + GAP)).max(1.0) as usize;
+    let chunks: Vec<(usize, usize)> = rows(tiles.len())
+        .into_iter()
+        .flat_map(|(start, end)| {
+            let starts = (start..end).step_by(fit);
+            starts.map(move |at| (at, (at + fit).min(end)))
+        })
+        .collect();
+    top += tile_rows(&mut doc, top, &tiles, &chunks);
     Ok(doc.finish(top, label))
 }
 

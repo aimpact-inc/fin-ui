@@ -2555,3 +2555,20 @@ fn print_statement_chart_writes_a_loss_right_of_the_line_names() {
     let x: f64 = svg[open..].split('"').next().unwrap().parse().unwrap();
     assert!(x - 7.0 * 0.7 * 11.0 >= 152.0, "the loss ends at {x}");
 }
+
+#[test]
+fn print_kpi_strip_breaks_a_row_too_narrow_for_its_figures() {
+    let item =
+        json!({ "component": "kpi_strip", "props": {}, "snapshot": web_sample("kpi")["kpiStrip"] });
+    let boxed = |width: f64| {
+        let options = json!({ "locale": "en", "width": width });
+        let svg = chart_svg_at(item.clone(), options).unwrap();
+        clip_width(&svg, "751.8B").expect("the figure is drawn")
+    };
+    // Five characters of 0.6 em and a capital of 0.68, at 20 pt.
+    for width in [240.0, 300.0, 360.0, 712.0] {
+        assert!(boxed(width) >= 73.6, "{width}: {}", boxed(width));
+    }
+    // Three tiles to a row where they fit: a third of the width each.
+    assert!(boxed(712.0) < 712.0 / 3.0);
+}

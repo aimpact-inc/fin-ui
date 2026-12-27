@@ -8,6 +8,7 @@ pub use super::spec::{Kpi, KpiChange, KpiSnapshot};
 use super::spec::{MissingReason, Unit, missing_reason};
 use crate::base::{Locale, PriceConvention, info_cue, missing_value};
 use crate::core::format::{Figure, NO_VALUE, format_change, format_figure};
+use crate::core::layout::text_em;
 
 /// The props of [`KpiStrip`].
 #[derive(Debug, Clone, PartialEq, Props)]
@@ -21,7 +22,8 @@ pub struct KpiStripProps {
     pub convention: Prop<Option<PriceConvention>>,
 }
 
-/// The rows of `count` tiles: at most two rows of at most three, the first the fuller (4 is 2 + 2, 5 is 3 + 2).
+/// The rows of `count` tiles: at most two rows of at most three, the first the fuller (4 is 2 + 2, 5 is 3 + 2). A narrow strip
+/// breaks them further: see [`tile_width`].
 #[must_use]
 pub fn rows(count: usize) -> Vec<(usize, usize)> {
     let per_row = if count <= 3 { count } else { count.div_ceil(2) };
@@ -32,12 +34,22 @@ pub fn rows(count: usize) -> Vec<(usize, usize)> {
     }
 }
 
+/// The least width of a tile, in points: the strip's longest figure at `text-xl` (20) and the tile's padding. A row
+/// too narrow for its tiles breaks, because a figure cut short reads as another figure.
+pub(crate) fn tile_width(s: &KpiSnapshot, locale: Locale) -> f64 {
+    let unit = s.unit.unwrap_or_default();
+    let figure = |kpi: &Kpi| Figure::new(kpi.kind.measure(unit), kpi.value);
+    let em = |kpi: &Kpi| text_em(&format_figure(figure(kpi), locale.format()));
+    (s.items.iter().map(em).fold(0.0, f64::max) * 20.0 + 24.0).ceil()
+}
+
 fn tile(
     kpi: &Kpi,
     reason: Option<MissingReason>,
     unit: Unit,
     locale: Locale,
     convention: PriceConvention,
+    width: f64,
 ) -> View {
     let measure = kpi.kind.measure(unit);
     let figure = format_figure(Figure::new(measure, kpi.value), locale.format());
@@ -58,6 +70,7 @@ fn tile(
         value = missing_value(value, locale.no_value()).label(locale.no_value());
     }
     view()
+        .min_w(px(width as f32))
         .app_class(Some(
             "flex-1 basis-0 items-start gap-1 rounded-lg bg-muted px-3 py-2.5".into(),
         ))
@@ -91,6 +104,7 @@ pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         props.snapshot.with(|s| {
             let unit = s.unit.unwrap_or_default();
+            let width = tile_width(s, locale);
             view()
                 .app_class(Some("gap-2".into()))
                 .children(
@@ -102,20 +116,22 @@ pub fn KpiStrip(props: KpiStripProps, _cx: Scope<NoEvent>) -> impl IntoElement {
                     rows(s.items.len())
                         .into_iter()
                         .map(|(start, end)| {
-                            view().app_class(Some("flex-row gap-2".into())).children(
-                                s.items[start..end]
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, kpi)| {
-                                        let index = (start + i).to_string();
-                                        let reason = missing_reason(
-                                            s.missing_reasons.as_ref(),
-                                            &["items", &index, "value"],
-                                        );
-                                        tile(kpi, reason, unit, locale, convention)
-                                    })
-                                    .collect::<Vec<_>>(),
-                            )
+                            view()
+                                .app_class(Some("flex-row flex-wrap gap-2".into()))
+                                .children(
+                                    s.items[start..end]
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(i, kpi)| {
+                                            let index = (start + i).to_string();
+                                            let reason = missing_reason(
+                                                s.missing_reasons.as_ref(),
+                                                &["items", &index, "value"],
+                                            );
+                                            tile(kpi, reason, unit, locale, convention, width)
+                                        })
+                                        .collect::<Vec<_>>(),
+                                )
                         })
                         .collect::<Vec<_>>(),
                 )

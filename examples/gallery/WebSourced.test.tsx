@@ -13,3 +13,13 @@ test("each figure of a web-sourced view opens its quote, one at a time", async (
   await app.press(at("id:web-quotes"));
   expect(app.shows(at("id:web-figures"))).toBe(false);
 });
+
+test("a KPI strip too narrow for its figures breaks its row and cuts none", async () => {
+  const below = async (width: number) => {
+    const app = await open("./WebSourced.tsx", { platform: "macos", width, height: 2400 });
+    const top = (text: string) => app.layout(`id:web-kpi >> text:${text}`)!.y;
+    return top("Payout ratio") > top("Revenue");
+  };
+  expect(await below(900)).toBe(false);
+  expect(await below(390)).toBe(true);
+});
