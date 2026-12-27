@@ -11,6 +11,8 @@
 
 `src/core` 是不依赖 NSH 的纯 Rust，所有计算都用 `cargo test` 测试。`base`、`charts` 和 `cards` 是建在它之上的 NSH 组件。
 
+组件文档和预览见 [AiphaBee 的 fin-ui 页](https://aiphabee.com/zh-cn/developer/fin-ui)。AiphaBee 是港股研究工具，由它维护这个库。
+
 ## 截图
 
 浅色主题，用中文 fixture 数据从 gallery 组件截取。
