@@ -158,6 +158,27 @@ exposures against its benchmark: `axes` lists the spokes (at least three, each w
 the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
 chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
 
+## Ledger tables
+
+`LedgerTable` and `LedgerFigures` set written text for reading, straight on the page with no card around it. Their
+cells are strings, so an app can use them for content that no data tool verified; the finance cards keep taking
+snapshots.
+
+```tsx
+import { LedgerFigures, LedgerTable } from "fin-ui";
+
+<LedgerFigures items={[{ label: "10-year yield", value: "5.04%", note: "4.19% in January" }]} />
+<LedgerTable
+  label="Cash and debt"
+  columns={[{ label: "Company" }, { label: "Free cash flow", align: "end" }, { label: "Note" }]}
+  rows={[["NVIDIA", "+$43.8bn", "Receivables have doubled since January"]]}
+/>
+```
+
+Columns share the width by what they hold and long text wraps. A ledger never scrolls sideways: where its columns do
+not fit, each row becomes an entry with its cells under one another. A ledger whose headers are all blank (label and
+value pairs) draws no header row.
+
 ## Chart palettes
 
 Charts read their colors from the app's theme by name: `chart-1` to `chart-5` for series and lines, and `heat-low` /
