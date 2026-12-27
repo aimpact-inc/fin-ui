@@ -23,7 +23,7 @@ nsh-design = ["fin-ui/nsh-design"]
 
 [dependencies]
 fin-ui = { path = "..", version = "0.11.0" }
-gen-ui-nsh = "0.8"
+gen-ui-nsh = "0.9"
 nsh-core = "0.11"
 serde_json = "1"
 

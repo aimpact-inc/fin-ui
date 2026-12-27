@@ -732,9 +732,9 @@ dependencies = [
 
 [[package]]
 name = "gen-ui-core"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c6ea2509deb5db614d96be87e3669c4b08d4bdb75133952ace77693b5594dc6"
+checksum = "5191fe19dac1eed110881cdd78f7a6e85909b4794e781270b520c23c2ee4cc2f"
 dependencies = [
  "regex-lite",
  "serde",
@@ -744,9 +744,9 @@ dependencies = [
 
 [[package]]
 name = "gen-ui-nsh"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aec652454c4a7762ed33a7d9285f8cdd12343f7bacad526900e2d970c48010f8"
+checksum = "1afef271a8a482d5b7fb3b015c5149a5748746fbb31fc689d4785d073d63eb2d"
 dependencies = [
  "gen-ui-core",
  "nsh-base",
