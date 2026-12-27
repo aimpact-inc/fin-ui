@@ -5,13 +5,14 @@ import { Text, View, type JSX } from "nsh";
 import {
   ChangeListCard, EventTimelineCard, FigureChip, FinancialTrendChart, KpiStrip, MetricCompareCard, MetricTableCard, PeerComparisonChart,
   PriceChart, PriceTrendChart, RelativeTrendChart, SecuritySummaryCard, ShareholdingCard, SourceLine, StatementChart, StatementSankeyChart,
-  SectorMapChart, ValuationSensitivityCard,
-  financeMissingValues, securityName, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator,
-  type PriceOverlay, type SecuritySummarySnapshot,
+  SectorMapChart, ValuationSensitivityCard, WebSourced,
+  financeMissingValues, securityName, webSourcedTables, type FinanceItem, type Locale, type PeerComparisonSnapshot, type PriceConvention, type PriceIndicator,
+  type PriceOverlay, type SecuritySummarySnapshot, type WebSourcedSnapshot,
 } from "fin-ui";
 import type { CatalogDefinition, TsxLeafCatalogImplementation, TsxLeafComponentContext, TsxLeafRenderer } from "nsh-gen-ui";
 import { DataAsOf, MODEL_TEXT, MUTED_TEXT, type StandardStringsInput } from "nsh-gen-ui/standard";
 import definition from "../catalog.json";
+import webDefinition from "../web-catalog.json";
 
 /** Read while a card draws, so an option given as a getter over a signal follows it. */
 export interface FinanceCatalogOptions {
@@ -23,9 +24,9 @@ export interface FinanceCatalogOptions {
   readonly cardClass?: string;
   /** Which color a rise takes; the locale's by default. */
   readonly convention?: PriceConvention;
-  /** Origins whose event links may open. */
+  /** Origins whose event links and web page addresses may open; in the web-sourced catalog, `*` opens any page. */
   readonly allowedOrigins?: readonly string[];
-  /** Opens a pressed event link. The app checks the URL again. */
+  /** Opens a pressed event link or page address. The app checks the URL again. */
   readonly openLink?: (url: string) => void;
 }
 
@@ -78,11 +79,9 @@ function subjectOf(name: string, snapshot: Snapshot, locale: Locale): Subject | 
   return snapshot.subject as Subject | undefined;
 }
 
-function Block(props: { name: string; ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
-  const { ctx, name, options } = props;
-  const snapshot = snapshotOf(name, ctx);
-  // Read while drawing: a security profile's name follows the catalog's language.
-  const subject = () => subjectOf(name, snapshot, options.locale);
+/** The card surface with the model's title, the subject and the block's own lines. */
+function Frame(props: { ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; subject: () => Subject | undefined; children?: JSX.Element }): JSX.Element {
+  const { ctx, options, subject } = props;
   return (
     <View testID={ctx.testID} class={options.cardClass ?? "gap-2 rounded-xl border border-border bg-card p-4"}>
       <If when={text(ctx, "title") !== undefined}>
@@ -91,6 +90,17 @@ function Block(props: { name: string; ctx: TsxLeafComponentContext; options: Fin
       <If when={subject() !== undefined}>
         <Text testID={`${ctx.testID}-subject`} class={`text-xs ${MUTED_TEXT}`}>{`${subject()?.name ?? ""} · ${subject()?.code ?? ""}`}</Text>
       </If>
+      {props.children}
+    </View>
+  );
+}
+
+function Block(props: { name: string; ctx: TsxLeafComponentContext; options: FinanceCatalogOptions; body: (s: Snapshot) => JSX.Element }): JSX.Element {
+  const { ctx, name, options } = props;
+  const snapshot = snapshotOf(name, ctx);
+  // The subject is read while drawing: a security profile's name follows the catalog's language.
+  return (
+    <Frame ctx={ctx} options={options} subject={() => subjectOf(name, snapshot, options.locale)}>
       {props.body(snapshot)}
       <DataAsOf testID={`${ctx.testID}-as-of`} snapshot={snapshot} asOf={declaration(name).asOf} strings={options.strings} />
       <If when={typeof snapshot.source === "string"}>
@@ -98,7 +108,7 @@ function Block(props: { name: string; ctx: TsxLeafComponentContext; options: Fin
           <SourceLine source={snapshot.source as string} locale={options.locale} />
         </View>
       </If>
-    </View>
+    </Frame>
   );
 }
 
@@ -167,8 +177,46 @@ export function financeCatalog(options: FinanceCatalogOptions): TsxLeafCatalogIm
   const components: Record<string, TsxLeafRenderer> = {};
   for (const name of Object.keys(definition.components)) {
     const body = BODIES[name]!;
-    const Frame = FRAMELESS.has(name) ? Frameless : Block;
-    components[name] = (ctx) => <Frame name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} />;
+    const Card = FRAMELESS.has(name) ? Frameless : Block;
+    components[name] = (ctx) => <Card name={name} ctx={ctx} options={options} body={(s) => body(ctx, s, options)} />;
   }
   return { definition: definition as unknown as CatalogDefinition, components };
+}
+
+/**
+ * A web-sourced view in the card frame. The mark, the sites and the dates are in the drawing; "Data as of" and "Source"
+ * are lines of verified blocks, so the frame writes neither.
+ */
+function WebSourcedBlock(props: { ctx: TsxLeafComponentContext; options: FinanceCatalogOptions }): JSX.Element {
+  const { ctx, options } = props;
+  const snapshot = ctx.props.snapshot as WebSourcedSnapshot;
+  // Throws for a snapshot the view would refuse and draw as nothing, so gen-ui draws the host's fallback.
+  webSourcedTables(snapshot, {}, options.locale);
+  const subject = (): Subject | undefined => {
+    if (snapshot.peerComparison) return subjectOf("PeerComparison", snapshot.peerComparison, options.locale);
+    return (snapshot.kpiStrip ?? snapshot.statementChart)?.subject;
+  };
+  return (
+    <Frame ctx={ctx} options={options} subject={subject}>
+      <WebSourced
+        snapshot={snapshot}
+        locale={options.locale}
+        convention={options.convention ?? null}
+        allowedOrigins={[...(options.allowedOrigins ?? [])]}
+        onOpenLink={(event) => options.openLink?.(event.url)}
+      />
+    </Frame>
+  );
+}
+
+/**
+ * fin-ui's catalog of web-sourced views (`aimpact-inc/fin-ui/finance-web/v1`): figures that a model read on public web
+ * pages, always marked as not verified. Register it beside `financeCatalog`; for a renderer that does not declare it
+ * the Host sends `UpgradeRequired`.
+ */
+export function webSourcedCatalog(options: FinanceCatalogOptions): TsxLeafCatalogImplementation {
+  return {
+    definition: webDefinition as unknown as CatalogDefinition,
+    components: { WebSourced: (ctx) => <WebSourcedBlock ctx={ctx} options={options} /> },
+  };
 }

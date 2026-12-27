@@ -27,3 +27,4 @@ pub mod token_supply;
 pub mod token_unlock;
 pub mod valuation_sensitivity;
 pub mod warrants;
+pub mod web_sourced;

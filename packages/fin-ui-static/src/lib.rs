@@ -11,6 +11,7 @@ use std::cell::RefCell;
 
 use fin_ui::base::Locale;
 use fin_ui::cards::data::DataTableModel;
+use fin_ui::cards::spec::{FinanceProps, WebSourcedSnapshot};
 use fin_ui::exports::{ChartSvgOptionsInput, FinanceExports, KLineSvgView, OwnedFinanceItem};
 use fin_ui::{KLineDrawing, KLineSettings};
 use nsh_core::element::{JsError, JsValue, Rows, from_json};
@@ -117,12 +118,31 @@ fn message(e: JsError) -> String {
 pub fn finance_tables(item: &Value, locale: &Value) -> Result<Value, String> {
     let item: OwnedFinanceItem = decode(item, "item")?;
     let locale: Locale = decode(locale, "locale")?;
-    Ok(Value::Array(
-        FinanceExports::finance_tables(item, locale)
-            .iter()
-            .map(table_json)
-            .collect(),
-    ))
+    Ok(tables_json(&FinanceExports::finance_tables(item, locale)))
+}
+
+/// `renderWebSourcedSvg(snapshot, options)`: a web-sourced view with its mark as one self-contained SVG.
+pub fn render_web_sourced_svg(snapshot: &Value, options: &Value) -> Result<String, String> {
+    let snapshot: WebSourcedSnapshot = decode(snapshot, "snapshot")?;
+    let options: ChartSvgOptionsInput = decode(options, "options")?;
+    FinanceExports::render_web_sourced_svg(snapshot, options).map_err(message)
+}
+
+/// `webSourcedTables(snapshot, props, locale)`: a web-sourced view's Data tables, its evidence and its pages.
+pub fn web_sourced_tables(
+    snapshot: &Value,
+    props: &Value,
+    locale: &Value,
+) -> Result<Value, String> {
+    let snapshot: WebSourcedSnapshot = decode(snapshot, "snapshot")?;
+    let props: FinanceProps = decode(props, "props")?;
+    let locale: Locale = decode(locale, "locale")?;
+    let tables = FinanceExports::web_sourced_tables(snapshot, props, locale).map_err(message)?;
+    Ok(tables_json(&tables))
+}
+
+fn tables_json(tables: &[DataTableModel]) -> Value {
+    Value::Array(tables.iter().map(table_json).collect())
 }
 
 /// A Data table as JSON, with the members fin-ui's NSH export sets: `numeric`, `wide`, `value`, `note` and the table's
@@ -194,6 +214,56 @@ pub unsafe extern "C" fn fin_ui_finance_tables(
         unsafe { request(item, item_len).and_then(|i| Ok((i, request(locale, locale_len)?))) }
             .and_then(|(i, l)| finance_tables(&i, &l))
             .map(|tables| tables.to_string());
+    reply(result)
+}
+
+/// [`render_web_sourced_svg`] over the byte ABI: the snapshot's JSON and the options'; replies with the SVG.
+///
+/// # Safety
+///
+/// Both pairs are memory the caller wrote, live for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_render_web_sourced_svg(
+    snapshot: *const u8,
+    snapshot_len: usize,
+    options: *const u8,
+    options_len: usize,
+) -> u32 {
+    // SAFETY: guaranteed by the caller.
+    let result = unsafe {
+        request(snapshot, snapshot_len).and_then(|s| Ok((s, request(options, options_len)?)))
+    }
+    .and_then(|(s, o)| render_web_sourced_svg(&s, &o));
+    reply(result)
+}
+
+/// [`web_sourced_tables`] over the byte ABI: the JSON of the snapshot, the props and the locale; replies with the
+/// tables' JSON.
+///
+/// # Safety
+///
+/// Every pair is memory the caller wrote, live for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fin_ui_web_sourced_tables(
+    snapshot: *const u8,
+    snapshot_len: usize,
+    props: *const u8,
+    props_len: usize,
+    locale: *const u8,
+    locale_len: usize,
+) -> u32 {
+    // SAFETY: guaranteed by the caller.
+    let result = unsafe {
+        (|| {
+            Ok((
+                request(snapshot, snapshot_len)?,
+                request(props, props_len)?,
+                request(locale, locale_len)?,
+            ))
+        })()
+    }
+    .and_then(|(s, p, l)| web_sourced_tables(&s, &p, &l))
+    .map(|tables| tables.to_string());
     reply(result)
 }
 

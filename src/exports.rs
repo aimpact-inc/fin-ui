@@ -1188,6 +1188,27 @@ impl FinanceExports {
             .map_err(|error| JsError::Type(error.to_string()))
     }
 
+    /// Draws a web-sourced view as a self-contained SVG document with its mark, sites, dates and numbered pages. Throws
+    /// where `renderChartSvg` does, for a metric table (print its `webSourcedTables`), and for a snapshot with a
+    /// figure that has no page wording or quote.
+    pub fn render_web_sourced_svg(
+        snapshot: WebSourcedSnapshot,
+        options: ChartSvgOptionsInput,
+    ) -> Result<String, JsError> {
+        print::render_web_sourced_svg(&snapshot, &options.into_options()?)
+            .map_err(|error| JsError::Type(error.to_string()))
+    }
+
+    /// Builds the Data tables of a web-sourced view: the view's own, then the status, page wording, quote, address and
+    /// dates of each figure, then the numbered pages. Throws for a snapshot `renderWebSourcedSvg` cannot draw.
+    pub fn web_sourced_tables(
+        snapshot: WebSourcedSnapshot,
+        props: FinanceProps,
+        locale: Locale,
+    ) -> Result<Vec<DataTableModel>, JsError> {
+        data::web_sourced_tables(&snapshot, &props, locale).map_err(JsError::Type)
+    }
+
     /// A K-line workbench's chart as a self-contained SVG document: the screenshot. It draws the `data` rows the chart
     /// draws, with the workbench's `settings` (chart type, price scale, volume, the high and low labels, indicators)
     /// and its `drawings`, over the sessions `view` names: by default every bar that fits, newest last. Hand it

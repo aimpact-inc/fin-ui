@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 
-import { financeTables, init, renderChartSvg, renderKLineSvg } from '../index.js';
+import { financeTables, init, renderChartSvg, renderKLineSvg, renderWebSourcedSvg, webSourcedTables } from '../index.js';
+import { WEB_FIXTURES } from '../../../examples/gallery/web-fixtures.ts';
 
 // The Rust goldens of fin-ui's Data tables: each case's item, locale and the tables fin-ui's NSH export gives.
 const cases = JSON.parse(await readFile(new URL('../../../tests/fixtures/data/finance_tables.json', import.meta.url)));
@@ -81,6 +82,22 @@ test('init takes the module as bytes, as a compiled module or by URL', async () 
     await init(source);
     assert.ok(renderChartSvg(item('change_list'), { locale: 'zh-Hant' }).includes('</svg>'));
   }
+});
+
+test('web-sourced views keep their mark, pages and page wording', () => {
+  for (const [name, snapshot] of Object.entries(WEB_FIXTURES)) {
+    if (name === 'table') {
+      assert.throws(() => renderWebSourcedSvg(snapshot, { locale: 'en' }), { name: 'TypeError', message: /web_sourced_tables/ });
+    } else {
+      const svg = renderWebSourcedSvg(snapshot, { locale: 'zh-HK' });
+      assert.ok(svg.includes('>網頁來源 · 未核實</text>') && svg.includes(`>${snapshot.sources[0].site}`), name);
+    }
+    const tables = webSourcedTables(snapshot, { title: 'T' }, 'zh-HK');
+    assert.deepEqual(tables.map((table) => table.title.startsWith('網頁來源 · 未核實 · T')), [true, true, true], name);
+    assert.equal(tables[1].rows.length, Object.keys(snapshot.figures).length);
+  }
+  const { figures: _, ...bare } = WEB_FIXTURES.kpi;
+  assert.throws(() => renderWebSourcedSvg(bare, { locale: 'en' }), { name: 'TypeError', message: /^snapshot: / });
 });
 
 // Sixty trading sessions from 2026-06-01, weekends skipped, drifting up.

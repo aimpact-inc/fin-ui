@@ -1348,6 +1348,92 @@ export interface ValuationSensitivitySnapshot {
   source?: string;
 }
 
+/** Whether the page gives a figure as positive or negative. A loss in brackets is negative. */
+export type WebSign = "positive" | "negative";
+
+/**
+ * The scale a page prints a figure in. Wider than [`super::Unit`]: a page also prints cents and billions.
+ *
+ * - `hundredth`: A hundredth of the currency: cents, 分.
+ */
+export type WebScale = "hundredth" | "one" | "thousand" | "ten_thousand" | "million" | "hundred_million" | "billion" | "trillion";
+
+/** A figure's scale and the quote that states it. */
+export interface WebFigureScale {
+  /** The scale the page prints. */
+  value: WebScale;
+  /** ID of the quote that states the scale. */
+  cite: string;
+}
+
+/** How a page prints one figure of the view. */
+export interface WebFigure {
+  /** The name of the row or figure as the page prints it. */
+  row: string;
+  /** The digits as the page prints them, without sign or scale: `1,234.5`. */
+  digits: string;
+  /** The figure's sign. */
+  sign: WebSign;
+  /** The scale the digits are in. */
+  scale: WebFigureScale;
+  /** ID of the quote the digits are in. */
+  cite: string;
+}
+
+/** Words of a page that the Host found in the text it read. */
+export interface WebQuote {
+  /** Identifier unique in the snapshot. */
+  id: string;
+  /** ID of the source the words are from. */
+  sourceId: string;
+  /** The words, as the page has them. */
+  text: string;
+}
+
+/** A page the Host read. */
+export interface WebSource {
+  /** Identifier unique in the snapshot. */
+  id: string;
+  /** The page's final address, as the Host recorded it. */
+  url: string;
+  /** The site's name. */
+  site: string;
+  /** The page's title. */
+  title: string;
+  /** When the page says it was published, or null. */
+  publishedAt: string | null;
+  /** When the Host read the page. It never stands in for a data or publish date. */
+  capturedAt: string;
+  /** SHA-256 of the text the Host read, in lowercase hexadecimal. */
+  textHash: string;
+}
+
+/**
+ * Figures a model read on public web pages, each with the words that state it: never verified data.
+ *
+ * It wraps exactly one fin-ui snapshot. The keys of `figures` and `citations` are RFC 6901 pointers from this object
+ * (`/statementChart/periods/0/metrics/revenue`). The Host checks each quote against the page and computes each
+ * figure from its digits and scale before it accepts the snapshot.
+ */
+export interface WebSourcedSnapshot {
+  /** The view, when it is a KPI strip. */
+  kpiStrip?: KpiSnapshot;
+  /** The view, when it is a metric table. */
+  metricTable?: MetricTableSnapshot;
+  /** The view, when it is a statement chart. */
+  statementChart?: StatementChartSnapshot;
+  /** The view, when it is a peer comparison. */
+  peerComparison?: PeerComparisonSnapshot;
+  /** How the page prints each figure of the view: one entry for every figure that is not null. */
+  figures: Record<string, WebFigure>;
+  /** IDs of the quotes that state each data date, currency and period of the view. */
+  citations: Record<string, string[]>;
+  /** The quotes the figures and citations name. */
+  quotes: WebQuote[];
+  /** The pages the quotes are from. */
+  sources: WebSource[];
+}
+
 /**
  * The language of a card's figures and words. `en`, `zh-Hans` and `zh-Hant` match `RoleLocale` in byok-sdk.
  *
@@ -1526,6 +1612,13 @@ export interface FinanceTypeMap {
   ValuationSensitivityProps: ValuationSensitivityProps;
   ValuationSensitivitySnapshot: ValuationSensitivitySnapshot;
   VenueRate: VenueRate;
+  WebFigure: WebFigure;
+  WebFigureScale: WebFigureScale;
+  WebQuote: WebQuote;
+  WebScale: WebScale;
+  WebSign: WebSign;
+  WebSource: WebSource;
+  WebSourcedSnapshot: WebSourcedSnapshot;
   WidgetLayout: WidgetLayout;
   WidgetSize: WidgetSize;
 }
@@ -1572,6 +1665,12 @@ export declare const FIN_UI_LIMITS: {
   readonly SENSITIVITY_AXIS_MIN: 2;
   /** Maximum number of values on a sensitivity axis. */
   readonly SENSITIVITY_AXIS_MAX: 9;
+  /** Maximum web pages one web-sourced view cites. */
+  readonly WEB_SOURCES: 20;
+  /** Maximum quotes of one web-sourced view. */
+  readonly WEB_QUOTES: 200;
+  /** Maximum length of a quote from a web page. */
+  readonly WEB_QUOTE_CHARS: 200;
   /** Maximum label length. */
   readonly LABEL_CHARS: 120;
   /** Maximum length of finance notes and terms. */

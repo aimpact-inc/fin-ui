@@ -27,6 +27,7 @@ use crate::cards::spec::{
     RelativeSeriesRole, RelativeTrendSnapshot, StatementChartSnapshot,
 };
 use crate::core::format::{Delta, NO_VALUE, format_figure};
+use crate::core::layout::text_em;
 
 /// One color per series, in order: the five chart tokens, then the foreground (a chart has at most six series).
 pub const SERIES: [&str; 6] = [
@@ -480,6 +481,19 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                 Rc::new(p0.iter().map(|v| text_of(*v).into()).collect());
             let t1: Rc<Vec<SharedString>> =
                 Rc::new(p1.iter().map(|v| text_of(*v).into()).collect());
+            // A loss is written left of its bar: it needs room beside the names. Twelve is `text-xs`.
+            let loss_room = p0
+                .iter()
+                .chain(&p1)
+                .filter(|v| v.is_some_and(|v| v < 0.0))
+                .map(|v| (text_em(&text_of(*v)) * 12.0).ceil() + 8.0)
+                .fold(0.0, f64::max);
+            // On a phone the names then give way, so that the bars keep a length to compare.
+            let names = if loss_room > 0.0 {
+                "w-[30%] max-w-40 shrink-0"
+            } else {
+                "w-40 shrink-0"
+            };
             let rows = Rows::from_columns(
                 n,
                 [
@@ -529,7 +543,7 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                     view()
                         .flex_row()
                         .child(
-                            view().app_class(cls("w-40 shrink-0")).children(
+                            view().app_class(cls(names)).children(
                                 s.metrics
                                     .iter()
                                     .map(|m| {
@@ -538,7 +552,7 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                                             .app_class(cls("justify-center pr-2"))
                                             .child(
                                                 text(m.label.clone())
-                                                    .number_of_lines(1)
+                                                    .number_of_lines(2)
                                                     .app_class(cls("text-xs text-foreground")),
                                             )
                                     })
@@ -552,7 +566,7 @@ pub fn StatementChart(props: StatementChartProps, _cx: Scope<NoEvent>) -> impl I
                                 .interactive(false)
                                 .accessibility_label(props.accessibility_label.get())
                                 .h(px(n as f32 * LINE_HEIGHT))
-                                .app_class(cls("flex-1 mr-16"))
+                                .app_class(owned(format!("flex-1 mr-16 ml-[{loss_room}px]")))
                                 .child(
                                     grid()
                                         .x(Some(vec![0.0]))

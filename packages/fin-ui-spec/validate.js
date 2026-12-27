@@ -350,6 +350,29 @@ const RULES = {
     }
   },
 
+  oneOf({ members }, value, at, issues) {
+    const present = members.filter(member => value[member] !== undefined);
+    if (present.length === 1) return;
+    const names = members.join(', ');
+    if (present.length === 0) issue(issues, at, 'one-of', `Expected one of ${names}`);
+    for (const member of present.slice(1)) issue(issues, [...at, member], 'one-of', `Expected only one of ${names}`);
+  },
+
+  absent({ paths }, value, at, issues) {
+    for (const path of paths) {
+      for (const found of select(value, path, at)) issue(issues, found.path, 'forbidden', 'Not allowed here');
+    }
+  },
+
+  pointerKeys({ record, paths }, value, at, issues) {
+    const expected = new Set(
+      paths.flatMap(path => select(value, path, [])).filter(found => found.value !== null).map(found => pointerOf(found.path)),
+    );
+    if (expected.size === 0) issue(issues, [...at, record], 'missing-key', 'Expected at least one entry');
+    for (const key of expected) if (!Object.hasOwn(value[record], key)) issue(issues, [...at, record, key], 'missing-key', 'Missing key');
+    for (const key of Object.keys(value[record])) if (!expected.has(key)) issue(issues, [...at, record, key], 'unknown-key', 'Unknown key');
+  },
+
   flow({ links, tolerance }, value, at, issues) {
     for (const { value: list, path } of select(value, links, at)) {
       const [inflow, outflow, next] = [new Map(), new Map(), new Map()];
@@ -390,6 +413,11 @@ function hasCycle(next) {
     }
   }
   return visited < indegree.size;
+}
+
+/** The RFC 6901 pointer of `path`. */
+function pointerOf(path) {
+  return path.map(token => `/${String(token).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
 }
 
 /** Whether the RFC 6901 `pointer` from `value` reaches a null. */

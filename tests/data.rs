@@ -1187,6 +1187,8 @@ fn registry_exports_all_helper_functions_and_declarations() {
             "qualifiedLabel",
             "chartPalette",
             "renderChartSvg",
+            "renderWebSourcedSvg",
+            "webSourcedTables",
             "renderKLineSvg",
             "applyKLineCommand",
             "kLineCommandSchema",
@@ -2349,4 +2351,224 @@ fn render_k_line_svg_pictures_the_workbench_over_a_range() {
     )
     .unwrap_err();
     assert!(format!("{error:?}").contains("no bar"));
+}
+
+/// The gallery's web-sourced sample `name`: `kpi`, `table`, `statement` or `peers`.
+fn web_sample(name: &str) -> Value {
+    let source = std::fs::read_to_string("examples/gallery/web-fixtures.ts").unwrap();
+    let json = source.split_once("= ").expect("an assignment").1;
+    let samples: Value = serde_json::from_str(json.trim().trim_end_matches(';')).unwrap();
+    samples[name].clone()
+}
+
+fn web_svg(snapshot: &Value, options: Value) -> Result<String, String> {
+    use fin_ui::exports::FinanceExports;
+    FinanceExports::render_web_sourced_svg(decode(snapshot), decode(&options))
+        .map_err(|e| format!("{e:?}"))
+}
+
+#[test]
+fn every_web_sourced_drawing_carries_its_mark_dates_and_pages() {
+    let marks = [
+        ("en", "From the web · not verified"),
+        ("zh-Hans", "网页来源 · 未核实"),
+        ("zh-Hant", "網頁來源 · 未核實"),
+        ("zh-HK", "網頁來源 · 未核實"),
+    ];
+    for name in ["kpi", "statement", "peers"] {
+        let snapshot = web_sample(name);
+        for (locale, mark) in marks {
+            for width in [240, 712] {
+                // The app's own label follows the mark and cannot replace it.
+                let options = json!({ "locale": locale, "width": width, "label": "Mine" });
+                let svg = web_svg(&snapshot, options).unwrap();
+                assert_well_formed(&svg);
+                assert!(svg.contains(&format!(">{mark}</text>")), "{name} {locale}");
+                assert!(svg.contains(&format!("<title>{mark} · Mine</title>")));
+                assert!(!svg.contains("<a "), "an address in print is plain text");
+            }
+        }
+        let svg = web_svg(&snapshot, json!({ "locale": "en", "width": 1200 })).unwrap();
+        for source in snapshot["sources"].as_array().unwrap() {
+            let address = source["url"].as_str().unwrap();
+            assert!(svg.contains(&format!(">{address}</text>")), "{address}");
+        }
+        assert!(svg.contains("As of 2025-12-31 · Captured 2026-12-27"));
+    }
+    // A page without a publish date says none; its capture time does not fill in.
+    let svg = web_svg(&web_sample("kpi"), json!({ "locale": "en", "width": 1200 })).unwrap();
+    let pages = [
+        "[1] HKEXnews · Annual results for the year ended 31 December 2025 · Published 2026-03-18 · Captured 2026-12-27 08:15 UTC",
+        "[2] Example Finance · Harbour Lighthouse lifts payout · Captured 2026-12-28 01:40 UTC",
+    ];
+    for page in pages {
+        assert!(svg.contains(&format!(">{page}</text>")), "{page}");
+    }
+}
+
+#[test]
+fn a_web_sourced_view_shows_the_name_the_page_gives_a_row() {
+    let svg = web_svg(&web_sample("peers"), json!({ "locale": "en" })).unwrap();
+    assert!(svg.contains(">Return on equity (ROE)</text>"));
+    // The converted figure stands beside the page's wording, with the number of its page.
+    let kpi = web_svg(
+        &web_sample("kpi"),
+        json!({ "locale": "zh-HK", "width": 2000 }),
+    )
+    .unwrap();
+    assert!(
+        kpi.contains("Dividend per share 32.47分 → CNY 0.3247 [2]"),
+        "{kpi}"
+    );
+    // The names a narrow column cuts are written out under the drawing.
+    let svg = web_svg(
+        &web_sample("statement"),
+        json!({ "locale": "en", "width": 2000 }),
+    )
+    .unwrap();
+    assert!(svg.contains(
+        ">Row on page: Operating profit — Loss from operations after impairment; Operating profit — Profit from operations; Net income to parent — Profit attributable to equity holders of the Company</text>"
+    ));
+}
+
+#[test]
+fn a_web_sourced_figure_without_wording_or_quote_is_not_drawn() {
+    let figure = "/kpiStrip/items/0/value";
+    let refused = |name: &str, change: &dyn Fn(&mut Value)| {
+        let mut snapshot = web_sample(name);
+        change(&mut snapshot);
+        let tables = web_sourced_tables(&decode(&snapshot), &FinanceProps::default(), Locale::En);
+        assert!(tables.is_err());
+        web_svg(&snapshot, json!({ "locale": "en" })).unwrap_err()
+    };
+    let error = refused("kpi", &|s| {
+        s["figures"].as_object_mut().unwrap().remove(figure);
+    });
+    assert!(error.contains("no page wording for /kpiStrip/items/0/value"));
+    let error = refused("kpi", &|s| s["figures"][figure]["cite"] = json!("q9"));
+    assert!(error.contains("no quote"), "{error}");
+    let error = refused("kpi", &|s| {
+        s["citations"]
+            .as_object_mut()
+            .unwrap()
+            .remove("/kpiStrip/currency");
+    });
+    assert!(error.contains("no quote for /kpiStrip/currency"), "{error}");
+    let error = refused("kpi", &|s| {
+        s["citations"]["/kpiStrip/asOf"] = json!([]);
+    });
+    assert!(error.contains("no quote for /kpiStrip/asOf"), "{error}");
+    let error = refused("kpi", &|s| s["kpiStrip"]["currency"] = Value::Null);
+    assert!(error.contains("no currency"), "{error}");
+    let error = refused("kpi", &|s| s["kpiStrip"]["source"] = json!("HKEX filings"));
+    assert!(error.contains("no data tool"), "{error}");
+    let error = refused("kpi", &|s| {
+        s["peerComparison"] = web_sample("peers")["peerComparison"].clone();
+    });
+    assert!(error.contains("exactly one view"), "{error}");
+    // A table has no drawing of its own: its marked tables are its projection.
+    let error = web_svg(&web_sample("table"), json!({ "locale": "en" })).unwrap_err();
+    assert!(error.contains("web_sourced_tables"), "{error}");
+}
+
+#[test]
+fn web_sourced_tables_give_each_figure_its_status_wording_quote_address_and_dates() {
+    let tables = |name: &str, locale| {
+        let snapshot = decode(&web_sample(name));
+        web_sourced_tables(&snapshot, &FinanceProps::default(), locale).unwrap()
+    };
+    let row = |table: &DataTableModel, index: usize| -> Vec<String> {
+        table.rows[index].iter().map(|c| c.text.clone()).collect()
+    };
+    let kpi = tables("kpi", Locale::ZhHk);
+    assert_eq!(kpi.len(), 3);
+    assert!(
+        kpi.iter()
+            .all(|t| t.title.starts_with("網頁來源 · 未核實 · "))
+    );
+    // The view's own rows carry the mark, not only their title.
+    assert!(
+        kpi[0]
+            .rows
+            .iter()
+            .all(|r| r.last().unwrap().text == "網頁來源 · 未核實")
+    );
+    // Cents on the page, whole units in the view: both are written.
+    assert_eq!(
+        row(&kpi[1], 2),
+        [
+            "Dividend per share",
+            "CNY 0.3247",
+            "32.47分",
+            "末期股息",
+            "網頁來源 · 未核實",
+            "2025-12-31",
+            "2026-12-28 01:40 UTC",
+            "末期股息每股人民幣32.47分 / Year ended 31 December 2025 / (Expressed in CNY millions)",
+            "Example Finance",
+            "https://news.example.com/markets/harbour-lighthouse-2025",
+        ]
+    );
+    // A figure the pages do not give is blank in the view and has no evidence row.
+    assert_eq!(kpi[1].rows.len(), 3);
+
+    // Each figure keeps its own date, and a loss its sign.
+    let table = tables("table", Locale::En);
+    assert_eq!(
+        row(&table[1], 1)[..6],
+        [
+            "Revenue · Kowloon Neon",
+            "HKD 22.65B",
+            "22.65 billion",
+            "Turnover",
+            "From the web · not verified",
+            "2025-06-30",
+        ]
+    );
+    let statement = tables("statement", Locale::En);
+    let loss = &statement[1].rows[2];
+    assert_eq!(
+        [
+            &*loss[0].text,
+            &*loss[1].text,
+            &*loss[2].text,
+            &*loss[5].text
+        ],
+        [
+            "Operating profit · FY 2025-12-31",
+            "CNY −41.25B",
+            "−41,250 million",
+            "2025-12-31"
+        ]
+    );
+    assert_eq!(loss[1].value, Some(-41_250_000_000.0));
+}
+
+#[test]
+fn print_statement_chart_writes_a_loss_right_of_the_line_names() {
+    let item = json!({ "component": "statement_chart", "props": {}, "snapshot": web_sample("statement")["statementChart"] });
+    let svg = chart_svg(item, "en").unwrap();
+    // The names' column is 160 pt at this width. The loss ends at `x`; its text is at most 0.7 em a character.
+    let label = "−41.25B";
+    let at = svg.find(&format!(">{label}</text>")).expect("the loss");
+    let open = svg[..at].rfind("<text x=\"").expect("its text") + 9;
+    let x: f64 = svg[open..].split('"').next().unwrap().parse().unwrap();
+    assert!(x - 7.0 * 0.7 * 11.0 >= 152.0, "the loss ends at {x}");
+}
+
+#[test]
+fn print_kpi_strip_breaks_a_row_too_narrow_for_its_figures() {
+    let item =
+        json!({ "component": "kpi_strip", "props": {}, "snapshot": web_sample("kpi")["kpiStrip"] });
+    let boxed = |width: f64| {
+        let options = json!({ "locale": "en", "width": width });
+        let svg = chart_svg_at(item.clone(), options).unwrap();
+        clip_width(&svg, "751.8B").expect("the figure is drawn")
+    };
+    // Five characters of 0.6 em and a capital of 0.68, at 20 pt.
+    for width in [240.0, 300.0, 360.0, 712.0] {
+        assert!(boxed(width) >= 73.6, "{width}: {}", boxed(width));
+    }
+    // Three tiles to a row where they fit: a third of the width each.
+    assert!(boxed(712.0) < 712.0 / 3.0);
 }

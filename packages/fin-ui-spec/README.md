@@ -21,6 +21,10 @@ or checks fin-ui snapshots without NSH: data tools, servers and web apps. No dep
   gives each catalog component its closed snapshot validator, state (`ready`, `partial`, `empty`, `degraded`), evidence
   numbers at the declared pointers and subject codes, all from the bound snapshot. `FINANCE_NUMBER_UNITS` and
   `subjectCodeExemption` are the finance inputs of the Host's number comparator.
+- `@aimpact-inc/fin-ui-spec/web-catalog`: `WEB_SOURCED_CATALOG`, the separate catalog of figures read on public web
+  pages (`aimpact-inc/fin-ui/finance-web/v1`). `webSourcedAdapter()` from `./adapters` is its adapter, and
+  `validate('WebSourcedSnapshot', snapshot)` its validator. They check that every figure, date and currency names a
+  quote. The Host checks that the quote is on the page.
 - `kline-command.schema.json`: the JSON Schema of the K-line chart's indicator command (`{ op, name?, params?, last? }`),
   to register as an agent's tool. fin-ui's `applyKLineCommand` runs it.
 - `kline-drawing-command.schema.json`: the JSON Schema of the K-line chart's drawing command

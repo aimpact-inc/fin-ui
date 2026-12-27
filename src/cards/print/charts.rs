@@ -332,7 +332,18 @@ pub(super) fn statement_chart(
     top += doc.legend(top, &entries) + GAP;
     // The line labels' column, the screen's `w-40`; the value labels' room right of the bars, its `mr-16`.
     let names = (width * 0.3).min(160.0);
-    let (x0, x1) = (names, width - 64.0);
+    let written = |v: f64| {
+        format_figure(
+            metric_figure(MetricKind::Amount, Some(s.unit), Some(v)),
+            locale.format(),
+        )
+    };
+    // A loss is written left of its bar: it needs room beside the names.
+    let losses = values.iter().flatten().flatten().filter(|v| **v < 0.0);
+    let loss_room = losses
+        .map(|v| text_width(&written(*v), FONT) + 4.0)
+        .fold(0.0, f64::max);
+    let (x0, x1) = (names + loss_room, width - 64.0);
     let scale = LinearScale::new(
         extent(values.iter().flatten().flatten().copied(), true),
         (x0, x1),
@@ -364,10 +375,7 @@ pub(super) fn statement_chart(
                 ink.series(period_color(k)),
                 1.0,
             );
-            let text = format_figure(
-                metric_figure(MetricKind::Amount, Some(s.unit), Some(v)),
-                locale.format(),
-            );
+            let text = written(v);
             let (x, anchor) = if v < 0.0 {
                 (end - 4.0, Anchor::End)
             } else {

@@ -3542,6 +3542,335 @@ export const schema = {
       ],
       "type": "object"
     },
+    "WebFigure": {
+      "additionalProperties": false,
+      "description": "How a page prints one figure of the view.",
+      "properties": {
+        "cite": {
+          "description": "ID of the quote the digits are in.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "digits": {
+          "description": "The digits as the page prints them, without sign or scale: `1,234.5`.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d+)?$",
+          "type": "string"
+        },
+        "row": {
+          "description": "The name of the row or figure as the page prints it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/WebFigureScale",
+          "description": "The scale the digits are in."
+        },
+        "sign": {
+          "$ref": "#/$defs/WebSign",
+          "description": "The figure's sign."
+        }
+      },
+      "required": [
+        "row",
+        "digits",
+        "sign",
+        "scale",
+        "cite"
+      ],
+      "type": "object"
+    },
+    "WebFigureScale": {
+      "additionalProperties": false,
+      "description": "A figure's scale and the quote that states it.",
+      "properties": {
+        "cite": {
+          "description": "ID of the quote that states the scale.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/WebScale",
+          "description": "The scale the page prints."
+        }
+      },
+      "required": [
+        "value",
+        "cite"
+      ],
+      "type": "object"
+    },
+    "WebQuote": {
+      "additionalProperties": false,
+      "description": "Words of a page that the Host found in the text it read.",
+      "properties": {
+        "id": {
+          "description": "Identifier unique in the snapshot.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sourceId": {
+          "description": "ID of the source the words are from.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "description": "The words, as the page has them.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sourceId",
+        "text"
+      ],
+      "type": "object"
+    },
+    "WebScale": {
+      "description": "The scale a page prints a figure in. Wider than [`super::Unit`]: a page also prints cents and billions.\n\n- `hundredth`: A hundredth of the currency: cents, 分.",
+      "enum": [
+        "hundredth",
+        "one",
+        "thousand",
+        "ten_thousand",
+        "million",
+        "hundred_million",
+        "billion",
+        "trillion"
+      ],
+      "type": "string"
+    },
+    "WebSign": {
+      "description": "Whether the page gives a figure as positive or negative. A loss in brackets is negative.",
+      "enum": [
+        "positive",
+        "negative"
+      ],
+      "type": "string"
+    },
+    "WebSource": {
+      "additionalProperties": false,
+      "description": "A page the Host read.",
+      "properties": {
+        "capturedAt": {
+          "description": "When the Host read the page. It never stands in for a data or publish date.",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifier unique in the snapshot.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "format": "date-or-date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the page says it was published, or null."
+        },
+        "site": {
+          "description": "The site's name.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "textHash": {
+          "description": "SHA-256 of the text the Host read, in lowercase hexadecimal.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "title": {
+          "description": "The page's title.",
+          "maxLength": 240,
+          "type": "string"
+        },
+        "url": {
+          "description": "The page's final address, as the Host recorded it.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "pattern": "^https?://[^\\s/?#@]+([/?#]\\S*)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "site",
+        "title",
+        "publishedAt",
+        "capturedAt",
+        "textHash"
+      ],
+      "type": "object"
+    },
+    "WebSourcedSnapshot": {
+      "additionalProperties": false,
+      "description": "Figures a model read on public web pages, each with the words that state it: never verified data.\n\nIt wraps exactly one fin-ui snapshot. The keys of `figures` and `citations` are RFC 6901 pointers from this object\n(`/statementChart/periods/0/metrics/revenue`). The Host checks each quote against the page and computes each\nfigure from its digits and scale before it accepts the snapshot.",
+      "properties": {
+        "citations": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": "IDs of the quotes that state each data date, currency and period of the view.",
+          "type": "object"
+        },
+        "figures": {
+          "additionalProperties": {
+            "$ref": "#/$defs/WebFigure"
+          },
+          "description": "How the page prints each figure of the view: one entry for every figure that is not null.",
+          "type": "object"
+        },
+        "kpiStrip": {
+          "$ref": "#/$defs/KpiSnapshot",
+          "description": "The view, when it is a KPI strip."
+        },
+        "metricTable": {
+          "$ref": "#/$defs/MetricTableSnapshot",
+          "description": "The view, when it is a metric table."
+        },
+        "peerComparison": {
+          "$ref": "#/$defs/PeerComparisonSnapshot",
+          "description": "The view, when it is a peer comparison."
+        },
+        "quotes": {
+          "description": "The quotes the figures and citations name.",
+          "items": {
+            "$ref": "#/$defs/WebQuote"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "type": "array"
+        },
+        "sources": {
+          "description": "The pages the quotes are from.",
+          "items": {
+            "$ref": "#/$defs/WebSource"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array"
+        },
+        "statementChart": {
+          "$ref": "#/$defs/StatementChartSnapshot",
+          "description": "The view, when it is a statement chart."
+        }
+      },
+      "required": [
+        "figures",
+        "citations",
+        "quotes",
+        "sources"
+      ],
+      "type": "object",
+      "x-fin-ui-rules": [
+        {
+          "members": [
+            "kpiStrip",
+            "metricTable",
+            "statementChart",
+            "peerComparison"
+          ],
+          "rule": "oneOf"
+        },
+        {
+          "paths": [
+            "kpiStrip/source",
+            "kpiStrip/missingReasons",
+            "metricTable/source",
+            "metricTable/missingReasons",
+            "statementChart/source",
+            "peerComparison/source"
+          ],
+          "rule": "absent"
+        },
+        {
+          "paths": [
+            "kpiStrip/items/*/value",
+            "kpiStrip/items/*/change/value",
+            "metricTable/cells/*/*/value",
+            "statementChart/periods/*/metrics/*",
+            "peerComparison/values/*/*"
+          ],
+          "record": "figures",
+          "rule": "pointerKeys"
+        },
+        {
+          "paths": [
+            "kpiStrip/asOf",
+            "kpiStrip/currency",
+            "metricTable/asOf",
+            "metricTable/companies/*/currency",
+            "metricTable/cells/*/*/asOf",
+            "statementChart/asOf",
+            "statementChart/currency",
+            "statementChart/periods/*/periodEnd",
+            "peerComparison/asOf",
+            "peerComparison/companies/*/currency"
+          ],
+          "record": "citations",
+          "rule": "pointerKeys"
+        },
+        {
+          "items": "quotes",
+          "key": [
+            "id"
+          ],
+          "rule": "unique"
+        },
+        {
+          "items": "sources",
+          "key": [
+            "id"
+          ],
+          "rule": "unique"
+        },
+        {
+          "of": "sources/*/id",
+          "rule": "memberOf",
+          "value": "quotes/*/sourceId"
+        },
+        {
+          "of": "quotes/*/id",
+          "rule": "memberOf",
+          "value": "figures/*/cite"
+        },
+        {
+          "of": "quotes/*/id",
+          "rule": "memberOf",
+          "value": "figures/*/scale/cite"
+        },
+        {
+          "of": "quotes/*/id",
+          "rule": "memberOf",
+          "value": "citations/*/*"
+        }
+      ]
+    },
     "WidgetLayout": {
       "description": "A requested widget layout.\n\n- `compact`: Compact.\n- `full`: Full.",
       "enum": [
@@ -3669,6 +3998,12 @@ export const FIN_UI_LIMITS = Object.freeze({
   SENSITIVITY_AXIS_MIN: 2,
   /** Maximum number of values on a sensitivity axis. */
   SENSITIVITY_AXIS_MAX: 9,
+  /** Maximum web pages one web-sourced view cites. */
+  WEB_SOURCES: 20,
+  /** Maximum quotes of one web-sourced view. */
+  WEB_QUOTES: 200,
+  /** Maximum length of a quote from a web page. */
+  WEB_QUOTE_CHARS: 200,
   /** Maximum label length. */
   LABEL_CHARS: 120,
   /** Maximum length of finance notes and terms. */

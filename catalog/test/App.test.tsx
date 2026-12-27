@@ -145,6 +145,27 @@ describe("finance catalog through gen-ui's renderer", () => {
     expect(app.host.posts().filter((p) => p.name === "open").map((p) => p.data)).toEqual(["https://www.hkexnews.hk/index.htm"]);
   });
 
+  test("a web-sourced block is marked, follows the reader's language, and shows an unlisted address as text", async () => {
+    const app = await openApp("light");
+    expect(unexpectedDiagnostics(app)).toEqual([]);
+    const web = (name: string) => block(`web_${name}`);
+    for (const name of ["kpi", "table", "statement", "peers"]) {
+      const shows = (text: string) => app.shows(`${web(name)} >> text:${text}`);
+      expect([name, shows("From the web · not verified"), shows("Web title"), shows("Data as of 2025-12-31")]).toEqual([name, true, true, false]);
+    }
+    await app.press(`${web("kpi")} >> id:web-quotes`);
+    await app.press(`${web("kpi")} >> id:web-figure-/kpiStrip/items/0/value`);
+    expect(app.shows(`${web("kpi")} >> text:Revenue of CNY751.8 billion, up 14%`)).toBe(true);
+    // `www.hkexnews.hk` is on the app's list; the other site's address is not a link.
+    await app.press(`${web("kpi")} >> text:https://www.hkexnews.hk/listedco/listconews/sehk/2026/0318/annual-results.pdf >> nth=0`);
+    expect(app.host.posts().filter((p) => p.name === "open").length).toBe(1);
+    await app.press(`${web("kpi")} >> id:web-figure-/kpiStrip/items/1/value`);
+    const address = app.accessibility(`${web("kpi")} >> text:https://news.example.com/markets/harbour-lighthouse-2025`) as { role?: string } | null;
+    expect(address?.role === "link").toBe(false);
+    await app.host.send("settings", { locale: "zh-Hans" });
+    await app.waitUntil(() => app.shows(`${web("kpi")} >> text:网页来源 · 未核实`));
+  });
+
   test("every blank value in every block reads as no value, in its value as well as its label", async () => {
     const app = await openApp("light");
     type Node = { label?: string; value?: string; children: Node[] };

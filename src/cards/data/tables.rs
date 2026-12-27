@@ -107,21 +107,21 @@ pub struct DataTableModel {
     pub source: Option<String>,
 }
 
-fn text(text: impl Into<String>) -> DataCell {
+pub(super) fn text(text: impl Into<String>) -> DataCell {
     DataCell {
         text: text.into(),
         ..DataCell::default()
     }
 }
 
-fn numeric(label: impl Into<String>) -> DataCell {
+pub(super) fn numeric(label: impl Into<String>) -> DataCell {
     DataCell {
         numeric: true,
         ..text(label)
     }
 }
 
-fn wide(label: &str) -> DataCell {
+pub(super) fn wide(label: &str) -> DataCell {
     DataCell {
         wide: true,
         ..text(label)
@@ -136,7 +136,11 @@ fn figure_cell(figure: Figure, locale: Locale) -> DataCell {
     }
 }
 
-fn table(title: String, header: Vec<DataCell>, mut rows: Vec<Vec<DataCell>>) -> DataTableModel {
+pub(super) fn table(
+    title: String,
+    header: Vec<DataCell>,
+    mut rows: Vec<Vec<DataCell>>,
+) -> DataTableModel {
     for row in &mut rows {
         for (cell, column) in row.iter_mut().zip(&header) {
             cell.numeric = column.numeric;
@@ -151,7 +155,7 @@ fn table(title: String, header: Vec<DataCell>, mut rows: Vec<Vec<DataCell>>) -> 
     }
 }
 
-fn title<'a>(given: &'a Option<SharedString>, default: &'a str) -> &'a str {
+pub(super) fn title<'a>(given: &'a Option<SharedString>, default: &'a str) -> &'a str {
     given
         .as_ref()
         .map(SharedString::as_str)
