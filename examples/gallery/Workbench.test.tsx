@@ -149,3 +149,17 @@ test("Workbench shows the volume by price of the bars on screen", async () => {
   await app.press("Hide volume by price");
   await app.waitUntil(() => control().length === 0);
 });
+
+test("Workbench compares the other symbols from the first bar on screen", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 760 });
+  const compared = () => app.texts().filter((t) => /^(HBPT|LHTX) [+-]\d+\.\d\d%$/.test(t));
+  expect(compared()).toEqual([]);
+  await app.press("Compare");
+  await app.waitUntil(() => compared().length === 2);
+  // Panned into history, with the latest bar past the right edge, the changes are the last bar on screen's.
+  const latest = compared();
+  await app.wheel("id:finance-kline-surface", { x: 600, y: 0 });
+  await app.waitUntil(() => compared().length === 2 && compared()[0] !== latest[0]);
+  await app.press("Stop comparing");
+  await app.waitUntil(() => compared().length === 0);
+});

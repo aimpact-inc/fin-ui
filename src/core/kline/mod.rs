@@ -7,6 +7,7 @@
 pub mod axis;
 pub mod bars;
 pub mod command;
+pub mod compare;
 pub mod drawing;
 pub mod editor;
 pub mod gesture;
@@ -41,16 +42,17 @@ impl Point {
 
 pub use axis::{DateTick, DateTickKind, Session, UtcDateTime, date_ticks, time_ticks};
 pub use bars::{Bar, Direction, bars_from_columns, heikin_ashi, series_from_columns};
+pub use compare::compare_closes;
 pub use gesture::{Action, Claim, GestureOutput, GestureRecognizer, InputEvent, Key};
 pub use indicators::{
     BollOutput, Indicator, IndicatorName, IndicatorOutput, KdjOutput, MacdOutput, StudySpec,
     compute,
 };
 pub use layout::{
-    Candle, ChartType, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice,
+    Candle, ChartType, ComparedLine, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice,
     LayoutOptions, Pane, PaneRatios, PaneSeries, Polyline, PositionedDateTick, PriceScale, Readout,
     Rect, SeriesKind, SeriesPane, SeriesStyle, Sign, Size, SubPaneFamily, ValueTick, VolumeBar,
-    VolumePane, layout, readout,
+    VolumePane, layout, layout_compared, readout,
 };
 pub use markers::{Extremes, cutoff_bar, marker_bar, window_extremes};
 pub use profile::{ProfileRow, VolumeProfile, volume_profile};

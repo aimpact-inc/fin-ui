@@ -105,6 +105,8 @@ mount(() => {
   // The watchlist and the book sit beside the chart when the window is wide enough.
   const wide = () => windowSize().width >= 760;
   const tool = signal<KLineDrawingKind | null>(null);
+  // The other symbols over the chart, as changes from the first bar on screen.
+  const comparing = signal(false);
   const agentSaid = signal("");
   // The dates on screen, for the screenshot; full screen hides the header and the status line.
   const range = signal<{ from: string; to: string } | null>(null);
@@ -156,7 +158,11 @@ mount(() => {
         class="flex-1"
         data={rowsOf(i)}
         chartType={i === 3 ? "line" : settings().chartType}
-        priceScale={settings().priceScale}
+        priceScale={i === 0 && comparing() ? "percent" : settings().priceScale}
+        compares={i === 0 && comparing()
+          ? SYMBOLS.filter((s) => s.symbol !== symbol()).map((s) => ({ name: s.symbol, data: BARS_BY[s.symbol]! }))
+          : []}
+        compareClasses={["stroke-chart-2 text-chart-2", "stroke-chart-4 text-chart-4"]}
         volume={settings().volume}
         indicators={settings().indicators}
         extremes={settings().extremes}
@@ -225,6 +231,9 @@ mount(() => {
         <View class="flex-row">
           <Button class="rounded-md px-2 py-1" onPress={() => byPrice.set(!byPrice())}>
             <Text class="text-xs text-muted-foreground">{byPrice() ? "Hide volume by price" : "Volume by price"}</Text>
+          </Button>
+          <Button class="rounded-md px-2 py-1" onPress={() => comparing.set(!comparing())}>
+            <Text class="text-xs text-muted-foreground">{comparing() ? "Stop comparing" : "Compare"}</Text>
           </Button>
           <Button class="rounded-md px-2 py-1" onPress={agentTurn}>
             <Text class="text-xs text-muted-foreground">Ask agent</Text>
