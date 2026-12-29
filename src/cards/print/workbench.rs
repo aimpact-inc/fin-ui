@@ -175,7 +175,7 @@ pub fn render_kline_svg(
     let pane = frame.main.rect;
     doc.begin_clip(f(pane.x), top + f(pane.y), f(pane.width), f(pane.height));
     for g in &geometry {
-        draw_shapes(&mut doc, &g.shapes, ink.series(g.color), top);
+        draw_shapes(&mut doc, &g.shapes, g.color, &ink, top);
     }
     doc.end_clip();
     let date_y = top + f(frame.date_axis_rect.y) + 3.0 + FONT;
@@ -424,17 +424,23 @@ fn draw_extremes(
     }
 }
 
-/// One drawing's shapes in its color.
-fn draw_shapes(doc: &mut Doc<'_>, shapes: &[Shape], color: &str, top: f64) {
+/// One drawing's shapes in its color, `slot`'s; a planned trade's gain and loss in a rise's and a fall's.
+fn draw_shapes(doc: &mut Doc<'_>, shapes: &[Shape], slot: usize, ink: &Ink, top: f64) {
+    let color = ink.series(slot);
     let at = |p: &crate::core::kline::Point| (f(p.x), top + f(p.y));
     for shape in shapes {
         match shape {
             Shape::Line { from, to, dashed } => {
                 doc.polyline(&[at(from), at(to)], color, 1.25, *dashed);
             }
-            Shape::Fill { points } => {
+            Shape::Fill { points } | Shape::Zone { points, .. } => {
                 let Some((first, rest)) = points.split_first() else {
                     continue;
+                };
+                let fill = match shape {
+                    Shape::Zone { gain: true, .. } => ink.direction(Some(Move::Up)),
+                    Shape::Zone { gain: false, .. } => ink.direction(Some(Move::Down)),
+                    _ => color,
                 };
                 let (x0, y0) = at(first);
                 let mut d = format!("M{} {}", super::svg::n(x0), super::svg::n(y0));
@@ -443,7 +449,7 @@ fn draw_shapes(doc: &mut Doc<'_>, shapes: &[Shape], color: &str, top: f64) {
                     d.push_str(&format!("L{} {}", super::svg::n(x), super::svg::n(y)));
                 }
                 d.push('Z');
-                doc.path(&d, color, 0.1);
+                doc.path(&d, fill, 0.1);
             }
             Shape::Label { at: p, text, align } => {
                 let (x, y) = at(p);
@@ -569,6 +575,27 @@ mod tests {
         .unwrap();
         assert!(svg.contains(r#"overflow="hidden""#));
         assert!(svg.contains("support"));
+    }
+
+    #[test]
+    fn a_planned_trade_tints_its_gain_and_loss_by_the_convention() {
+        let settings = KLineSettings::default();
+        let at = |price| Point2 {
+            date: "2026-01-15".into(),
+            price,
+        };
+        let drawings = [Drawing {
+            id: "d1".into(),
+            kind: DrawingKind::RiskReward,
+            points: vec![at(100.0), at(104.0), at(98.0)],
+            ..Drawing::default()
+        }];
+        let options = ChartSvgOptions::new(Locale::En);
+        let svg = render_kline_svg(&bars(60), &picture(&settings, &drawings), &options).unwrap();
+        assert!(svg.contains("R/R 2.00"));
+        for color in [&options.palette.price_up, &options.palette.price_down] {
+            assert!(svg.contains(&format!(r#"fill="{color}" fill-opacity="0.1""#)));
+        }
     }
 
     #[test]

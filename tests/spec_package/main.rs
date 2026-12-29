@@ -134,6 +134,7 @@ fn kline_drawing_command_schema_parses_and_names_every_kind() {
             "rectangle",
             "fibRetracement",
             "priceRange",
+            "riskReward",
             "text"
         ]
     );

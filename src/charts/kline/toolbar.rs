@@ -119,6 +119,7 @@ fn tool_label(k: KLineDrawingKind, l: Locale) -> &'static str {
         K::Rectangle => tr(l, "Rectangle", "矩形", "矩形"),
         K::FibRetracement => tr(l, "Fib retracement", "斐波那契回撤", "斐波那契回撤"),
         K::PriceRange => tr(l, "Price range", "价格区间", "價格區間"),
+        K::RiskReward => tr(l, "Risk/reward", "盈亏比", "盈虧比"),
         K::Text => tr(l, "Note", "文字", "文字"),
     }
 }
@@ -150,7 +151,7 @@ const TOOL_GROUPS: [(&str, &str, &str, &[KLineDrawingKind]); 4] = {
             "Measure",
             "测量",
             "測量",
-            &[K::FibRetracement, K::PriceRange],
+            &[K::FibRetracement, K::PriceRange, K::RiskReward],
         ),
         ("Notes", "标注", "標註", &[K::Text]),
     ]
