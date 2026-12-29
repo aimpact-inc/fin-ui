@@ -200,6 +200,12 @@ positions included. Win rate, profit factor and the average win and loss count c
 `onTradeSelect` with its `id`, or `null` to clear it; hand it back as `selected` to shade its days on the curve, or take
 the reader to its bars on a `KLine`.
 
+`EconomicCalendar` lists data releases, rate decisions and speeches by day, each with its importance and its released,
+forecast and previous figures; a switch keeps the important ones. The snapshot's `events` may come in any order: they are
+sorted by `date` and `time`, both in the `timeZone` the card names, and one without a `time` leads its day. `kind` and
+`unit` decide how an event's figures are written. A released figure that has a forecast says how far it came from it, in
+plain ink rather than a rise's or a fall's color, since whether more is good depends on the figure.
+
 ## Ledger tables
 
 `LedgerTable` and `LedgerFigures` set written text for reading, straight on the page with no card around it. Their

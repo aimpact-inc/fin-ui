@@ -36,6 +36,7 @@ pub use crate::cards::portfolio::rebalance::{Rebalance, RebalanceProps};
 pub use crate::cards::portfolio::risk::{RiskPanel, RiskPanelProps};
 pub use crate::cards::portfolio::summary::{PortfolioSummary, PortfolioSummaryProps};
 pub use crate::cards::research::analyst::{AnalystRange, AnalystRangeProps};
+pub use crate::cards::research::calendar::{EconomicCalendar, EconomicCalendarProps};
 pub use crate::cards::research::news::{NewsFeed, NewsFeedProps};
 pub use crate::cards::research::peers::{PeerTable, PeerTableProps};
 pub use crate::cards::research::quote::{QuoteHeader, QuoteHeaderProps};
@@ -184,6 +185,7 @@ fn native(registry: &mut Registry) {
     registry.register::<QuoteHeader>();
     registry.register::<AnalystRange>();
     registry.register::<NewsFeed>();
+    registry.register::<EconomicCalendar>();
     registry.register::<Treemap>();
     registry.register::<PeerTable>();
     registry.register::<Waterfall>();

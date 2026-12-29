@@ -3,6 +3,7 @@
 use nsh_core::prelude::*;
 
 use crate::base::Tilt;
+use crate::cards::spec::{MetricKind, Unit};
 
 /// A quote's headline and key figures.
 #[derive(Debug, Clone, PartialEq, Default, JsObject)]
@@ -165,6 +166,62 @@ pub struct NewsSnapshot {
     pub as_of: SharedString,
     /// The headlines.
     pub items: Vec<NewsItem>,
+}
+
+/// How much an economic event usually moves markets, as the tool rates it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, PropEnum)]
+pub enum EventImportance {
+    #[default]
+    Low,
+    Medium,
+    High,
+}
+
+/// A data release, a rate decision or a speech.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct EconomicEvent {
+    /// ISO date, in the calendar's time zone.
+    pub date: SharedString,
+    /// Time of day, `HH:MM`; absent for an event without one, such as a market holiday.
+    #[prop(skip_none)]
+    pub time: Option<SharedString>,
+    /// The economy it concerns, as the tool writes it ("US").
+    pub region: SharedString,
+    /// The event's name.
+    pub title: SharedString,
+    /// The period it reports ("Nov").
+    #[prop(skip_none)]
+    pub period: Option<SharedString>,
+    /// How much it usually moves markets.
+    pub importance: EventImportance,
+    /// What the figures measure, which decides how they are written.
+    #[prop(default)]
+    pub kind: MetricKind,
+    /// The scale of an amount.
+    #[prop(default)]
+    pub unit: Unit,
+    /// The released figure; absent until it is out.
+    #[prop(skip_none)]
+    pub actual: Option<f64>,
+    /// The consensus before the release.
+    #[prop(skip_none)]
+    pub forecast: Option<f64>,
+    /// The period before's figure.
+    #[prop(skip_none)]
+    pub previous: Option<f64>,
+}
+
+/// Economic events, past and to come.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct EconomicCalendarSnapshot {
+    /// ISO date-time of the list.
+    pub as_of: SharedString,
+    /// The time zone of the dates and times, as the reader knows it ("HKT").
+    pub time_zone: SharedString,
+    /// The events, in any order.
+    pub events: Vec<EconomicEvent>,
 }
 
 /// A tile of a heat map.
