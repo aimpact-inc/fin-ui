@@ -1347,13 +1347,13 @@ pub(crate) fn kline_view(
             reference_class,
             props.tag_class,
         ))
-        .child(zone_layer(props.up_class, sketches, true))
-        .child(zone_layer(props.down_class, sketches, false))
+        .child(zone_layer(props.up_class, sketches, frame, true))
+        .child(zone_layer(props.down_class, sketches, frame, false))
         .children(
             (0..drawing::COLOR_SLOTS)
                 .map(|slot| {
                     let class = move || props.drawing_classes.with(|c| c.get(slot).cloned());
-                    drawing_layer(class, sketches, selected, slot)
+                    drawing_layer(class, sketches, frame, selected, slot)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -1883,6 +1883,23 @@ const HANDLE: f32 = 4.0;
 /// The dash of a drawing's guide lines.
 const DASH: [Points; 2] = [Points(4.0), Points(3.0)];
 
+/// `p` kept inside the price pane: a drawing's points can lie past its edges after a pan or a zoom.
+fn in_price_pane(p: Painter, frame: Memo<Frame>) -> Painter {
+    let pane = frame.with(|f| f.main.rect);
+    p.begin_path()
+        .rect(Bounds::new(
+            nsh_core::Point {
+                x: px(pane.x),
+                y: px(pane.y),
+            },
+            Size {
+                width: px(pane.width),
+                height: px(pane.height),
+            },
+        ))
+        .clip()
+}
+
 /// `points` filled faintly, in the painter's fill.
 fn faint_fill(p: Painter, points: &[CorePoint]) -> Painter {
     let Some((first, rest)) = points.split_first() else {
@@ -1904,6 +1921,7 @@ fn faint_fill(p: Painter, points: &[CorePoint]) -> Painter {
 fn zone_layer(
     class: Prop<Option<SharedString>>,
     sketches: Memo<Vec<DrawingGeometry>>,
+    frame: Memo<Frame>,
     gains: bool,
 ) -> impl IntoElement {
     view()
@@ -1914,6 +1932,7 @@ fn zone_layer(
         .child(
             canvas(move || {
                 let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+                let p = in_price_pane(p, frame);
                 sketches.with(|all| {
                     all.iter()
                         .flat_map(|g| &g.shapes)
@@ -1932,6 +1951,7 @@ fn zone_layer(
 fn drawing_layer<C>(
     class: C,
     sketches: Memo<Vec<DrawingGeometry>>,
+    frame: Memo<Frame>,
     selected: Signal<Option<String>>,
     slot: usize,
 ) -> impl IntoElement
@@ -1949,6 +1969,7 @@ where
                     .fill_style_from_view(SvgPaint::CurrentColor)
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.25));
+                let p = in_price_pane(p, frame);
                 let selected = selected.get();
                 sketches.with(|all| {
                     let mine = || all.iter().filter(|g| g.color == slot);
