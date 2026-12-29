@@ -178,6 +178,15 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+`GammaExposure` reads an option chain's gamma exposure: how much the delta of its open contracts, in currency, changes
+when the underlying moves 1%, by strike and expiry on a heatmap. It takes the snapshot `OptionChain` takes, with the
+contract's `multiplier` and optional `ratePercent` and `dividendYieldPercent`, and works out the gammas from the implied
+volatilities. Above the grid it names the net, the strikes with the most call and put exposure (the walls) and the price
+at which the net changes sign. Calls count as positive and puts as negative, the usual assumption that dealers hold the
+calls and are short the puts; open interest does not say who holds what. A cell whose quote lacks an implied volatility,
+an open interest or time to expiry is blank and out of every figure, and a line under the grid counts them. The grid
+shows the 15 strikes nearest the spot; the figures count them all.
+
 `RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
 exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
 the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the

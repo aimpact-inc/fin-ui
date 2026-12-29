@@ -52,6 +52,7 @@ pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
 };
+pub use crate::charts::gamma::{GammaExposure, GammaExposureProps};
 pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
 pub use crate::charts::kline::{
     KLine, KLineChartType, KLineDrawing, KLineDrawingKind, KLineDrawingPoint, KLineDrawingSource,
@@ -206,6 +207,7 @@ fn native(registry: &mut Registry) {
     registry.register::<OptionGreeks>();
     registry.register::<VolSmile>();
     registry.register::<OpenInterest>();
+    registry.register::<GammaExposure>();
     registry.register::<StrategyPayoff>();
 
     // Warrants and CBBCs.

@@ -119,6 +119,8 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+`GammaExposure` 显示期权链的 Gamma 敞口：标的每涨跌 1%，未平仓合约的 Delta（按金额计）变化多少，按行权价和到期日排成热力图。它用和 `OptionChain` 相同的 snapshot，另外给出合约乘数 `multiplier`，可选 `ratePercent` 和 `dividendYieldPercent`，Gamma 由隐含波动率算出。网格上方是净敞口、认购与认沽敞口最大的行权价（认购墙、认沽墙），以及净敞口变号的价格。认购计正、认沽计负，这是“做市商持有认购、卖出认沽”的通行假设，持仓量本身并不说明谁持有哪一边。报价缺少隐含波动率、持仓量或剩余时间的格子留空，也不计入任何数字，网格下方会写明有几格。网格只显示离现价最近的 15 个行权价，各项数字则计入全部。
+
 `RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
 
 ### 网页来源的数字

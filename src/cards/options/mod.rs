@@ -2,6 +2,7 @@
 //! frame holds the title and the date.
 
 pub mod chain;
+pub mod gamma;
 pub mod greeks;
 pub mod labels;
 pub mod spec;

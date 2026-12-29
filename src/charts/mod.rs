@@ -6,6 +6,7 @@ pub mod chips;
 pub mod depth;
 pub mod finance;
 pub mod funding;
+pub mod gamma;
 pub mod heatmap;
 pub mod kline;
 pub mod more;

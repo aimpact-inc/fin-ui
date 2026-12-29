@@ -129,6 +129,8 @@ test("opens the research cards", async () => {
 test("opens the option cards", async () => {
   const app = await open("./Options.tsx");
   expect(app.texts()).toContain("策略盈亏");
+  expect(app.texts()).toContain("Gamma 翻转价");
+  expect(app.texts()).toContain("395.25");
 });
 
 test("opens the warrant cards", async () => {

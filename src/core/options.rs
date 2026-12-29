@@ -191,6 +191,83 @@ pub fn max_pain(
     best.map(|(s, _)| s)
 }
 
+/// The open contracts of one listed option, for its gamma exposure.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OpenContracts {
+    /// Call or put.
+    pub kind: OptionKind,
+    /// Its strike.
+    pub strike: f64,
+    /// Time to expiry in years.
+    pub years: f64,
+    /// Annualized implied volatility (`0.25` for 25%).
+    pub vol: f64,
+    /// Units of the underlying its open contracts cover: open interest times the contract's multiplier.
+    pub units: f64,
+}
+
+/// The gamma exposure of `c` at `spot`: how much the delta of its open contracts, in currency, changes when the
+/// underlying moves 1% (`gamma * units * spot^2 / 100`), a call's positive and a put's negative.
+///
+/// The signs are the usual assumption that dealers hold the calls and are short the puts; open interest does not say
+/// who holds what. `rate` and `dividend_yield` are continuous. `None` where [`black_scholes`] has no gamma.
+#[must_use]
+pub fn gamma_exposure(c: &OpenContracts, spot: f64, rate: f64, dividend_yield: f64) -> Option<f64> {
+    let greeks = black_scholes(c.kind, spot, c.strike, c.years, c.vol, rate, dividend_yield)?;
+    let size = greeks.gamma * c.units * spot * spot / 100.0;
+    size.is_finite().then_some(match c.kind {
+        OptionKind::Call => size,
+        OptionKind::Put => -size,
+    })
+}
+
+/// How far from the spot [`gamma_flip`] looks, as a share of it, and in how many steps to each side.
+const FLIP_REACH: f64 = 0.3;
+const FLIP_STEPS: u32 = 120;
+
+/// The underlying's price nearest `spot` at which the net [`gamma_exposure`] of `book` changes sign, each contract
+/// keeping its volatility; `None` when it keeps one sign within 30% of the spot.
+#[must_use]
+pub fn gamma_flip(
+    book: &[OpenContracts],
+    spot: f64,
+    rate: f64,
+    dividend_yield: f64,
+) -> Option<f64> {
+    let net = |s: f64| -> f64 {
+        book.iter()
+            .filter_map(|c| gamma_exposure(c, s, rate, dividend_yield))
+            .sum()
+    };
+    let step = spot * FLIP_REACH / f64::from(FLIP_STEPS);
+    let at_spot = net(spot);
+    if at_spot == 0.0 {
+        return None;
+    }
+    // Walks away from the spot on both sides at once, so the first change of sign is the nearest.
+    let mut edges = [(spot, at_spot); 2];
+    for i in 1..=FLIP_STEPS {
+        for (edge, side) in edges.iter_mut().zip([-1.0, 1.0]) {
+            let next = spot + side * step * f64::from(i);
+            let value = net(next);
+            if value * edge.1 < 0.0 {
+                let (mut near, mut far) = (edge.0, next);
+                for _ in 0..40 {
+                    let mid = f64::midpoint(near, far);
+                    if net(mid) * edge.1 > 0.0 {
+                        near = mid;
+                    } else {
+                        far = mid;
+                    }
+                }
+                return Some(f64::midpoint(near, far));
+            }
+            *edge = (next, value);
+        }
+    }
+    None
+}
+
 /// Strategy P&L at expiry for underlying price `spot`, including entry premiums/prices.
 ///
 /// Option legs contribute `quantity * multiplier * (intrinsic(spot) - price)`.

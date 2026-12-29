@@ -1,6 +1,6 @@
 use fin_ui::core::options::{
-    Greeks, Instrument, Leg, OptionKind, black_scholes, max_pain, payoff_at_expiry,
-    probability_of_profit, strategy_summary, strategy_value_now,
+    Greeks, Instrument, Leg, OpenContracts, OptionKind, black_scholes, gamma_exposure, gamma_flip,
+    max_pain, payoff_at_expiry, probability_of_profit, strategy_summary, strategy_value_now,
 };
 use fin_ui::core::warrants::{
     DistanceBucket, Horizon, PayoffTerms, RiskPoint, Scenario, WarrantKind, distance_buckets,
@@ -35,6 +35,39 @@ fn assert_greeks_close(actual: Greeks, expected: Greeks, label: &str) {
     assert_rel_close(actual.theta, expected.theta, tol, &format!("{label}.theta"));
     assert_rel_close(actual.vega, expected.vega, tol, &format!("{label}.vega"));
     assert_rel_close(actual.rho, expected.rho, tol, &format!("{label}.rho"));
+}
+
+#[test]
+fn gamma_exposure_signs_calls_and_puts_and_flips_between_them() {
+    let open = |kind, strike| OpenContracts {
+        kind,
+        strike,
+        years: 0.5,
+        vol: 0.25,
+        units: 1000.0,
+    };
+    // The golden gamma below, 0.0225435 a unit, over 1000 units at 100: 1% is 1, so 22.5435 of delta, worth 2254.35.
+    let call = gamma_exposure(&open(OptionKind::Call, 105.0), 100.0, 0.05, 0.0).unwrap();
+    assert_rel_close(call, 2_254.352_291_851_137, 1e-9, "call");
+    let put = gamma_exposure(&open(OptionKind::Put, 105.0), 100.0, 0.05, 0.0).unwrap();
+    assert_rel_close(put, -call, 1e-9, "put");
+    let expired = OpenContracts {
+        years: 0.0,
+        ..open(OptionKind::Call, 105.0)
+    };
+    assert_eq!(gamma_exposure(&expired, 100.0, 0.05, 0.0), None);
+
+    // Puts weigh below, calls above: negative under the flip and positive over it.
+    let book = [open(OptionKind::Put, 90.0), open(OptionKind::Call, 110.0)];
+    let net = |spot: f64| -> f64 {
+        book.iter()
+            .map(|c| gamma_exposure(c, spot, 0.05, 0.0).unwrap())
+            .sum()
+    };
+    let flip = gamma_flip(&book, 104.0, 0.05, 0.0).unwrap();
+    assert!(90.0 < flip && flip < 110.0);
+    assert!(net(flip - 0.01) < 0.0 && net(flip + 0.01) > 0.0);
+    assert_eq!(gamma_flip(&book[1..], 104.0, 0.05, 0.0), None);
 }
 
 #[test]
