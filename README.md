@@ -178,16 +178,16 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+`RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
+exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
+the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
+chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
+
 `EconomicCalendar` lists data releases, rate decisions and speeches by day, each with its importance and its released,
 forecast and previous figures; a switch keeps the important ones. The snapshot's `events` may come in any order: they are
 sorted by `date` and `time`, both in the `timeZone` the card names, and one without a `time` leads its day. `kind` and
 `unit` decide how an event's figures are written. A released figure that has a forecast says how far it came from it, in
 plain ink rather than a rise's or a fall's color, since whether more is good depends on the figure.
-
-`RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
-exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
-the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
-chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
 
 ## Ledger tables
 
