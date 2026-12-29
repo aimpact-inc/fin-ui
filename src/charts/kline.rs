@@ -26,8 +26,8 @@ use crate::core::kline::{
     self, Action, Bar, Candle, ChartType, DateTickKind, Direction, Fling, Frame, GestureRecognizer,
     Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries,
     Point as CorePoint, PriceScale, Readout, Rect, Scale, SeriesChange, SeriesStyle, Session, Sign,
-    SubPaneFamily, UtcDateTime, Viewport, bars_from_columns, layout, marker_bar, readout,
-    series_from_columns,
+    SubPaneFamily, UtcDateTime, Viewport, bars_from_columns, compare_closes, layout_compared,
+    marker_bar, readout, series_from_columns,
 };
 
 mod marks;
@@ -59,6 +59,8 @@ const TAG_PAD: f32 = 4.0;
 const FRAME: Duration = Duration::from_millis(16);
 /// The line slots a chart colors with `seriesClasses`.
 const SERIES_SLOTS: usize = 6;
+/// The compared instruments a chart draws.
+const COMPARE_SLOTS: usize = 4;
 
 /// The overlay drawn on the price pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PropEnum)]
@@ -505,6 +507,25 @@ pub struct KLinePaneSpec {
     pub kind: Option<KLinePaneKind>,
 }
 
+/// One close of a compared instrument.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+pub struct KLineComparePoint {
+    /// Its date, written as the chart's own bars write theirs.
+    pub date: SharedString,
+    /// Its close.
+    pub close: f64,
+}
+
+/// Another instrument drawn over the price as a line.
+#[derive(Debug, Clone, PartialEq, Default, JsObject)]
+#[prop(exact)]
+pub struct KLineCompare {
+    /// Its name in the legend.
+    pub name: SharedString,
+    /// Its closes, oldest first.
+    pub data: Vec<KLineComparePoint>,
+}
+
 /// The props of [`KLine`].
 #[derive(Debug, Clone, PartialEq, Props)]
 #[props(generic)]
@@ -541,6 +562,15 @@ pub struct KLineProps {
     /// How the price axis is spaced: linear (default), logarithmic, or in percent from the first visible close.
     #[prop(default)]
     pub price_scale: Prop<KLinePriceScale>,
+    /// Other instruments drawn over the price as lines, up to four. Each starts at the first visible close and moves
+    /// as the instrument did since, so they compare over what is on screen; the legend gives each one's change. Their
+    /// change reads off the axis with `priceScale` `percent`. A day the other market was shut keeps its last close.
+    #[prop(default)]
+    pub compares: Prop<Vec<KLineCompare>>,
+    /// The classes of the compared lines and their legend names, in order: a stroke and a text color each, such as
+    /// `stroke-chart-3 text-chart-3`.
+    #[prop(default)]
+    pub compare_classes: Prop<Vec<SharedString>>,
     /// Show crosshair, zoom and reset buttons when there is room. Defaults to on for iOS and Android.
     pub tools: Prop<Option<bool>>,
     /// The language of the chart tools.
@@ -968,6 +998,20 @@ pub(crate) fn kline_view(
             props.volume.get(),
         ),
     });
+    let compares = computed(move || {
+        props.compares.with(|all| {
+            bars.with(|bars| {
+                all.iter()
+                    .take(COMPARE_SLOTS)
+                    .map(|c| {
+                        let points: Vec<(&str, f64)> =
+                            c.data.iter().map(|p| (p.date.as_ref(), p.close)).collect();
+                        compare_closes(bars, &points)
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+    });
     let viewport = signal(Viewport::default());
     let frame = computed(move || {
         let s = size.get();
@@ -995,18 +1039,21 @@ pub(crate) fn kline_view(
         bars.with(|bars| {
             indicators.with(|indicators| {
                 series.with(|series| {
-                    layout(
-                        bars,
-                        &viewport,
-                        indicators,
-                        series,
-                        kline::Size {
-                            width: s.width.0,
-                            height: s.height.0,
-                        },
-                        &options,
-                        &measure,
-                    )
+                    compares.with(|compares| {
+                        layout_compared(
+                            bars,
+                            &viewport,
+                            indicators,
+                            series,
+                            compares,
+                            kline::Size {
+                                width: s.width.0,
+                                height: s.height.0,
+                            },
+                            &options,
+                            &measure,
+                        )
+                    })
                 })
             })
         })
@@ -1296,7 +1343,10 @@ pub(crate) fn kline_view(
         .accessibility_value(move || {
             current.with(|r| {
                 r.as_ref().map(|r| AccessibilityValue {
-                    text: Some(on_bars.with(|m| describe(r, session.get(), m))),
+                    text: Some(on_bars.with(|m| {
+                        let compared = compared_items(frame, props.compares, r.index);
+                        describe(r, session.get(), m, &compared)
+                    })),
                     ..Default::default()
                 })
             })
@@ -1321,6 +1371,20 @@ pub(crate) fn kline_view(
         .children(
             (0..SERIES_SLOTS)
                 .map(|i| layer(series_class(i), frame, move |p, f| paint_series(p, f, i)))
+                .collect::<Vec<_>>(),
+        )
+        .children(
+            (0..COMPARE_SLOTS)
+                .map(|i| {
+                    let class = move || props.compare_classes.with(|c| c.get(i).cloned());
+                    layer(class, frame, move |p, f| match f.compares.get(i) {
+                        Some(line) => stroke_segments(
+                            p.line_width(px(1.5)),
+                            line.segments.iter().map(Vec::as_slice),
+                        ),
+                        None => p,
+                    })
+                })
                 .collect::<Vec<_>>(),
         )
         .child(liquidation_labels(
@@ -1366,6 +1430,7 @@ pub(crate) fn kline_view(
             props.panes,
             session,
             props.label_class,
+            (props.compares, props.compare_classes),
         ))
         .child(tags(spots, props.tag_class, props.label_class))
         .child(surface(input.clone(), ctx, drawer));
@@ -2597,8 +2662,16 @@ fn legend(
     panes: Prop<Vec<KLinePaneSpec>>,
     session: Prop<KLineSession>,
     class: Prop<Option<SharedString>>,
+    (compares, compare_classes): (Prop<Vec<KLineCompare>>, Prop<Vec<SharedString>>),
 ) -> impl IntoElement {
-    let line = move |x: f32, y: f32, width: f32, items: Vec<String>| {
+    let item = |s: String| {
+        text(s)
+            .text_xs()
+            .tabular_nums()
+            .whitespace_nowrap()
+            .flex_shrink_0()
+    };
+    let row_of = move |x: f32, y: f32, width: f32, items: Vec<Text>| {
         view()
             .absolute()
             .left(px(x))
@@ -2612,19 +2685,11 @@ fn legend(
             .content_start()
             .gap_y(px(LEGEND_LINE))
             .gap_x(px(8.0))
-            .children(
-                items
-                    .into_iter()
-                    .map(|s| {
-                        text(s)
-                            .text_xs()
-                            .tabular_nums()
-                            .whitespace_nowrap()
-                            .flex_shrink_0()
-                            .app_class(class)
-                    })
-                    .collect::<Vec<_>>(),
-            )
+            .children(items)
+    };
+    let line = move |x: f32, y: f32, width: f32, items: Vec<String>| {
+        let items = items.into_iter().map(|s| item(s).app_class(class));
+        row_of(x, y, width, items.collect())
     };
     view()
         .absolute()
@@ -2661,7 +2726,26 @@ fn legend(
                     if let Some(ohl) = ohl {
                         lines.push(line(x, top + LEGEND_LINE, width, ohl));
                     }
-                    lines.push(line(x, top + height, width, values(PaneOf::Main)));
+                    // The compared instruments come first: a narrow legend drops the averages before them.
+                    let compared = compared_items(frame, compares, r.index)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, s)| {
+                            item(s).app_class(
+                                compare_classes
+                                    .with(|c| c.get(i).cloned())
+                                    .or_else(|| class.get()),
+                            )
+                        });
+                    let averages = values(PaneOf::Main)
+                        .into_iter()
+                        .map(|s| item(s).app_class(class));
+                    lines.push(row_of(
+                        x,
+                        top + height,
+                        width,
+                        compared.chain(averages).collect(),
+                    ));
                     if let Some(v) = &f.volume {
                         let mut items = r
                             .volume
@@ -2691,6 +2775,27 @@ fn legend(
                 })
             })
         }))
+}
+
+/// Each compared instrument's name and its change at bar `index` since the first bar on screen. The latest bar, which
+/// the legend reads without a crosshair, can be past the right edge: the change is then the last bar on screen's.
+fn compared_items(
+    frame: Memo<Frame>,
+    compares: Prop<Vec<KLineCompare>>,
+    index: usize,
+) -> Vec<String> {
+    frame.with(|f| {
+        let index = index.min(f.visible.end.saturating_sub(1));
+        compares.with(|all| {
+            all.iter()
+                .zip(&f.compares)
+                .map(|(c, line)| match line.change(index) {
+                    Some(change) => format!("{} {change:+.2}%", c.name),
+                    None => c.name.to_string(),
+                })
+                .collect()
+        })
+    })
 }
 
 /// Which pane's legend a line's value belongs to.
@@ -2856,6 +2961,7 @@ fn describe(
     r: &Readout,
     session: KLineSession,
     markers: &[(usize, KLineMarker)],
+    compared: &[String],
 ) -> std::sync::Arc<str> {
     let mut s = format!("{}, close {}", bar_date(&r.date, session), number(r.close));
     if let (Some(o), Some(h), Some(l)) = (r.open, r.high, r.low) {
@@ -2871,6 +2977,9 @@ fn describe(
     }
     if let Some(v) = r.volume {
         s.push_str(&format!(", volume {}", volume(v)));
+    }
+    for item in compared {
+        s.push_str(&format!(", {item}"));
     }
     for (_, marker) in markers.iter().filter(|(i, _)| *i == r.index) {
         if let Some(label) = &marker.label {
