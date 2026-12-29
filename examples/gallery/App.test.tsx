@@ -126,6 +126,18 @@ test("opens the research cards", async () => {
   expect(app.texts()).toContain("同行对比");
 });
 
+test("the economic calendar sorts events by day and time and can keep the important ones", async () => {
+  const app = await open("./Calendar.tsx");
+  const shown = (...names: string[]) => app.texts().filter((t) => names.some((n) => t.startsWith(n)));
+  expect(shown("2026-12-10 ·", "2026-12-11 ·", "PPI", "CPI")).toEqual([
+    "2026-12-10 · 周四", "PPI 同比 (11 月)", "CPI 同比 (11 月)", "2026-12-11 · 周五",
+  ]);
+  expect(shown("较预测", "符合预测")).toEqual(["符合预测", "较预测 ▲ +0.1 个百分点", "较预测 ▼ −7,000"]);
+  await app.press("只看重要");
+  await app.waitUntil(() => shown("PPI").length === 0);
+  expect(shown("CPI").length).toBe(1);
+});
+
 test("opens the option cards", async () => {
   const app = await open("./Options.tsx");
   expect(app.texts()).toContain("策略盈亏");

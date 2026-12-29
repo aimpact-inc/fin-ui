@@ -1,5 +1,5 @@
 import type {
-  AnalystSnapshot, DividendHistorySnapshot, IntradaySnapshot, MoneyFlowSnapshot, NewsSnapshot, PeerTableSnapshot, QuoteSnapshot,
+  AnalystSnapshot, DividendHistorySnapshot, EconomicCalendarSnapshot, IntradaySnapshot, MoneyFlowSnapshot, NewsSnapshot, PeerTableSnapshot, QuoteSnapshot,
   ScatterSnapshot, TreemapSnapshot, ValuationHistorySnapshot, WaterfallSnapshot,
 } from "fin-ui";
 
@@ -7,6 +7,7 @@ export interface ResearchFixtures {
   quote: QuoteSnapshot;
   analyst: AnalystSnapshot;
   news: NewsSnapshot;
+  calendar: EconomicCalendarSnapshot;
   treemap: TreemapSnapshot;
   peers: PeerTableSnapshot;
   waterfall: WaterfallSnapshot;
@@ -66,6 +67,18 @@ export function researchFixtures(lang: "en" | "zh"): ResearchFixtures {
         { time: "13:05", title: n("Regulator consults on platform rules for cross-border data", "监管就平台经济征求意见，涉及数据跨境与算法备案"), source: n("Sample Securities Daily", "示例证券报"), sentiment: "neutral", symbols: [{ name: n("HK Tech", "港股科技"), changePercent: -0.42 }] },
         { time: "11:48", title: n("Yuanhang Auto's November deliveries fall 12% amid price war", "远航汽车 11 月交付量环比下滑 12%，价格战持续"), source: n("Sample Flash", "示例快讯"), sentiment: "negative", symbols: [{ name: n("Yuanhang Auto", "远航汽车"), changePercent: -3.18 }] },
         { time: "10:20", title: n("Several brokers raise Yunfan Tech targets by 8% on average", "多家机构上调云帆科技目标价，平均上调 8%"), source: n("Sample Research", "示例研究"), sentiment: "positive", symbols: [{ name: n("Yunfan Tech", "云帆科技"), changePercent: 2.35 }] },
+      ],
+    },
+    calendar: {
+      asOf: "2026-12-10T22:00:00+08:00",
+      timeZone: "HKT",
+      events: [
+        { date: "2026-12-10", time: "21:30", region: n("US", "美国"), title: n("CPI, year on year", "CPI 同比"), period: n("Nov", "11 月"), importance: "high", kind: "percent", actual: 2.9, forecast: 2.8, previous: 2.7 },
+        { date: "2026-12-10", time: "09:30", region: n("China", "中国"), title: n("PPI, year on year", "PPI 同比"), period: n("Nov", "11 月"), importance: "medium", kind: "percent", actual: -1.2, forecast: -1.2, previous: -1.4 },
+        { date: "2026-12-10", time: "21:30", region: n("US", "美国"), title: n("Initial jobless claims", "首次申请失业救济人数"), importance: "medium", kind: "count", actual: 218000, forecast: 225000, previous: 231000 },
+        { date: "2026-12-11", time: "03:00", region: n("US", "美国"), title: n("Fed rate decision, upper bound", "美联储利率决议（上限）"), importance: "high", kind: "percent", forecast: 3.5, previous: 3.75 },
+        { date: "2026-12-11", time: "03:30", region: n("US", "美国"), title: n("Fed chair's press conference", "美联储主席记者会"), importance: "high" },
+        { date: "2026-12-14", region: n("Japan", "日本"), title: n("Tankan survey week", "短观调查周"), importance: "low" },
       ],
     },
     treemap: {

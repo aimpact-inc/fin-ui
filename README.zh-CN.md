@@ -119,6 +119,8 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+`EconomicCalendar` 按天列出数据公布、利率决议和讲话，每条有重要性、公布值、预测值和前值，可以切换成只看重要的。snapshot 里的 `events` 顺序不限：卡片按 `date` 和 `time` 排序，两者都用卡片上写明的 `timeZone`，没有 `time` 的排在当天最前。`kind` 和 `unit` 决定数字的写法。已公布且有预测值的，会写明与预测相差多少；数字变大是好是坏要看是哪项数据，所以不用涨跌色。
+
 `RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
 
 ### 网页来源的数字
