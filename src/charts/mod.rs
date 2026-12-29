@@ -1,5 +1,6 @@
 //! Charts: NSH chart components that paint geometry computed in `core`.
 
+pub(crate) mod backtest;
 pub mod bias_gauge;
 pub mod bonds;
 pub mod chips;

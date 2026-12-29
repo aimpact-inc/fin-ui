@@ -16,6 +16,7 @@ pub use crate::base::{
     SentimentTagProps, SourceLine, SourceLineProps, Sparkline, SparklineProps, WeightBar,
     WeightBarProps,
 };
+pub use crate::cards::backtest::{BacktestReport, BacktestReportEvent, BacktestReportProps};
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
 pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
@@ -200,6 +201,8 @@ fn native(registry: &mut Registry) {
     registry.register::<PositionTable>();
     registry.register::<MarginSummary>();
     registry.register::<PerformanceChart>();
+
+    registry.register::<BacktestReport>();
 
     // Options.
     registry.register::<OptionChain>();
