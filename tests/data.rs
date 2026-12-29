@@ -2613,4 +2613,7 @@ fn a_gamma_board_leaves_out_what_it_cannot_price_and_names_the_walls() {
     assert_eq!(near_strikes(&strikes, 119.0, 3), 0..3);
     assert_eq!(near_strikes(&strikes, 80.0, 3), 2..5);
     assert_eq!(near_strikes(&strikes, 80.0, 9), 0..5);
+    // By distance, not by count on each side: the strikes are not always evenly spaced.
+    let uneven = [200.0, 150.0, 100.0, 99.0, 98.0];
+    assert_eq!(near_strikes(&uneven, 100.0, 3), 2..5);
 }

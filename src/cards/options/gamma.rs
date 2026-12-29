@@ -142,12 +142,15 @@ fn open_contracts(
 /// The `count` strikes nearest `spot`, as a range of `strikes` (descending).
 #[must_use]
 pub fn near_strikes(strikes: &[f64], spot: f64, count: usize) -> std::ops::Range<usize> {
-    let nearest = strikes
-        .iter()
-        .enumerate()
-        .min_by(|a, b| (a.1 - spot).abs().total_cmp(&(b.1 - spot).abs()))
-        .map_or(0, |(i, _)| i);
-    let count = count.min(strikes.len());
-    let start = nearest.saturating_sub(count / 2).min(strikes.len() - count);
-    start..start + count
+    let away = |i: usize| (strikes[i] - spot).abs();
+    let start = strikes.iter().take_while(|k| **k > spot).count();
+    let mut near = start..start;
+    while near.len() < count.min(strikes.len()) {
+        if near.end == strikes.len() || (near.start > 0 && away(near.start - 1) <= away(near.end)) {
+            near.start -= 1;
+        } else {
+            near.end += 1;
+        }
+    }
+    near
 }

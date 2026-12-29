@@ -241,8 +241,8 @@ pub fn gamma_flip(
     };
     let step = spot * FLIP_REACH / f64::from(FLIP_STEPS);
     let at_spot = net(spot);
-    if at_spot == 0.0 {
-        return None;
+    if at_spot == 0.0 && net(spot - step) * net(spot + step) < 0.0 {
+        return Some(spot);
     }
     // Walks away from the spot on both sides at once, so the first change of sign is the nearest.
     let mut edges = [(spot, at_spot); 2];

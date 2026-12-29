@@ -68,6 +68,16 @@ fn gamma_exposure_signs_calls_and_puts_and_flips_between_them() {
     assert!(90.0 < flip && flip < 110.0);
     assert!(net(flip - 0.01) < 0.0 && net(flip + 0.01) > 0.0);
     assert_eq!(gamma_flip(&book[1..], 104.0, 0.05, 0.0), None);
+
+    // A put and a call that cancel exactly at the spot flip there; ones that cancel everywhere never do.
+    let each = |c: &OpenContracts| gamma_exposure(c, 100.0, 0.0, 0.0).unwrap();
+    let mut even = book;
+    even[0].units *= -each(&book[1]) / each(&book[0]);
+    let sum = each(&even[0]) + each(&even[1]);
+    let at_spot = gamma_flip(&even, 100.0, 0.0, 0.0).unwrap();
+    assert!(sum.abs() < 1e-9 && (at_spot - 100.0).abs() < 1e-6);
+    let flat = [open(OptionKind::Put, 100.0), open(OptionKind::Call, 100.0)];
+    assert_eq!(gamma_flip(&flat, 100.0, 0.0, 0.0), None);
 }
 
 #[test]
