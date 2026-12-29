@@ -116,6 +116,8 @@ mount(() => {
   const linkedRange = signal<{ chart: number; from: string; to: string } | null>(null);
   const linkedCross = signal<{ chart: number; date: string | null } | null>(null);
   const shot = signal("");
+  // The volume by price of the bars on screen.
+  const byPrice = signal(false);
 
   const rows = () => {
     const period = settings().period ?? PERIODS[0]!;
@@ -164,6 +166,8 @@ mount(() => {
         volume={settings().volume}
         indicators={settings().indicators}
         extremes={settings().extremes}
+        volumeProfile={byPrice()}
+        volumeProfileClass="fill-chart-3 text-chart-3"
         markers={i === 0 ? MARKERS : []}
         adjustmentCutoff={i === 0 ? ADJUSTED_TO : undefined}
         accessibilityLabel={i === 0 ? "Workbench chart" : `Chart ${i + 1}`}
@@ -225,6 +229,9 @@ mount(() => {
       {!fullscreen() && <View class="flex-row items-center justify-between px-3 pt-2">
         <Text class="text-sm font-semibold text-foreground">{symbol()} · {currency}</Text>
         <View class="flex-row">
+          <Button class="rounded-md px-2 py-1" onPress={() => byPrice.set(!byPrice())}>
+            <Text class="text-xs text-muted-foreground">{byPrice() ? "Hide volume by price" : "Volume by price"}</Text>
+          </Button>
           <Button class="rounded-md px-2 py-1" onPress={() => comparing.set(!comparing())}>
             <Text class="text-xs text-muted-foreground">{comparing() ? "Stop comparing" : "Compare"}</Text>
           </Button>

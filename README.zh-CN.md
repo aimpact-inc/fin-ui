@@ -205,6 +205,8 @@ app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, dat
 
 另有三种标记帮读者定位 K 线。`markers` 里带 `risk: true` 的一项是风险提示（停牌、警示标记等），画成 K 线低点下方的小方块，颜色用 `riskClass`，宜用中性色。`extremes` 在屏幕上可见 K 线的最高价和最低价旁边标出价格；图宽至少 480 点时，再在价格区画一条横穿的虚线。它对应设置里的 `extremes`，工具栏和 `setExtremes` 都能开关。`adjustmentCutoff` 是复权截止的日期，图上在它之前的那根 K 和它当天（或之后第一根）K 之间画一条竖虚线，标注“复权截点”。这些参考线和标签都用 `referenceClass`。
 
+`volumeProfile` 画出屏幕上这些 K 线在各价位的成交量：24 行横条，从价格区右缘向左画在 K 线后面，颜色用 `volumeProfileClass`。成交最多的价位（POC）颜色最深并标出价格（`POC 43.55`）；它周围合计占成交量 70% 的几行是价值区，比其余的深。平移和缩放时跟着重算。K 线本身不说明成交落在哪个价位，所以每根的成交量按最低价到最高价平均分摊：周期越短越接近实际。`renderKLineSvg` 目前不画它。
+
 ## 静态投影
 
 `renderChartSvg(item, options)`（Rust 为 `cards::print::render_chart_svg`）把 catalog 条目的视图画成一个自包含的 SVG：颜色写字面值，没有 class 和 `id`，所有文字都转义。用在不运行 NSH、或截不到 canvas 的地方：打印文档、分享的研报页、邮件。它覆盖 17 个 catalog 组件中的 16 个：八种图表（含 `statement_sankey` 和 `sector_map`）、七种卡片（`kpi_strip`、`metric_compare`、`shareholding`、`change_list`、`event_timeline`、`valuation_sensitivity`、`security_summary`）和单行的 `figure_chip`。`metric_table` 在屏幕上本来就是表格，它的投影就是 `financeTables`，即每个组件都有的数据表。`packages/fin-ui-static` 里的 WebAssembly 模块也带上了工作台的 `renderKLineSvg`，网页和服务端不用 NSH 也能把 K 线连同指标和画线画成 SVG。snapshot 写了 `source` 时，SVG 末尾和它的每张数据表都带上同一行“数据来源：…”，和屏幕上 catalog 画在数据日期旁边的那一行一致。

@@ -14,6 +14,7 @@ pub mod gesture;
 pub mod indicators;
 pub mod layout;
 pub mod markers;
+pub mod profile;
 pub mod scale;
 pub mod studies;
 pub mod update;
@@ -54,6 +55,7 @@ pub use layout::{
     VolumePane, layout, layout_compared, readout,
 };
 pub use markers::{Extremes, cutoff_bar, marker_bar, window_extremes};
+pub use profile::{ProfileRow, VolumeProfile, volume_profile};
 pub use scale::{Scale, ScaleMode, nice_ticks, target_ticks};
 pub use update::SeriesChange;
 pub use viewport::{Fling, Viewport};

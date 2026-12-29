@@ -136,6 +136,20 @@ test("Workbench lays out four linked charts and shares the crosshair", async () 
   expect(app.count("id:finance-kline-surface")).toBe(1);
 });
 
+test("Workbench shows the volume by price of the bars on screen", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 760 });
+  const control = () => app.texts().filter((t) => /^POC \d+\.\d+$/.test(t));
+  expect(control()).toEqual([]);
+  await app.press("Volume by price");
+  await app.waitUntil(() => control().length === 1);
+  // Other bars on screen, another profile.
+  const latest = control()[0];
+  await app.wheel("id:finance-kline-surface", { x: 600, y: 0 });
+  await app.waitUntil(() => control().length === 1 && control()[0] !== latest);
+  await app.press("Hide volume by price");
+  await app.waitUntil(() => control().length === 0);
+});
+
 test("Workbench compares the other symbols from the first bar on screen", async () => {
   const app = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 760 });
   const compared = () => app.texts().filter((t) => /^(HBPT|LHTX) [+-]\d+\.\d\d%$/.test(t));
