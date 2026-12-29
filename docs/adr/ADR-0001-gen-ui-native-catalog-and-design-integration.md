@@ -33,12 +33,13 @@ Two ecosystem gaps remain:
 - Duplicated generic visual wrappers in `src/base/` (`Card`, `Badge`, `Segmented`) reuse Rust-first `nsh-design` recipes through the optional `nsh-design` Cargo feature, preserving PR `#81`'s host-owned card styling (`cardClass` / style overrides) and standalone buildability.
 - Domain-specific financial semantics remain exclusively in `fin-ui`: price direction conventions (`delta.rs`), missing-value states (`missing.rs`), `Data as of` (`as_of.rs`), cues (`cue.rs`), locales (`locale.rs`), `WeightBar` (`weight_bar.rs`), and `Table` (`table.rs`), whose columns and cells carry these semantics.
 
-### D3. Provide Native Rust `finance_catalog` Registration for `gen-ui-nsh`
+### D3. Register the Catalogs in Rust for Rust Apps and in TSX for TSX Apps
 
 - `catalog/rust/` registers all `aimpact-inc/fin-ui/finance/v1` components (`catalog/catalog.json`) directly into `gen-ui-nsh`'s Rust `CatalogRegistry`, decoding bound snapshots with `fin-ui`'s Rust spec types while preserving host-bound data guarantees (model output never supplies financial figures).
 - Dependency direction is strictly `fin-ui/catalog -> {fin-ui, gen-ui-nsh}`: `gen-ui-nsh` never depends on `fin-ui`, and standalone `fin-ui` never depends on `gen-ui`.
 - `nsh-base` remains strictly `default-features = false, features = ["plot"]` so pure-Rust Web WASM consumers (`excelrs`) never pull editor/terminal crates via Cargo feature unification.
-- `catalog/nsh/catalog.tsx` stays available during TSX consumer transition via `gen-ui-nsh`'s `Renderer<T>` leaf catalog path and is removed once consumers switch to `catalog/rust/`.
+- `catalog/nsh/catalog.tsx` (exported as `fin-ui/catalog`) registers the same catalogs for TSX apps, and it stays. `nsh-gen-ui`'s `HybridCatalogRegistry` takes domain catalogs only as TSX leaf catalogs, so a TSX app cannot register `catalog/rust/`.
+- Both registrations are thin: `catalog/catalog.json` and `catalog/web-catalog.json` own the wire contract, and `fin-ui`'s Rust components own the drawing. A component added to a catalog is added to both registrations in the same change. Each registration's render test fails when a component of `catalog.json` is not drawn.
 
 ## Restrictions Placed on Downstream Consumers
 
@@ -52,4 +53,4 @@ Two ecosystem gaps remain:
 ## Retired Options
 
 - **Rebuilding a separate JS/TS contract generator for `packages/fin-ui-spec`**: unnecessary because `contract.js`, `contract.d.ts`, and `schema.json` are already generated from `src/cards/spec`.
-- **Permanently maintaining both `catalog/nsh/catalog.tsx` and `catalog/rust/` registrations**: retired to prevent registration drift; `catalog/nsh/catalog.tsx` is deleted once consumers complete cutover.
+- **Deleting `catalog/nsh/catalog.tsx` once TSX consumers switch to `catalog/rust/`**: the original decision, retired because TSX apps have no way to make that switch. Deleting it would leave each TSX app to keep its own copy of the registration. Reconsider when `nsh-gen-ui` lets a TSX app register a native Rust catalog.

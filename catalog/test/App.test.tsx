@@ -69,6 +69,8 @@ describe("finance catalog through gen-ui's renderer", () => {
   test("every component draws its bound snapshot, with the subject from the snapshot", async () => {
     const app = await openApp("light");
     expect(unexpectedDiagnostics(app)).toEqual([]);
+    const ready = new Set(Object.values(ITEMS).filter((item) => item.status === "ready").map((item) => item.component));
+    expect(Object.keys(catalog.components).filter((name) => !ready.has(name))).toEqual([]);
     for (const [itemKey, item] of Object.entries(ITEMS)) {
       if (item.status === "failed" || item.status === "broken") continue;
       expect([itemKey, app.shows(block(itemKey))]).toEqual([itemKey, true]);
