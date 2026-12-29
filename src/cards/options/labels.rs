@@ -37,6 +37,14 @@ pub struct OptionLabels {
 
     pub max_pain: fn(&str) -> String,
 
+    pub net_gamma: &'static str,
+    pub call_wall: &'static str,
+    pub put_wall: &'static str,
+    pub gamma_flip: &'static str,
+    /// The unit of the exposures, by currency.
+    pub gamma_unit: fn(&str) -> String,
+    pub gamma_left_out: fn(usize) -> String,
+
     pub leg: &'static str,
     pub price: &'static str,
     pub quantity: &'static str,
@@ -88,6 +96,15 @@ const EN: OptionLabels = OptionLabels {
     at_the_money: "At the money",
 
     max_pain: |v| format!("Max pain {v}"),
+
+    net_gamma: "Net GEX",
+    call_wall: "Call wall",
+    put_wall: "Put wall",
+    gamma_flip: "Gamma flip",
+    gamma_unit: |c| format!("{c} of delta per 1% move"),
+    gamma_left_out: |n| {
+        format!("{n} cells left out: no implied volatility, open interest or time left")
+    },
 
     leg: "Leg",
     price: "Price",
@@ -141,6 +158,13 @@ const ZH_HANS: OptionLabels = OptionLabels {
 
     max_pain: |v| format!("最大痛点 {v}"),
 
+    net_gamma: "净 GEX",
+    call_wall: "认购墙",
+    put_wall: "认沽墙",
+    gamma_flip: "Gamma 翻转价",
+    gamma_unit: |c| format!("每涨跌 1% 的 Delta 变化，{c}"),
+    gamma_left_out: |n| format!("{n} 格未计入：缺少隐含波动率、持仓量或剩余时间"),
+
     leg: "合约",
     price: "价格",
     quantity: "数量",
@@ -193,6 +217,13 @@ const ZH_HANT: OptionLabels = OptionLabels {
 
     max_pain: |v| format!("最大痛點 {v}"),
 
+    net_gamma: "淨 GEX",
+    call_wall: "買權牆",
+    put_wall: "賣權牆",
+    gamma_flip: "Gamma 翻轉價",
+    gamma_unit: |c| format!("每漲跌 1% 的 Delta 變化，{c}"),
+    gamma_left_out: |n| format!("{n} 格未計入：缺少隱含波動率、未平倉量或剩餘時間"),
+
     leg: "合約",
     price: "價格",
     quantity: "數量",
@@ -231,6 +262,10 @@ const ZH_HK: OptionLabels = OptionLabels {
     vega_says: |v| format!("波幅每升 1 個百分點，變動 {v}"),
     by_strike: "按行使價",
     at_the_money: "平價",
+    call_wall: "認購牆",
+    put_wall: "認沽牆",
+    gamma_unit: |c| format!("每升跌 1% 的 Delta 變化，{c}"),
+    gamma_left_out: |n| format!("{n} 格未計入：缺少引伸波幅、未平倉合約或剩餘時間"),
     leg: "合約",
     call: "認購",
     put: "認沽",
