@@ -39,3 +39,16 @@ test("clearing a trade keeps the reader on its page", async () => {
   await app.waitUntil(() => app.accessibility(trade)?.selected === false);
   expect(app.texts()).toContain("第 11–14 笔，共 14 笔");
 });
+
+test("a refresh turns to the picked trade only when it moves to another page", async () => {
+  const app = await open("./BacktestLive.tsx", desktop);
+  const oldest = "2026-05-16";
+  await app.waitFor(oldest);
+  await app.press("id:close-trade");
+  await app.waitFor("11–11 of 11");
+  expect(app.texts()).toContain(oldest);
+  await app.press("role:button[Newer]");
+  await app.waitFor("1–10 of 11");
+  await app.press("id:close-trade");
+  await app.waitFor("1–10 of 12");
+});

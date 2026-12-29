@@ -292,14 +292,19 @@ pub fn BacktestReport(
     let label = props.accessibility_label;
     let convention = move || PriceConvention::resolve(given.get(), locale.get());
 
-    // The page follows a newly picked trade; clearing the pick leaves the reader on the page they are reading.
+    // The picked trade and its page: a new snapshot counts only when it moves the trade to another page, so a refresh
+    // leaves a reader who turned away where they are.
+    let picked = computed(move || {
+        let id = selected.get()?;
+        let page = snapshot.with(|s| page_of(&s.trades, &id))?;
+        Some((id, page))
+    });
+    // The page follows the picked trade; clearing the pick leaves the reader on the page they are reading.
     let read = stored(0_usize);
     let turned = linked_signal(move || {
-        let picked = selected
-            .get()
-            .and_then(|id| snapshot.with_untracked(|s| page_of(&s.trades, &id)));
+        let to = picked.get().map(|(_, page)| page);
         read.with(|page| {
-            *page = picked.unwrap_or(*page);
+            *page = to.unwrap_or(*page);
             *page
         })
     });
