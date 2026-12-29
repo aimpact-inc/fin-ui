@@ -142,6 +142,10 @@ test("Workbench compares the other symbols from the first bar on screen", async 
   expect(compared()).toEqual([]);
   await app.press("Compare");
   await app.waitUntil(() => compared().length === 2);
+  // Panned into history, with the latest bar past the right edge, the changes are the last bar on screen's.
+  const latest = compared();
+  await app.wheel("id:finance-kline-surface", { x: 600, y: 0 });
+  await app.waitUntil(() => compared().length === 2 && compared()[0] !== latest[0]);
   await app.press("Stop comparing");
   await app.waitUntil(() => compared().length === 0);
 });

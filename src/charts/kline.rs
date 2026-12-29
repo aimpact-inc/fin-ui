@@ -2718,13 +2718,15 @@ fn legend(
         }))
 }
 
-/// Each compared instrument's name and its change at bar `index` since the first bar on screen.
+/// Each compared instrument's name and its change at bar `index` since the first bar on screen. The latest bar, which
+/// the legend reads without a crosshair, can be past the right edge: the change is then the last bar on screen's.
 fn compared_items(
     frame: Memo<Frame>,
     compares: Prop<Vec<KLineCompare>>,
     index: usize,
 ) -> Vec<String> {
     frame.with(|f| {
+        let index = index.min(f.visible.end.saturating_sub(1));
         compares.with(|all| {
             all.iter()
                 .zip(&f.compares)
