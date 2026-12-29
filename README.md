@@ -310,6 +310,12 @@ wide; it follows the settings' `extremes`, which the toolbar and `setExtremes` t
 the date the price adjustment stops at and draws a dashed line between the bar before it and the bar on or after it,
 labeled `Adj. cutoff`. The levels, the line and their labels take `referenceClass`.
 
+`volumeProfile` draws how much traded at each price among the bars on screen, as 24 rows of bars from the price pane's
+right edge behind the candles, in `volumeProfileClass`. The busiest price, the point of control, is the strongest and is
+named (`POC 43.55`); the rows around it that together hold 70% of the volume, the value area, are stronger than the
+rest. It follows a pan and a zoom. A bar does not say at which prices it traded, so its volume is spread evenly from its
+low to its high: the shorter the bars' period, the closer the profile. `renderKLineSvg` does not draw it yet.
+
 More also has Screenshot, and the toolbar ends with a full-screen button. NSH cannot capture what a canvas paints, so
 `onScreenshot` asks the app for a picture and `renderKLineSvg(data, settings, drawings, view, options)` makes one: the
 same bars, settings and drawings as one self-contained SVG, over the sessions `view` names (`{ session?, from?, to?,

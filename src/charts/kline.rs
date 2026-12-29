@@ -31,6 +31,7 @@ use crate::core::kline::{
 };
 
 mod marks;
+mod profile;
 pub mod tape;
 pub mod toolbar;
 mod tools;
@@ -569,6 +570,15 @@ pub struct KLineProps {
     /// The classes of the liquidation bands and their size labels: a fill and a text color, such as
     /// `fill-warning text-warning`. Each band's opacity grows with its share of the largest estimate.
     pub liquidation_class: Prop<Option<SharedString>>,
+    /// Draw the volume profile of the bars on screen: how much traded at each price, as 24 rows of bars from the price
+    /// pane's right edge behind the candles. The busiest price, the point of control, is the strongest and is named
+    /// (`POC 43.55`); the rows around it that hold 70% of the volume, the value area, are stronger than the rest. Each
+    /// bar's volume is spread evenly from its low to its high, since it does not say at which prices it traded. Off by
+    /// default; nothing drawn for bars without volumes.
+    #[prop(default)]
+    pub volume_profile: Prop<bool>,
+    /// The classes of the volume profile and its label: a fill and a text color, such as `fill-chart-3 text-chart-3`.
+    pub volume_profile_class: Prop<Option<SharedString>>,
     /// Dated markers: corporate actions as dots over their bars, signals as arrows (a long's under the bar's low in
     /// the rise classes, a short's over its high in the fall classes), each with its label beside it, boxed in
     /// `tag_class`, when there is room. A marker whose date has no bar, or whose bar is off screen, draws nothing.
@@ -1181,6 +1191,7 @@ pub(crate) fn kline_view(
         })
     });
     let placed = place_markers(frame, on_bars, ctx);
+    let volumes = profile::visible_profile(props.volume_profile, bars, frame);
     let extremes = marks::place_extremes(props.extremes, bars, frame, ctx, props.locale);
     let cutoff = marks::place_cutoff(
         props.adjustment_cutoff,
@@ -1291,7 +1302,13 @@ pub(crate) fn kline_view(
         .accessibility_value(move || {
             current.with(|r| {
                 r.as_ref().map(|r| AccessibilityValue {
-                    text: Some(on_bars.with(|m| describe(r, session.get(), m))),
+                    text: Some(volumes.with(|v| {
+                        let read = on_bars.with(|m| describe(r, session.get(), m));
+                        match v {
+                            Some(v) => format!("{read}, {}", profile::control_text(v)).into(),
+                            None => read,
+                        }
+                    })),
                     ..Default::default()
                 })
             })
@@ -1301,6 +1318,11 @@ pub(crate) fn kline_view(
         .child(liquidation_layer(
             props.liquidations,
             props.liquidation_class,
+            frame,
+        ))
+        .child(profile::profile_layer(
+            volumes,
+            props.volume_profile_class,
             frame,
         ))
         .child(layer(props.up_class, frame, |p, f| {
@@ -1333,6 +1355,12 @@ pub(crate) fn kline_view(
             props.risk_class,
             props.label_class,
             props.tag_class,
+        ))
+        .child(profile::profile_label(
+            volumes,
+            props.volume_profile_class,
+            props.tag_class,
+            frame,
         ))
         .child(marks::cutoff_layer(reference_class, cutoff, frame))
         .child(marks::extreme_layer(reference_class, extremes, frame))
