@@ -119,7 +119,11 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
+`GammaExposure` 显示期权链的 Gamma 敞口：标的每涨跌 1%，未平仓合约的 Delta（按金额计）变化多少，按行权价和到期日排成热力图。它用和 `OptionChain` 相同的 snapshot，另外给出合约乘数 `multiplier`，可选 `ratePercent` 和 `dividendYieldPercent`，Gamma 由隐含波动率算出。网格上方是净敞口、认购与认沽敞口最大的行权价（认购墙、认沽墙），以及净敞口变号的价格。认购计正、认沽计负，这是“做市商持有认购、卖出认沽”的通行假设，持仓量本身并不说明谁持有哪一边。报价缺少隐含波动率、持仓量或剩余时间的格子留空，也不计入任何数字，网格下方会写明有几格。网格只显示离现价最近的 15 个行权价，各项数字则计入全部。
+
 `RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
+
+`BacktestReport` 从上到下展示一次策略回测：核心指标、账户权益（对照初始资金）及其回撤，以及平仓交易（新的在前，每页十笔）。每日权益和交易由应用的回测引擎给出，其余由 fin-ui 计算：净利润、最大回撤和夏普比率（不计无风险利率，按 `periodsPerYear` 年化，股票市场填 252，全天候市场填 365）来自权益曲线，包含未平仓部位；胜率、盈利因子、平均盈利和平均亏损按平仓交易统计。点按一笔交易会通过 `onTradeSelect` 送出它的 `id`，再点一次送出 `null`；应用把它作为 `selected` 传回，曲线就会标出持仓的日子，也可以据此在 `KLine` 上定位到对应的 K 线。
 
 ### 网页来源的数字
 
@@ -169,6 +173,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
 
+运行 `nsh run examples/gallery/Backtest.tsx` 查看回测报告。
+
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 
 点十字线查看收盘价，拖动图表查看其他交易日。锁定十字线后，缩放以它为中心。旋转屏幕会在柱间距允许的范围内保留相对缩放比例。重置会清除十字线，回到最新一段行情。安全区留白由外层视图处理。
@@ -181,7 +187,7 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 app 或 agent 用 `fin-ui` 导出的 `applyKLineCommand(indicators, command, data)` 修改 `indicators` 列表。命令是 `{ op, name?, params?, last? }`：`list`、`add`、`update`、`remove`、`clear`，或 `compute`（在 `data` 上算出某个指标的数值，不改变图上显示的内容）。命令严格校验参数，不抛异常：返回 `{ ok, indicators, catalog?, lines?, dates?, error? }`，其中 `indicators` 是交回给图表的新列表，`error` 是 `{ code, message }`。`kLineCommandSchema()` 返回由指标目录生成的命令 JSON schema，可直接注册成 agent 的工具；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-command.schema.json`。
 
-`drawings` 在价格区画线：`trendLine`、`ray`、`extendedLine`、`horizontalLine`、`horizontalRay`、`verticalLine`、`parallelChannel`、`rectangle`、`fibRetracement`、`priceRange` 和 `text`。每个画线是 `{ id, kind, points, text?, color?, locked?, source? }`，点锚定在 K 线的日期上，所以平移、缩放、加载更多 K 线时都跟着 K 线走。`color` 选 `drawingClasses` 里的一项，比如 `stroke-chart-2 fill-chart-2 text-chart-2`。agent 用 `applyKLineDrawingCommand(drawings, command, data)` 修改这个列表：`list`（每个画线和它读出的数值，比如趋势线延伸到最后一根 K 线时的价格，以及所有画线类型）、`add`、`update`、`remove` 或 `clear`。它新加的画线标为 `source: "agent"`；锁定的画线只能在解锁的那次 update 里修改；`clear` 保留锁定的画线。和指标命令一样它不抛异常：返回 `{ ok, drawings, id?, readings?, kinds?, error? }`。`kLineDrawingCommandSchema()` 返回它的 JSON schema；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-drawing-command.schema.json`。
+`drawings` 在价格区画线：`trendLine`、`ray`、`extendedLine`、`horizontalLine`、`horizontalRay`、`verticalLine`、`parallelChannel`、`rectangle`、`fibRetracement`、`priceRange`、`riskReward` 和 `text`。`riskReward` 用来规划一笔交易：三个点依次是进场、目标和止损，盈利区用 `upClass` 着色，亏损区用 `downClass`，并标出盈亏比（`R/R 2.00`）；目标高于进场价是做多，低于是做空。每个画线是 `{ id, kind, points, text?, color?, locked?, source? }`，点锚定在 K 线的日期上，所以平移、缩放、加载更多 K 线时都跟着 K 线走。`color` 选 `drawingClasses` 里的一项，比如 `stroke-chart-2 fill-chart-2 text-chart-2`。agent 用 `applyKLineDrawingCommand(drawings, command, data)` 修改这个列表：`list`（每个画线和它读出的数值，比如趋势线延伸到最后一根 K 线时的价格，以及所有画线类型）、`add`、`update`、`remove` 或 `clear`。它新加的画线标为 `source: "agent"`；锁定的画线只能在解锁的那次 update 里修改；`clear` 保留锁定的画线。和指标命令一样它不抛异常：返回 `{ ok, drawings, id?, readings?, kinds?, error? }`。`kLineDrawingCommandSchema()` 返回它的 JSON schema；`@aimpact-inc/fin-ui-spec` 里同一份文件是 `kline-drawing-command.schema.json`。
 
 用户也能直接画。把 `drawingTool` 设为某种画线，点一下（或点击）放一个点，拖一下一次放两个点；工具会一直开着，直到应用把它清掉，通常在 `onDrawingComplete` 里。没有工具时，按在画线上会选中它（`onDrawingSelect`）并显示端点，拖动可以移动整条画线或某个端点，Escape 取消选中，Delete 删除；锁定的画线能选中但不能移动。每次改动都通过 `onDrawingsChange` 给出完整列表，应用保存后再传回 `drawings`，所以用户和 agent 的画线是同一个列表。
 

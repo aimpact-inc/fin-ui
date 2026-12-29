@@ -61,7 +61,7 @@ pub fn hit(geometry: &[DrawingGeometry], at: Point, reach: f32) -> Option<Hit> {
     }
     for g in geometry.iter().rev() {
         let inside = g.shapes.iter().any(|s| match s {
-            Shape::Fill { points } => contains(points, at),
+            Shape::Fill { points } | Shape::Zone { points, .. } => contains(points, at),
             _ => false,
         });
         if inside {

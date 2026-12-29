@@ -1,11 +1,13 @@
 //! Charts: NSH chart components that paint geometry computed in `core`.
 
+pub(crate) mod backtest;
 pub mod bias_gauge;
 pub mod bonds;
 pub mod chips;
 pub mod depth;
 pub mod finance;
 pub mod funding;
+pub mod gamma;
 pub mod heatmap;
 pub mod kline;
 pub mod more;

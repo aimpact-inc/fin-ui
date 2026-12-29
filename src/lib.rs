@@ -16,6 +16,7 @@ pub use crate::base::{
     SentimentTagProps, SourceLine, SourceLineProps, Sparkline, SparklineProps, WeightBar,
     WeightBarProps,
 };
+pub use crate::cards::backtest::{BacktestReport, BacktestReportEvent, BacktestReportProps};
 pub use crate::cards::change_list::{ChangeListCard, ChangeListCardProps};
 pub use crate::cards::crypto_quote::{CryptoQuote, CryptoQuoteProps};
 pub use crate::cards::event_timeline::{
@@ -52,6 +53,7 @@ pub use crate::charts::finance::{
     FinancialTrendChart, PeerComparisonChart, PriceChart, PriceTrendChart, RelativeTrendChart,
     StatementChart,
 };
+pub use crate::charts::gamma::{GammaExposure, GammaExposureProps};
 pub use crate::charts::heatmap::{HeatScaleKind, Heatmap, HeatmapProps};
 pub use crate::charts::kline::{
     KLine, KLineChartType, KLineCompare, KLineComparePoint, KLineDrawing, KLineDrawingKind,
@@ -202,11 +204,14 @@ fn native(registry: &mut Registry) {
     registry.register::<MarginSummary>();
     registry.register::<PerformanceChart>();
 
+    registry.register::<BacktestReport>();
+
     // Options.
     registry.register::<OptionChain>();
     registry.register::<OptionGreeks>();
     registry.register::<VolSmile>();
     registry.register::<OpenInterest>();
+    registry.register::<GammaExposure>();
     registry.register::<StrategyPayoff>();
 
     // Warrants and CBBCs.

@@ -16,6 +16,7 @@ mod rolling;
 mod series;
 mod standing;
 mod table;
+mod trades;
 
 pub use benchmark::{CorrelationMatrix, beta, correlation, correlation_matrix};
 pub use date::Date;
@@ -31,6 +32,7 @@ pub use rolling::{RollingPoint, rolling_sharpe, rolling_volatility};
 pub use series::{ReturnPoint, ReturnSeries, TRADING_DAYS_PER_YEAR};
 pub use standing::{percentile_rank, z_score};
 pub use table::{ReturnTable, YearlyReturnRow, monthly_yearly_returns};
+pub use trades::{TradeStats, trade_stats};
 
 /// Configuration parameters for computing an aggregate [`PortfolioStats`] report.
 #[derive(Debug, Clone, Copy, PartialEq)]

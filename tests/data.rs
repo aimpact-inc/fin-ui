@@ -4,6 +4,7 @@ mod golden;
 
 use fin_ui::base::Locale;
 use fin_ui::cards::{
+    backtest::{model::*, spec::BacktestSnapshot},
     data::*,
     labels::{disclosures, labels, quote_labels},
     spec::*,
@@ -1154,6 +1155,57 @@ fn performance_shades_the_account_value_drawdown_inside_the_period() {
         PerformancePeriod::Week,
     );
     assert!(none.dates.is_empty() && none.values.is_empty() && none.drawdown.is_none());
+}
+
+#[test]
+fn a_backtest_counts_from_its_starting_capital_and_pages_its_trades_newest_first() {
+    let snapshot = |equity: &[f64], trades: usize| -> BacktestSnapshot {
+        decode(&json!({
+            "asOf": "2026-12-08", "currency": "USD", "decimals": 0,
+            "initialCapital": 1000.0, "periodsPerYear": 2.0,
+            "points": equity.iter().enumerate()
+                .map(|(i, v)| json!({ "date": format!("2026-12-{:02}", i + 1), "equity": v }))
+                .collect::<Vec<_>>(),
+            "trades": (0..trades).map(|i| json!({
+                "id": format!("t{i}"), "side": "long",
+                "entryDate": "2026-12-02T09:30:00Z", "exitDate": "2026-12-03",
+                "entryPrice": 10.0, "exitPrice": 11.0, "returnPercent": 10.0, "pnl": 5.0
+            })).collect::<Vec<_>>(),
+        }))
+    };
+    // 1000 → 800 → 1000 → 1100 → 990: a first-day loss is a fall from the starting capital.
+    let curve = backtest_curve(&snapshot(&[800.0, 1000.0, 1100.0, 990.0], 0)).unwrap();
+    assert!((curve.net_profit + 10.0).abs() < 1e-9 && (curve.return_percent + 1.0).abs() < 1e-9);
+    for (got, want) in curve.underwater.iter().zip([-20.0, 0.0, 0.0, -10.0]) {
+        assert!((got - want).abs() < 1e-9, "{:?}", curve.underwater);
+    }
+    assert!((curve.max_drawdown.value + 0.2).abs() < 1e-12);
+    // Returns of 10% and 0% have a mean of 5% and a deviation of 5%·√2, so two periods a year make a ratio of 1.
+    let short = backtest_curve(&snapshot(&[1100.0, 1100.0], 0)).unwrap();
+    assert!((short.sharpe.unwrap() - 1.0).abs() < 1e-9);
+    assert_eq!(
+        backtest_curve(&snapshot(&[1100.0], 0)).unwrap().sharpe,
+        None
+    );
+    // An account that lost everything has no curve to measure.
+    assert!(backtest_curve(&snapshot(&[500.0, 0.0], 0)).is_err());
+
+    let s = snapshot(&[1000.0, 1000.0, 1000.0], 11);
+    let ids = |page| {
+        page_trades(&s.trades, page)
+            .map(|t| t.id.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(page_count(s.trades.len()), 2);
+    assert_eq!((ids(0).len(), ids(0)[0].as_str()), (10, "t10"));
+    assert_eq!(ids(1), ["t0"]);
+    assert_eq!(
+        (page_of(&s.trades, "t0"), page_of(&s.trades, "t10")),
+        (Some(1), Some(0))
+    );
+    assert_eq!(page_of(&s.trades, "gone"), None);
+    let dates = backtest_curve(&s).unwrap().dates;
+    assert_eq!(trade_span(&dates, &s.trades[0]), Some((1, 2)));
 }
 
 #[test]
@@ -2571,4 +2623,49 @@ fn print_kpi_strip_breaks_a_row_too_narrow_for_its_figures() {
     }
     // Three tiles to a row where they fit: a third of the width each.
     assert!(boxed(712.0) < 712.0 / 3.0);
+}
+
+#[test]
+fn a_gamma_board_leaves_out_what_it_cannot_price_and_names_the_walls() {
+    use fin_ui::cards::options::gamma::{GammaTerms, gamma_board, near_strikes};
+    use fin_ui::cards::options::spec::OptionChainSnapshot;
+    let quote = |open: f64| json!({ "ivPercent": 25, "openInterest": open });
+    let chain: OptionChainSnapshot = decode(&json!({
+        "asOf": "2026-12-08", "underlying": "DEMO", "currency": "USD", "spot": 100,
+        "expiries": [
+            { "date": "2026-12-30", "days": 22, "rows": [
+                { "strike": 95, "call": quote(10.0), "put": quote(900.0) },
+                { "strike": 100, "call": quote(10.0), "put": { "openInterest": 50 } },
+                { "strike": 105, "call": quote(800.0), "put": { "openInterest": 0 } },
+            ] },
+            { "date": "2026-12-08", "days": 0, "rows": [{ "strike": 100, "call": quote(5.0) }] },
+        ],
+    }));
+    let board = gamma_board(
+        &chain,
+        GammaTerms {
+            multiplier: 100.0,
+            rate_percent: 0.0,
+            dividend_yield_percent: 0.0,
+        },
+    );
+    assert_eq!(board.strikes, [105.0, 100.0, 95.0]);
+    // No open puts at 105 need no volatility; the put at 100 does, and the expiry with no days left has no gamma.
+    assert!(board.cells[0][0].unwrap() > 0.0);
+    assert_eq!(board.cells[1], [None, None]);
+    assert!(board.cells[2][0].unwrap() < 0.0);
+    assert_eq!(board.left_out, 2);
+    // A strike the second expiry does not list is blank without counting as left out.
+    assert_eq!(board.cells[0][1], None);
+    assert_eq!((board.call_wall, board.put_wall), (Some(105.0), Some(95.0)));
+    let sum = board.cells[0][0].unwrap() + board.cells[2][0].unwrap();
+    assert!((board.net.unwrap() - sum).abs() < 1e-6);
+
+    let strikes = [130.0, 120.0, 110.0, 100.0, 90.0];
+    assert_eq!(near_strikes(&strikes, 119.0, 3), 0..3);
+    assert_eq!(near_strikes(&strikes, 80.0, 3), 2..5);
+    assert_eq!(near_strikes(&strikes, 80.0, 9), 0..5);
+    // By distance, not by count on each side: the strikes are not always evenly spaced.
+    let uneven = [200.0, 150.0, 100.0, 99.0, 98.0];
+    assert_eq!(near_strikes(&uneven, 100.0, 3), 2..5);
 }

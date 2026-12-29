@@ -178,10 +178,27 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+`GammaExposure` reads an option chain's gamma exposure: how much the delta of its open contracts, in currency, changes
+when the underlying moves 1%, by strike and expiry on a heatmap. It takes the snapshot `OptionChain` takes, with the
+contract's `multiplier` and optional `ratePercent` and `dividendYieldPercent`, and works out the gammas from the implied
+volatilities. Above the grid it names the net, the strikes with the most call and put exposure (the walls) and the price
+at which the net changes sign. Calls count as positive and puts as negative, the usual assumption that dealers hold the
+calls and are short the puts; open interest does not say who holds what. A cell whose quote lacks an implied volatility,
+an open interest or time to expiry is blank and out of every figure, and a line under the grid counts them. The grid
+shows the 15 strikes nearest the spot; the figures count them all.
+
 `RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
 exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
 the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
 chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
+
+`BacktestReport` reads a strategy's backtest top to bottom: headline figures, the account's equity against its starting
+capital over its drawdown, and the closed trades, newest first, ten to a page. The app's engine gives the daily equity
+and the trades; fin-ui computes the rest. Net profit, maximum drawdown and the Sharpe ratio (no risk-free rate,
+annualized by `periodsPerYear`: 252 for a stock market, 365 for one that never closes) come from the equity, open
+positions included. Win rate, profit factor and the average win and loss count closed trades. Pressing a trade sends
+`onTradeSelect` with its `id`, or `null` to clear it; hand it back as `selected` to shade its days on the curve, or take
+the reader to its bars on a `KLine`.
 
 ## Ledger tables
 
@@ -231,6 +248,8 @@ names plus `price-up` / `price-down`), with a picker for the chart palettes. Run
 Run `nsh run examples/gallery/Bonds.tsx` for the fixed-income and bonds gallery (bond cards, dual-axis price/yield and
 curve charts, credit spread matrices, interactive calculator and frozen-column quote table).
 
+Run `nsh run examples/gallery/Backtest.tsx` for the backtest report.
+
 Run `nsh run examples/gallery/KLine.tsx` for a full-window chart. On iOS and Android, `KLine` shows
 crosshair, zoom and reset controls below the plot or beside it in a wide landscape layout. The controls
 hide when the container is too small for 48-point targets. Set `tools={false}` to hide them or pass
@@ -272,7 +291,9 @@ indicator catalog, to register as an agent's tool; `@aimpact-inc/fin-ui-spec` sh
 `kline-command.schema.json`.
 
 `drawings` puts drawings on the price pane: `trendLine`, `ray`, `extendedLine`, `horizontalLine`, `horizontalRay`,
-`verticalLine`, `parallelChannel`, `rectangle`, `fibRetracement`, `priceRange` and `text`. Each is
+`verticalLine`, `parallelChannel`, `rectangle`, `fibRetracement`, `priceRange`, `riskReward` and `text`. `riskReward`
+plans a trade: its entry, target and stop in that order, the gain tinted in `upClass` and the loss in `downClass`, with
+the reward for each unit of risk (`R/R 2.00`); a target above the entry is a long, one below it a short. Each is
 `{ id, kind, points, text?, color?, locked?, source? }`, with its points on bars' dates, so it stays on them as the
 chart pans, zooms and loads more bars. `color` picks one of `drawingClasses`, such as
 `stroke-chart-2 fill-chart-2 text-chart-2`. An agent changes the list with

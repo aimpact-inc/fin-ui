@@ -326,6 +326,9 @@ pub enum KLineDrawingKind {
     FibRetracement,
     /// The change in price and the number of bars between two points.
     PriceRange,
+    /// A planned trade: its entry, target and stop, with its reward-to-risk ratio. The gain's side is tinted in
+    /// `upClass`, the loss's in `downClass`.
+    RiskReward,
     /// A note at one point; `text` is what it says.
     Text,
 }
@@ -343,6 +346,7 @@ impl KLineDrawingKind {
             Self::Rectangle => DrawingKind::Rectangle,
             Self::FibRetracement => DrawingKind::FibRetracement,
             Self::PriceRange => DrawingKind::PriceRange,
+            Self::RiskReward => DrawingKind::RiskReward,
             Self::Text => DrawingKind::Text,
         }
     }
@@ -359,6 +363,7 @@ impl KLineDrawingKind {
             DrawingKind::Rectangle => Self::Rectangle,
             DrawingKind::FibRetracement => Self::FibRetracement,
             DrawingKind::PriceRange => Self::PriceRange,
+            DrawingKind::RiskReward => Self::RiskReward,
             DrawingKind::Text => Self::Text,
         }
     }
@@ -1434,11 +1439,13 @@ pub(crate) fn kline_view(
             reference_class,
             props.tag_class,
         ))
+        .child(zone_layer(props.up_class, sketches, frame, true))
+        .child(zone_layer(props.down_class, sketches, frame, false))
         .children(
             (0..drawing::COLOR_SLOTS)
                 .map(|slot| {
                     let class = move || props.drawing_classes.with(|c| c.get(slot).cloned());
-                    drawing_layer(class, sketches, selected, slot)
+                    drawing_layer(class, sketches, frame, selected, slot)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -1969,10 +1976,75 @@ const HANDLE: f32 = 4.0;
 /// The dash of a drawing's guide lines.
 const DASH: [Points; 2] = [Points(4.0), Points(3.0)];
 
+/// `p` kept inside the price pane: a drawing's points can lie past its edges after a pan or a zoom.
+fn in_price_pane(p: Painter, frame: Memo<Frame>) -> Painter {
+    let pane = frame.with(|f| f.main.rect);
+    p.begin_path()
+        .rect(Bounds::new(
+            nsh_core::Point {
+                x: px(pane.x),
+                y: px(pane.y),
+            },
+            Size {
+                width: px(pane.width),
+                height: px(pane.height),
+            },
+        ))
+        .clip()
+}
+
+/// `points` filled faintly, in the painter's fill.
+fn faint_fill(p: Painter, points: &[CorePoint]) -> Painter {
+    let Some((first, rest)) = points.split_first() else {
+        return p;
+    };
+    rest.iter()
+        .fold(
+            p.global_alpha(0.12)
+                .begin_path()
+                .move_to(px(first.x), px(first.y)),
+            |p, q| p.line_to(px(q.x), px(q.y)),
+        )
+        .close_path()
+        .fill()
+        .global_alpha(1.0)
+}
+
+/// The planned trades' gains, or else their losses, under the drawings' lines.
+fn zone_layer(
+    class: Prop<Option<SharedString>>,
+    sketches: Memo<Vec<DrawingGeometry>>,
+    frame: Memo<Frame>,
+    gains: bool,
+) -> impl IntoElement {
+    view()
+        .absolute()
+        .inset_0()
+        .pointer_events(PointerEvents::None)
+        .app_class(class)
+        .child(
+            canvas(move || {
+                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+                let p = in_price_pane(p, frame);
+                sketches.with(|all| {
+                    all.iter()
+                        .flat_map(|g| &g.shapes)
+                        .fold(p, |p, shape| match shape {
+                            Shape::Zone { points, gain } if *gain == gains => faint_fill(p, points),
+                            _ => p,
+                        })
+                })
+            })
+            .absolute()
+            .inset_0(),
+        )
+}
+
 /// The drawings of color `slot`: their lines, and their fills drawn faint, clipped to the price pane.
 fn drawing_layer<C>(
     class: C,
     sketches: Memo<Vec<DrawingGeometry>>,
+    frame: Memo<Frame>,
     selected: Signal<Option<String>>,
     slot: usize,
 ) -> impl IntoElement
@@ -1990,34 +2062,21 @@ where
                     .fill_style_from_view(SvgPaint::CurrentColor)
                     .stroke_style_from_view(SvgPaint::CurrentColor)
                     .line_width(px(1.25));
+                let p = in_price_pane(p, frame);
                 let selected = selected.get();
                 sketches.with(|all| {
                     let mine = || all.iter().filter(|g| g.color == slot);
                     let p = mine()
                         .flat_map(|g| &g.shapes)
                         .fold(p, |p, shape| match shape {
-                            Shape::Fill { points } => {
-                                let Some((first, rest)) = points.split_first() else {
-                                    return p;
-                                };
-                                rest.iter()
-                                    .fold(
-                                        p.global_alpha(0.12)
-                                            .begin_path()
-                                            .move_to(px(first.x), px(first.y)),
-                                        |p, q| p.line_to(px(q.x), px(q.y)),
-                                    )
-                                    .close_path()
-                                    .fill()
-                                    .global_alpha(1.0)
-                            }
+                            Shape::Fill { points } => faint_fill(p, points),
                             Shape::Line { from, to, dashed } => p
                                 .line_dash(if *dashed { &DASH[..] } else { &[] })
                                 .begin_path()
                                 .move_to(px(from.x), px(from.y))
                                 .line_to(px(to.x), px(to.y))
                                 .stroke(),
-                            Shape::Label { .. } => p,
+                            Shape::Label { .. } | Shape::Zone { .. } => p,
                         });
                     // The selected drawing's points, where a drag moves them.
                     mine()
