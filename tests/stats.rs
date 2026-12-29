@@ -7,7 +7,7 @@ use fin_ui::core::stats::{
     cumulative_return, drawdown_series, histogram, historical_cvar, historical_var, kurtosis,
     max_drawdown, monthly_yearly_returns, ols_factor_exposures, payoff_ratio, portfolio_stats,
     profit_factor, rolling_sharpe, rolling_volatility, sharpe_ratio, skewness, sortino_ratio,
-    win_rate,
+    trade_stats, win_rate,
 };
 
 const TOL: f64 = 1e-9;
@@ -935,5 +935,34 @@ fn ols_recovers_exact_coefficients_matches_single_factor_beta_and_rejects_collin
     assert_eq!(
         ols_factor_exposures(&y, &[&f1, &f_const]),
         Err(StatsError::SingularMatrix)
+    );
+}
+
+#[test]
+fn trade_stats_count_trades_and_leave_undefined_figures_blank() {
+    // 4 trades: +300 and +100 won, -200 lost, one broke even.
+    let stats = trade_stats(&[300.0, -200.0, 0.0, 100.0]).unwrap();
+    assert_eq!((stats.trades, stats.wins, stats.losses), (4, 2, 1));
+    assert_eq!(stats.win_rate, Some(0.5));
+    assert_eq!(stats.profit_factor, Some(2.0));
+    assert_eq!(stats.average_win, Some(200.0));
+    assert_eq!(stats.average_loss, Some(-200.0));
+
+    let unbeaten = trade_stats(&[50.0]).unwrap();
+    assert_eq!(unbeaten.win_rate, Some(1.0));
+    assert_eq!(
+        (unbeaten.profit_factor, unbeaten.average_loss),
+        (None, None)
+    );
+
+    let none = trade_stats(&[]).unwrap();
+    assert_eq!(
+        (none.trades, none.win_rate, none.profit_factor),
+        (0, None, None)
+    );
+
+    assert_eq!(
+        trade_stats(&[1.0, f64::NAN]),
+        Err(StatsError::NonFiniteValue { index: 1 })
     );
 }

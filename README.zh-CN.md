@@ -121,6 +121,8 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 
 `RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
 
+`BacktestReport` 从上到下展示一次策略回测：核心指标、账户权益（对照初始资金）及其回撤，以及平仓交易（新的在前，每页十笔）。每日权益和交易由应用的回测引擎给出，其余由 fin-ui 计算：净利润、最大回撤和夏普比率（不计无风险利率，按 `periodsPerYear` 年化，股票市场填 252，全天候市场填 365）来自权益曲线，包含未平仓部位；胜率、盈利因子、平均盈利和平均亏损按平仓交易统计。点按一笔交易会通过 `onTradeSelect` 送出它的 `id`，再点一次送出 `null`；应用把它作为 `selected` 传回，曲线就会标出持仓的日子，也可以据此在 `KLine` 上定位到对应的 K 线。
+
 `EconomicCalendar` 按天列出数据公布、利率决议和讲话，每条有重要性、公布值、预测值和前值，可以切换成只看重要的。snapshot 里的 `events` 顺序不限：卡片按 `date` 和 `time` 排序，两者都用卡片上写明的 `timeZone`，没有 `time` 的排在当天最前。`kind` 和 `unit` 决定数字的写法。已公布且有预测值的，会写明与预测相差多少；数字变大是好是坏要看是哪项数据，所以不用涨跌色。
 
 ### 网页来源的数字
@@ -170,6 +172,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 `examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件，并可切换图表配色。用 `nsh run examples/gallery` 运行。
 
 运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
+
+运行 `nsh run examples/gallery/Backtest.tsx` 查看回测报告。
 
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 

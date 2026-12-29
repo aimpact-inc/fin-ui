@@ -183,6 +183,14 @@ exposures against its benchmark: `axes` lists the spokes (at least three, each w
 the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
 chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
 
+`BacktestReport` reads a strategy's backtest top to bottom: headline figures, the account's equity against its starting
+capital over its drawdown, and the closed trades, newest first, ten to a page. The app's engine gives the daily equity
+and the trades; fin-ui computes the rest. Net profit, maximum drawdown and the Sharpe ratio (no risk-free rate,
+annualized by `periodsPerYear`: 252 for a stock market, 365 for one that never closes) come from the equity, open
+positions included. Win rate, profit factor and the average win and loss count closed trades. Pressing a trade sends
+`onTradeSelect` with its `id`, or `null` to clear it; hand it back as `selected` to shade its days on the curve, or take
+the reader to its bars on a `KLine`.
+
 `EconomicCalendar` lists data releases, rate decisions and speeches by day, each with its importance and its released,
 forecast and previous figures; a switch keeps the important ones. The snapshot's `events` may come in any order: they are
 sorted by `date` and `time`, both in the `timeZone` the card names, and one without a `time` leads its day. `kind` and
@@ -236,6 +244,8 @@ names plus `price-up` / `price-down`), with a picker for the chart palettes. Run
 
 Run `nsh run examples/gallery/Bonds.tsx` for the fixed-income and bonds gallery (bond cards, dual-axis price/yield and
 curve charts, credit spread matrices, interactive calculator and frozen-column quote table).
+
+Run `nsh run examples/gallery/Backtest.tsx` for the backtest report.
 
 Run `nsh run examples/gallery/KLine.tsx` for a full-window chart. On iOS and Android, `KLine` shows
 crosshair, zoom and reset controls below the plot or beside it in a wide landscape layout. The controls
