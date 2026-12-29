@@ -35,13 +35,16 @@ pub enum DrawingKind {
     FibRetracement,
     /// The change in price and the number of bars between two points.
     PriceRange,
+    /// A planned trade: its entry, its target and its stop, with the reward it seeks for each unit of risk. A target
+    /// above the entry is a long, one below it a short.
+    RiskReward,
     /// A note at one point.
     Text,
 }
 
 impl DrawingKind {
     /// Every kind, in the order tools list them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::TrendLine,
         Self::Ray,
         Self::ExtendedLine,
@@ -52,6 +55,7 @@ impl DrawingKind {
         Self::Rectangle,
         Self::FibRetracement,
         Self::PriceRange,
+        Self::RiskReward,
         Self::Text,
     ];
 
@@ -68,6 +72,7 @@ impl DrawingKind {
             Self::Rectangle => "rectangle",
             Self::FibRetracement => "fibRetracement",
             Self::PriceRange => "priceRange",
+            Self::RiskReward => "riskReward",
             Self::Text => "text",
         }
     }
@@ -92,6 +97,9 @@ impl DrawingKind {
             Self::Rectangle => "box between two corners",
             Self::FibRetracement => "Fibonacci retracement: 100% at point 1, 0% at point 2",
             Self::PriceRange => "price change and bar count between two points",
+            Self::RiskReward => {
+                "planned trade: entry at point 1, target at point 2, stop at point 3, with its reward-to-risk ratio"
+            }
             Self::Text => "note at a point, `text` required",
         }
     }
@@ -100,7 +108,7 @@ impl DrawingKind {
     pub const fn points(self) -> usize {
         match self {
             Self::HorizontalLine | Self::HorizontalRay | Self::VerticalLine | Self::Text => 1,
-            Self::ParallelChannel => 3,
+            Self::ParallelChannel | Self::RiskReward => 3,
             _ => 2,
         }
     }
@@ -498,7 +506,7 @@ fn anchors(
         ));
     }
     let dates: Vec<&str> = bars.iter().map(|b| b.date.as_str()).collect();
-    points
+    let anchors: Vec<Anchor> = points
         .iter()
         .enumerate()
         .map(|(i, p)| {
@@ -542,7 +550,16 @@ fn anchors(
                 price,
             })
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    if let (DrawingKind::RiskReward, [entry, target, stop]) = (kind, anchors.as_slice())
+        && reward_to_risk(entry.price, target.price, stop.price).is_none()
+    {
+        return Err(fail(
+            DrawingErrorCode::BadPoints,
+            "riskReward needs its target (point 2) and its stop (point 3) on opposite sides of its entry (point 1)",
+        ));
+    }
+    Ok(anchors)
 }
 
 /// A point in bar-index and price space.
@@ -576,6 +593,18 @@ fn fib_levels(a: At, b: At) -> impl Iterator<Item = (f64, f64)> {
     FIB_LEVELS
         .into_iter()
         .map(move |level| (level, b.price + (a.price - b.price) * level))
+}
+
+/// What a trade from `entry` seeks to make at `target` for each unit it risks at `stop`; `None` unless they lie on
+/// opposite sides of the entry.
+fn reward_to_risk(entry: f64, target: f64, stop: f64) -> Option<f64> {
+    let ratio = (target - entry) / (entry - stop);
+    (ratio.is_finite() && ratio > 0.0).then_some(ratio)
+}
+
+/// The change from `from` to `to` in percent of `from`'s size; `None` from zero.
+fn percent_from(from: f64, to: f64) -> Option<f64> {
+    (from != 0.0).then(|| (to - from) / from.abs() * 100.0)
 }
 
 /// The other line of a channel through `a` and `b`, shifted to pass through `c`.
@@ -641,6 +670,19 @@ pub fn readings(drawing: &Drawing, bars: &[Bar], session: Session) -> DrawingRea
                 }
                 push("bars", b.index - a.index);
             }
+            (DrawingKind::RiskReward, [entry, target, stop]) => {
+                push("entry", entry.price);
+                push("target", target.price);
+                push("stop", stop.price);
+                for (label, to) in [("targetPercent", target), ("stopPercent", stop)] {
+                    if let Some(change) = percent_from(entry.price, to.price) {
+                        push(label, change);
+                    }
+                }
+                if let Some(ratio) = reward_to_risk(entry.price, target.price, stop.price) {
+                    push("rewardToRisk", ratio);
+                }
+            }
             (DrawingKind::FibRetracement, [a, b]) => {
                 for (level, price) in fib_levels(*a, *b) {
                     push(&format!("{level}"), price);
@@ -682,7 +724,7 @@ pub fn command_schema() -> String {
         ));
     }
     kind_doc.push_str(
-        " fibRetracement draws 100% at its first point and 0% at its second; parallelChannel's third point sets the second line's distance.",
+        " fibRetracement draws 100% at its first point and 0% at its second; parallelChannel's third point sets the second line's distance; riskReward's target and stop lie on opposite sides of its entry, and its dates set how far it reaches.",
     );
     let ops = [
         (
@@ -788,6 +830,13 @@ pub enum Shape {
     Fill {
         /// The polygon's corners.
         points: Vec<Point>,
+    },
+    /// The faint fill of a planned trade's gain or loss, in the chart's rise or fall color.
+    Zone {
+        /// The polygon's corners.
+        points: Vec<Point>,
+        /// The gain, up to the target; else the loss, down to the stop.
+        gain: bool,
     },
     /// A label.
     Label {
@@ -1066,6 +1115,42 @@ fn shapes(d: &Drawing, at: &[At], handles: &[Point], place: &Placement<'_>) -> V
                 Point::new(x, pb.y),
                 format!("{sign}{}{pct} · {bars} bars", format_price(change)),
                 LabelAlign::Center,
+            ));
+        }
+        (DrawingKind::RiskReward, [entry, target, stop], [pe, pt, ps]) => {
+            let l = pe.x.min(pt.x).min(ps.x);
+            let r = pe.x.max(pt.x).max(ps.x);
+            let level = |y: f32| (Point::new(l, y), Point::new(r, y));
+            let (from, to) = level(pe.y);
+            let ratio = reward_to_risk(entry.price, target.price, stop.price);
+            for (gain, end, y) in [(true, target, pt.y), (false, stop, ps.y)] {
+                let (near, far) = level(y);
+                // A stop dragged past the entry leaves no gain and loss to tell apart, only the levels.
+                if ratio.is_some() {
+                    out.push(Shape::Zone {
+                        points: vec![from, to, far, near],
+                        gain,
+                    });
+                }
+                out.push(line(near, far));
+                let change = percent_from(entry.price, end.price)
+                    .map_or_else(String::new, |v| format!(" ({v:+.2}%)"));
+                out.push(label(
+                    near,
+                    format!("{}{change}", format_price(end.price)),
+                    LabelAlign::Left,
+                ));
+            }
+            out.push(Shape::Line {
+                from,
+                to,
+                dashed: true,
+            });
+            let ratio = ratio.map_or_else(String::new, |v| format!(" · R/R {v:.2}"));
+            out.push(label(
+                from,
+                format!("{}{ratio}", format_price(entry.price)),
+                LabelAlign::Left,
             ));
         }
         (DrawingKind::Text, _, [p]) => {
@@ -1361,6 +1446,42 @@ mod tests {
         );
         assert!((channel[0].value - 117.0).abs() < 1e-9);
         assert!((channel[1].value - 109.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_risk_reward_reads_its_ratio_either_way_and_refuses_a_stop_on_the_target_side() {
+        let plan = |entry, target, stop| {
+            add(
+                &[],
+                DrawingKind::RiskReward,
+                vec![
+                    p("2026-12-02", entry),
+                    p("2026-12-06", target),
+                    p("2026-12-06", stop),
+                ],
+            )
+        };
+        // Long 100 to 120 with a stop at 90 seeks 20 for 10; short 100 to 85 with a stop at 105 seeks 15 for 5.
+        for (points, target, stop, ratio) in [
+            ((100.0, 120.0, 90.0), 20.0, -10.0, 2.0),
+            ((100.0, 85.0, 105.0), -15.0, 5.0, 3.0),
+        ] {
+            let d = plan(points.0, points.1, points.2)
+                .unwrap()
+                .drawings
+                .remove(0);
+            let read = readings(&d, &bars(), Session::TradingDay).values;
+            let value = |label: &str| read.iter().find(|r| r.label == label).unwrap().value;
+            assert!((value("targetPercent") - target).abs() < 1e-9);
+            assert!((value("stopPercent") - stop).abs() < 1e-9);
+            assert!((value("rewardToRisk") - ratio).abs() < 1e-9);
+        }
+        for (entry, target, stop) in [(100.0, 120.0, 110.0), (100.0, 100.0, 90.0)] {
+            assert_eq!(
+                plan(entry, target, stop).unwrap_err().code,
+                DrawingErrorCode::BadPoints
+            );
+        }
     }
 
     #[test]

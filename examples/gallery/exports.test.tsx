@@ -311,7 +311,7 @@ test("applyKLineDrawingCommand draws on the chart for an agent and reads the dra
     { id: "d1", values: [{ label: "atLast", value: 129 }] },
     { id: "d2", values: [{ label: "price", value: 120 }] },
   ]);
-  expect(list.kinds?.length).toBe(11);
+  expect(list.kinds?.length).toBe(12);
 
   const locked = applyKLineDrawingCommand(level.drawings, { op: "update", id: "d2", locked: true }, data);
   const refused = applyKLineDrawingCommand(locked.drawings, { op: "remove", id: "d2" }, data);

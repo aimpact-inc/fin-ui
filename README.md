@@ -282,7 +282,9 @@ indicator catalog, to register as an agent's tool; `@aimpact-inc/fin-ui-spec` sh
 `kline-command.schema.json`.
 
 `drawings` puts drawings on the price pane: `trendLine`, `ray`, `extendedLine`, `horizontalLine`, `horizontalRay`,
-`verticalLine`, `parallelChannel`, `rectangle`, `fibRetracement`, `priceRange` and `text`. Each is
+`verticalLine`, `parallelChannel`, `rectangle`, `fibRetracement`, `priceRange`, `riskReward` and `text`. `riskReward`
+plans a trade: its entry, target and stop in that order, the gain tinted in `upClass` and the loss in `downClass`, with
+the reward for each unit of risk (`R/R 2.00`); a target above the entry is a long, one below it a short. Each is
 `{ id, kind, points, text?, color?, locked?, source? }`, with its points on bars' dates, so it stays on them as the
 chart pans, zooms and loads more bars. `color` picks one of `drawingClasses`, such as
 `stroke-chart-2 fill-chart-2 text-chart-2`. An agent changes the list with

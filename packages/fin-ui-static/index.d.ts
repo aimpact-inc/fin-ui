@@ -141,7 +141,7 @@ export interface KLineDrawing {
   id: string;
   kind:
     | 'trendLine' | 'ray' | 'extendedLine' | 'horizontalLine' | 'horizontalRay' | 'verticalLine'
-    | 'parallelChannel' | 'rectangle' | 'fibRetracement' | 'priceRange' | 'text';
+    | 'parallelChannel' | 'rectangle' | 'fibRetracement' | 'priceRange' | 'riskReward' | 'text';
   points: { date: string; price: number }[];
   text?: string;
   /** Which of the drawing colors: an index, 0 by default. */
