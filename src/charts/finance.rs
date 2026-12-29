@@ -879,6 +879,8 @@ pub fn PriceTrendChart(props: PriceTrendChartProps, _cx: Scope<NoEvent>) -> impl
                     down_class: Prop::bind(move || mark(false)),
                     flat_class: Prop::new(cls("fill-muted-foreground stroke-muted-foreground")),
                     line_class: Prop::new(None),
+                    compares: Prop::new(Vec::new()),
+                    compare_classes: Prop::new(Vec::new()),
                     drawings: Prop::new(Vec::new()),
                     drawing_classes: Prop::new(Vec::new()),
                     drawing_tool: Prop::new(None),

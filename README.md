@@ -328,6 +328,13 @@ in a fall's; `rows`, `priceDecimals` and `quantityDecimals` set how many and how
 book, they make the workbench's side panels; the gallery's Workbench keeps each symbol's drawings apart and shows the
 panels only when the window is wide.
 
+`compares` draws up to four other instruments over the price as lines, each `{ name, data }` with `data`'s `date` and
+`close` (the bars the app already has will do), in `compareClasses` such as `stroke-chart-3 text-chart-3`. Every line
+starts at the first close on screen and moves as its instrument did since, and starts over as the reader pans, so it
+answers "which did better over this stretch"; the legend gives each one's change. Use it with `priceScale` `percent`,
+where the axis reads those changes. A day the other market was shut keeps its last close, and a line ends at its last
+point. `renderKLineSvg` does not draw compared instruments.
+
 Several charts link through the app. `onRangeChange` and `onCrosshairChange` tell it the dates a chart shows and the
 date under its crosshair; handing them to the other charts as `linkedRange` (`{ from, to }`) and `linkedCrosshair`
 makes them show the same stretch and put their crosshair on their last bar on or before that date, whatever their

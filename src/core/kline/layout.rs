@@ -13,6 +13,7 @@ use super::{
     Bar, Direction, Point,
     axis::{DateTickKind, Session, date_ticks, time_ticks},
     bars::heikin_ashi,
+    compare::rebased,
     indicators::{Indicator, IndicatorName, IndicatorOutput, compute},
     scale::{DEFAULT_PADDING, Scale, ScaleMode},
     viewport::Viewport,
@@ -439,6 +440,25 @@ pub struct SeriesPane {
     pub zero_y: Option<f32>,
 }
 
+/// Another instrument's line over the price pane, from the first bar on screen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ComparedLine {
+    /// Contiguous runs of points across missing values.
+    pub segments: Vec<Vec<Point>>,
+    /// The first visible bar's close, which every line starts from.
+    start: f64,
+    /// The line's value at each bar on the price scale; `None` off screen.
+    values: Vec<Option<f64>>,
+}
+
+impl ComparedLine {
+    /// The instrument's change at bar `index` since its first value on screen, in percent.
+    pub fn change(&self, index: usize) -> Option<f64> {
+        let value = self.values.get(index).copied().flatten()?;
+        Some((value / self.start - 1.0) * 100.0)
+    }
+}
+
 /// The most recent session's closing price projected onto the main pane, for the last-price line and axis tag.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LastPrice {
@@ -522,6 +542,8 @@ pub struct Frame {
     pub close_line: Option<Vec<Point>>,
     /// Main-pane overlay polylines (`MA`, `EMA`, `BOLL`) broken across warm-up gaps.
     pub overlays: Vec<Polyline>,
+    /// The compared instruments' lines on the main pane, in the order given to [`layout_compared`].
+    pub compares: Vec<ComparedLine>,
     /// Volume sub-pane when requested (or when `VolMa` is selected).
     pub volume: Option<VolumePane>,
     /// One sub-pane per indicator family (`MACD`, `RSI`, `KDJ`), top to bottom in the order the families first appear
@@ -630,6 +652,8 @@ struct ComputedIndicators<'a> {
     subs: Vec<SubGroup>,
     all_series: Vec<(SeriesKind, Vec<Option<f64>>)>,
     extra: &'a [PaneSeries],
+    /// The compared instruments' closes, one per bar.
+    compares: &'a [Vec<Option<f64>>],
 }
 
 struct PaneBands {
@@ -651,6 +675,32 @@ pub fn layout(
     viewport: &Viewport,
     indicators: &[Indicator],
     series: &[PaneSeries],
+    size: Size,
+    options: &LayoutOptions,
+    measure: &dyn Fn(&str) -> f32,
+) -> Frame {
+    layout_compared(
+        bars,
+        viewport,
+        indicators,
+        series,
+        &[],
+        size,
+        options,
+        measure,
+    )
+}
+
+/// [`layout`] with other instruments' lines over the price pane: `compares` holds each one's closes, one per bar, as
+/// [`compare_closes`](super::compare_closes) aligns them. Each line starts from the first visible bar's close, so
+/// together they read as changes over what is on screen, and the price axis covers them all.
+#[allow(clippy::too_many_arguments)]
+pub fn layout_compared(
+    bars: &[Bar],
+    viewport: &Viewport,
+    indicators: &[Indicator],
+    series: &[PaneSeries],
+    compares: &[Vec<Option<f64>>],
     size: Size,
     options: &LayoutOptions,
     measure: &dyn Fn(&str) -> f32,
@@ -680,6 +730,7 @@ pub fn layout(
             candles: Vec::new(),
             close_line: None,
             overlays: Vec::new(),
+            compares: Vec::new(),
             volume: None,
             indicators: Vec::new(),
             series: Vec::new(),
@@ -691,7 +742,7 @@ pub fn layout(
         };
     }
 
-    let computed = compute_all_indicators(bars, indicators, series);
+    let computed = compute_all_indicators(bars, indicators, series, compares);
     // The bars the candles draw: Heikin-Ashi ones for that chart type, else the sessions themselves.
     let shape: Cow<[Bar]> = match options.chart_type {
         ChartType::HeikinAshi => Cow::Owned(heikin_ashi(bars)),
@@ -747,6 +798,7 @@ pub fn layout(
         &shape,
         &visible,
         &computed.main_overlays,
+        compares,
         options.price_scale,
         below(main_rect.y, options.main_legend_height, main_rect.bottom()),
         main_rect.bottom(),
@@ -815,6 +867,18 @@ pub fn layout(
         .iter()
         .map(|(kind, values)| {
             build_polyline(*kind, values, &visible, viewport, plot_width, &main_scale)
+        })
+        .collect();
+
+    let compares = compares
+        .iter()
+        .map(|closes| {
+            let values = rebased(bars, &visible, closes);
+            ComparedLine {
+                segments: segments(&values, &visible, viewport, plot_width, &main_scale),
+                start: bars.get(visible.start).map_or(f64::NAN, |b| b.close),
+                values,
+            }
         })
         .collect();
 
@@ -1041,6 +1105,7 @@ pub fn layout(
         candles,
         close_line,
         overlays,
+        compares,
         volume,
         indicators,
         series: series_panes,
@@ -1056,6 +1121,7 @@ fn compute_all_indicators<'a>(
     bars: &[Bar],
     indicators: &[Indicator],
     extra: &'a [PaneSeries],
+    compares: &'a [Vec<Option<f64>>],
 ) -> ComputedIndicators<'a> {
     let mut main_overlays = Vec::new();
     let mut volume_overlays = Vec::new();
@@ -1177,6 +1243,7 @@ fn compute_all_indicators<'a>(
 
     ComputedIndicators {
         extra,
+        compares,
         main_overlays,
         volume_overlays,
         subs,
@@ -1267,12 +1334,17 @@ fn estimate_right_axis_width(
         shape,
         &visible,
         &computed.main_overlays,
+        computed.compares,
         options.price_scale,
         below(bands.main.0, options.main_legend_height, bands.main.1),
         bands.main.1,
     );
     for tick in build_value_ticks(&main_scale, false) {
         max_label_w = max_label_w.max(measure(&tick.label));
+    }
+    // The last price's change is written finer than the ticks' round percentages.
+    if let Some(pct) = bars.last().and_then(|b| main_scale.percent(b.close)) {
+        max_label_w = max_label_w.max(measure(&format_percent(pct, 2)));
     }
 
     if let Some((top, bottom)) = bands.volume {
@@ -1327,12 +1399,14 @@ fn below(top: f32, inset: f32, bottom: f32) -> f32 {
 }
 
 /// The main pane's scale over the visible `shape` bars (what the candles draw), the sessions' closes and the
-/// overlays, spaced as `price_scale` asks; a percent scale reads from the first visible session's close.
+/// overlays and compared lines, spaced as `price_scale` asks; a percent scale reads from the first visible session's close.
+#[allow(clippy::too_many_arguments)]
 fn build_main_scale(
     bars: &[Bar],
     shape: &[Bar],
     visible: &Range<usize>,
     overlays: &[(SeriesKind, Vec<Option<f64>>)],
+    compares: &[Vec<Option<f64>>],
     price_scale: PriceScale,
     top: f32,
     bottom: f32,
@@ -1358,6 +1432,9 @@ fn build_main_scale(
                 values.push(v);
             }
         }
+    }
+    for closes in compares {
+        values.extend(rebased(bars, visible, closes).into_iter().flatten());
     }
     match price_scale {
         PriceScale::Linear => Scale::from_values(values, top, bottom),
@@ -1566,6 +1643,74 @@ mod tests {
 
     fn fixed_measure(text: &str) -> f32 {
         text.len() as f32 * 7.0
+    }
+
+    #[test]
+    fn compared_lines_start_at_the_first_visible_close_and_fit_the_axis() {
+        let bars: Vec<Bar> = (1..=10)
+            .map(|d| Bar {
+                date: format!("2026-12-{d:02}"),
+                open: None,
+                high: None,
+                low: None,
+                close: 100.0 + d as f64,
+                volume: None,
+            })
+            .collect();
+        // Starts on the 3rd, shut on the 8th, and has no close yet for the 10th; doubles from the 6th to the 9th.
+        let other = [3, 4, 5, 6, 7, 9].map(|d| {
+            let close = if d == 9 {
+                60.0
+            } else {
+                30.0 + (d == 7) as u8 as f64 * 3.0
+            };
+            (format!("2026-12-{d:02}"), close)
+        });
+        let closes = crate::core::kline::compare_closes(&bars, &other);
+        assert_eq!(closes[1], None);
+        assert_eq!(closes[7], Some(33.0));
+        assert_eq!(closes[9], None);
+
+        // The last five bars: the 6th to the 10th.
+        let vp = Viewport::fit_last(bars.len(), 5, 100.0);
+        let frame = layout_compared(
+            &bars,
+            &vp,
+            &[],
+            &[],
+            &[closes],
+            Size {
+                width: 100.0,
+                height: 200.0,
+            },
+            &LayoutOptions {
+                right_axis_padding: 0.0,
+                price_scale: PriceScale::Percent,
+                ..Default::default()
+            },
+            &|label| label.len() as f32,
+        );
+        assert_eq!(frame.visible, 5..10);
+        let line = &frame.compares[0];
+        let change = |i: usize| line.change(i).map(|v| v.round());
+        assert_eq!(
+            [
+                change(4),
+                change(5),
+                change(6),
+                change(7),
+                change(8),
+                change(9)
+            ],
+            [None, Some(0.0), Some(10.0), Some(10.0), Some(100.0), None]
+        );
+        // The axis fits the last price's own label.
+        assert!(frame.right_axis_width >= "+4.72%".len() as f32);
+        // The line at +100% stands where the percent axis reads +100%, inside the pane.
+        let top = line.segments[0].last().unwrap().y;
+        assert!(top >= frame.main.rect.y);
+        let value = frame.main.scale.y_to_value(top);
+        assert!((frame.main.scale.percent(value).unwrap() - 100.0).abs() < 0.1);
     }
 
     #[test]
