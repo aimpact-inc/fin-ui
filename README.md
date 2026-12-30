@@ -248,6 +248,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 ## Gallery
 
+See it running in the browser: [online gallery](https://aimpact-inc.github.io/nsh-gallery/#fin).
+
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
 names plus `price-up` / `price-down`), with a picker for the chart palettes. Run it with `nsh run examples/gallery`.
 
