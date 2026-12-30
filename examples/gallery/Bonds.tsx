@@ -1,5 +1,4 @@
 import { mount, Scroll, Text, View, type JSX } from "nsh";
-import type { Locale } from "fin-ui";
 import {
   BondCalculator,
   BondCurveCompare,
@@ -27,12 +26,10 @@ import {
   YieldTenorScatter,
 } from "fin-ui";
 import { bondFixtures } from "./bonds-fixtures";
+import { lang, locale, t } from "./language";
 
-/** The fixed-income and bond cards, matrices, and charts. Change `locale` to see the others. */
-const locale = "zh-Hans" as Locale;
-const lang = locale === "en" ? "en" : "zh";
+/** The fixed-income and bond cards, matrices, and charts. */
 const b = bondFixtures(lang);
-const t = (en: string, zh: string) => (lang === "en" ? en : zh);
 
 function Frame(props: { title: string; children?: JSX.Element }) {
   return (

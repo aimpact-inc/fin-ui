@@ -1,14 +1,14 @@
 import { expect, open, test } from "nsh/test";
 
 test("opens the gallery", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./App.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("fin-ui gallery");
   expect(app.texts()).toContain("中间价");
   expect(app.texts()).toContain("费率差");
 });
 
 test("the radar chart labels its spokes and reads each series with its values", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./App.tsx", { locale: "zh-Hans" });
   for (const axis of ["价值", "成长", "动量", "质量", "低波", "规模"]) expect(app.texts()).toContain(axis);
   expect(app.texts()).toContain("组合");
   expect(app.texts()).toContain("沪深300");
@@ -18,7 +18,7 @@ test("the radar chart labels its spokes and reads each series with its values", 
 });
 
 test("a pressable figure chip is a button that says it opens its source, and reports the press", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./App.tsx", { locale: "zh-Hans" });
   const chip = "id:finance-figure";
   expect((app.accessibility(chip) as { label?: string } | null)?.label).toBe(
     "Last close 41.85 HKD，上涨 1.23%，截至 2026-11-27。打开来源",
@@ -117,17 +117,17 @@ test("KLine docks touch controls outside the plot and keeps the inspected sessio
 });
 
 test("opens the portfolio cards", async () => {
-  const app = await open("./Portfolio.tsx");
+  const app = await open("./Portfolio.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("调仓建议");
 });
 
 test("opens the research cards", async () => {
-  const app = await open("./Research.tsx");
+  const app = await open("./Research.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("同行对比");
 });
 
 test("the economic calendar sorts events by day and time and can keep the important ones", async () => {
-  const app = await open("./Calendar.tsx");
+  const app = await open("./Calendar.tsx", { locale: "zh-Hans" });
   const shown = (...names: string[]) => app.texts().filter((t) => names.some((n) => t.startsWith(n)));
   expect(shown("2026-12-10 ·", "2026-12-11 ·", "PPI", "CPI")).toEqual([
     "2026-12-10 · 周四", "PPI 同比 (11 月)", "CPI 同比 (11 月)", "2026-12-11 · 周五",
@@ -139,14 +139,14 @@ test("the economic calendar sorts events by day and time and can keep the import
 });
 
 test("opens the option cards", async () => {
-  const app = await open("./Options.tsx");
+  const app = await open("./Options.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("策略盈亏");
   expect(app.texts()).toContain("Gamma 翻转价");
   expect(app.texts()).toContain("395.25");
 });
 
 test("opens the warrant cards", async () => {
-  const app = await open("./Warrants.tsx");
+  const app = await open("./Warrants.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("哪天收回最多");
 });
 
@@ -157,7 +157,7 @@ test("a narrow card cuts no figure of the warrant table or the option chain", as
     ["./Warrants.tsx", 720, ["27-06-29", "9.55%", "−16.1 倍", "+31.1%"]],
     ["./Options.tsx", 670, ["1.49万", "+26.91%", "−0.86", "50.86"]],
   ] as const) {
-    const app = await open(entry, { width: 1400, height: 900 });
+    const app = await open(entry, { locale: "zh-Hans", width: 1400, height: 900 });
     const widths = () => figures.map((f) => Math.round(app.layout(`text:${f}`)!.width));
     const whole = widths();
     await app.setViewport(width, 900);
@@ -171,7 +171,7 @@ test("on a phone the warrant table and the option chain scroll beside the codes 
     ["./Warrants.tsx", "45678", "牛证 2", [["45678", "27-06-29", "17.8 倍", "0.236", "+31.1%"]]],
     ["./Options.tsx", "行权价", "只看认沽", [["1.27万", "0.40", "+26.91%", "9.01"], ["19.38", "−5.49%", "−0.60", "6,766"]]],
   ] as const) {
-    const app = await open(entry, { width: 375, height: 900 });
+    const app = await open(entry, { locale: "zh-Hans", width: 375, height: 900 });
     const at = (figure: string) => app.layout(`text:${figure}`)!;
     const still = at(fixed);
     for (const figures of sides) {
@@ -195,13 +195,13 @@ test("on a phone the warrant table and the option chain scroll beside the codes 
 });
 
 test("a sector's label ends before its cell", async () => {
-  const app = await open("./App.tsx", { width: 720, height: 900 });
+  const app = await open("./App.tsx", { locale: "zh-Hans", width: 720, height: 900 });
   const label = app.layout("text:Technology · +30.6亿")!;
   expect(label.x + label.width).toBeLessThanOrEqual(app.layout("label:Technology · +30.6亿 · 变动: 2.85%")!.x);
 });
 
 test("opens the order book ladder and the chip distribution", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./App.tsx", { locale: "zh-Hans" });
   expect(app.texts()).toContain("价格 (USDT)");
   expect(app.texts()).toContain("获利比例");
   // Pressing a level sums filling the book through it.
@@ -212,7 +212,7 @@ test("opens the order book ladder and the chip distribution", async () => {
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`a segmented control follows presses and arrow keys (${colorScheme})`, async () => {
-    const app = await open("./Research.tsx", { platform: "macos", colorScheme });
+    const app = await open("./Research.tsx", { locale: "zh-Hans", platform: "macos", colorScheme });
     const on = (name: string) => app.accessibility(`role:tab[${name}]`)?.selected;
     await app.press("role:tab[利好]");
     expect([on("全部"), on("利好"), on("利空")]).toEqual([false, true, false]);
@@ -224,3 +224,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect([on("全部"), on("利好"), on("利空")]).toEqual([true, false, false]);
   });
 }
+
+test("every page is in English for a reader of another language", async () => {
+  for (const page of ["App", "Backtest", "Bonds", "Calendar", "Ledger", "Options", "Portfolio", "Research", "Warrants"]) {
+    const app = await open(`./${page}.tsx`, { locale: "en-US" });
+    expect([page, app.texts().filter((text) => /\p{Script=Han}/u.test(text))]).toEqual([page, []]);
+  }
+});

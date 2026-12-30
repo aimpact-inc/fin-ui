@@ -252,6 +252,8 @@ See it running in the browser: [online gallery](https://aimpact-inc.github.io/ns
 
 `examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
 names plus `price-up` / `price-down`), with a picker for the chart palettes. Run it with `nsh run examples/gallery`.
+Its pages are in Chinese on a device set to Chinese and in English on any other; in the browser, `?lang=en` or
+`?lang=zh` in the address chooses.
 
 Run `nsh run examples/gallery/Bonds.tsx` for the fixed-income and bonds gallery (bond cards, dual-axis price/yield and
 curve charts, credit spread matrices, interactive calculator and frozen-column quote table).
