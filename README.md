@@ -78,7 +78,7 @@ the other finance-specific parts are fin-ui's own either way.
 ### Finance catalog for gen-ui
 
 fin-ui's A2UI v1.0 finance catalog (`aimpact-inc/fin-ui/finance/v1`) draws through
-[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.9, from Rust or from TSX. `fin-ui-catalog` ships on crates.io and
+[gen-ui](https://github.com/aimpact-inc/gen-ui) 0.10, from Rust or from TSX. `fin-ui-catalog` ships on crates.io and
 from the GitHub repository; the TSX leaf catalog (`fin-ui/catalog`) installs from GitHub; the crates.io `fin-ui` crate
 carries the components alone and does not depend on gen-ui. The tags up to `v0.5.0` hold the catalog for gen-ui 0.2.
 
@@ -86,7 +86,7 @@ A Rust app registers the `fin-ui-catalog` crate (`catalog/rust`) with `gen-ui-ns
 
 ```toml
 fin-ui-catalog = "0.12"
-gen-ui-nsh = "0.9"
+gen-ui-nsh = "0.10"
 ```
 
 ```rust
