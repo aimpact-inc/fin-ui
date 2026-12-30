@@ -226,7 +226,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 test("every page is in English for a reader of another language", async () => {
-  for (const page of ["App", "Backtest", "Bonds", "Calendar", "Ledger", "Options", "Portfolio", "Research", "Warrants"]) {
+  for (const page of ["App", "Backtest", "Bonds", "Calendar", "Ledger", "Options", "Portfolio", "Research", "Warrants", "Workbench"]) {
     const app = await open(`./${page}.tsx`, { locale: "en-US" });
     expect([page, app.texts().filter((text) => /\p{Script=Han}/u.test(text))]).toEqual([page, []]);
   }

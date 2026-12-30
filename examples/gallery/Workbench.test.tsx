@@ -163,3 +163,11 @@ test("Workbench compares the other symbols from the first bar on screen", async 
   await app.press("Stop comparing");
   await app.waitUntil(() => compared().length === 0);
 });
+
+test("Workbench reads in Chinese for a Chinese reader", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 1100, height: 760, locale: "zh-Hans" });
+  for (const text of ["港湾灯塔控股", "问助手", "画线", "停牌", "复权截点"]) expect(app.texts()).toContain(text);
+  expect(app.texts().some((text) => text.startsWith("1D · 空心蜡烛 · 普通坐标"))).toBe(true);
+  await app.press("role:button[问助手]");
+  expect(app.texts().some((text) => text.includes("助手：面积图 · 对数坐标 · BOLL · d1"))).toBe(true);
+});
