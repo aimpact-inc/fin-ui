@@ -3,7 +3,7 @@
   "packages": [
     {
       "name": "fin-ui",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "path": "../..",
       "module": "fin-ui",
       "exports": {
@@ -15,10 +15,10 @@
     },
     {
       "name": "nsh-design",
-      "version": "0.6.0",
+      "version": "0.8.0",
       "source": "crates.io",
-      "checksum": "sha256-d716a63e1cc6027eeae33758274cb3dc9e035f341682ac95bf5ddfd55b7c4f00",
-      "dir": "nsh-design/0.6.0",
+      "checksum": "sha256-4db17f18a4adc54aa34ca79524b1431daaef1113b21ea58ec0f73a70b556cf56",
+      "dir": "nsh-design/0.8.0",
       "module": "nsh-design/native",
       "exports": {
         "nsh-design": "./src/index.ts",
@@ -31,10 +31,10 @@
     },
     {
       "name": "nsh-gen-ui",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "source": "crates.io",
-      "checksum": "sha256-49414a964a98e44baa1b61cbadd48e6efb3aa57d103a1acdb2177c11363e1f59",
-      "dir": "nsh-gen-ui/0.9.0",
+      "checksum": "sha256-3b1c7e5287287ff194c76a8b3b5e2a487100e36cc50f38c576f14f4b063f11f0",
+      "dir": "nsh-gen-ui/0.10.0",
       "module": "nsh-gen-ui/native",
       "exports": {
         "nsh-gen-ui": "./packages/nsh/src/index.ts",

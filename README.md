@@ -85,7 +85,7 @@ carries the components alone and does not depend on gen-ui. The tags up to `v0.5
 A Rust app registers the `fin-ui-catalog` crate (`catalog/rust`) with `gen-ui-nsh`, without JS:
 
 ```toml
-fin-ui-catalog = "0.11"
+fin-ui-catalog = "0.12"
 gen-ui-nsh = "0.9"
 ```
 

@@ -565,7 +565,7 @@ checksum = "41f1c187a92e1ee39a2e70ca7c569d53302c13ed721cce8deefe834595263d9f"
 
 [[package]]
 name = "fin-ui"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "nsh-base",
  "nsh-core",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "fin-ui-catalog"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "fin-ui",
  "gen-ui-nsh",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "fin-ui-static"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "fin-ui",
  "nsh-core",
@@ -732,9 +732,9 @@ dependencies = [
 
 [[package]]
 name = "gen-ui-core"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5191fe19dac1eed110881cdd78f7a6e85909b4794e781270b520c23c2ee4cc2f"
+checksum = "bd960a7776e29f625b18a74031528820000099cb28684aaaa0a919e15b8fe6b1"
 dependencies = [
  "regex-lite",
  "serde",
@@ -744,9 +744,9 @@ dependencies = [
 
 [[package]]
 name = "gen-ui-nsh"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1afef271a8a482d5b7fb3b015c5149a5748746fbb31fc689d4785d073d63eb2d"
+checksum = "6638f44e60ae04dafb18356acb2b5b076e10a19bc754fd0d73aea891c9a414d6"
 dependencies = [
  "gen-ui-core",
  "nsh-base",
@@ -1399,9 +1399,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-base"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa9df7e436cbb6cb4ba8bef798e2c69849de18793b73f0754cc801ee5dc2ed04"
+checksum = "ad78e6682103d7ba20860b8f9ec14ff79c01dd74fbc6f799df02c465663992fc"
 dependencies = [
  "chrono",
  "html5ever",
@@ -1419,9 +1419,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-core"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4d67e37929a39f877afe51cf99d043e509ae82d3b77518abf923c895255fdac"
+checksum = "d5debdd040fddedba2237bd7c3c7811c7416f18d96f41d3ab2d21fcecd26d513"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -1453,6 +1453,7 @@ dependencies = [
  "tokio-tungstenite",
  "unicode-linebreak",
  "unicode-properties",
+ "unicode-segmentation",
  "ureq",
  "url",
  "windows-sys 0.61.2",
@@ -1461,9 +1462,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-design"
-version = "0.6.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d716a63e1cc6027eeae33758274cb3dc9e035f341682ac95bf5ddfd55b7c4f00"
+checksum = "4db17f18a4adc54aa34ca79524b1431daaef1113b21ea58ec0f73a70b556cf56"
 dependencies = [
  "nsh-base",
  "nsh-core",
@@ -1471,9 +1472,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-engine"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9154cf6b78569057173bb8b08c7d66e9a798b7e344ef4ba2e9128c2cf7e5dc1"
+checksum = "4b069620e37d9c854ed7faf003ae52dd8ff105fe61e2f304d774eb34b8fcdfd9"
 dependencies = [
  "crossbeam-channel",
  "env_filter",
@@ -1491,9 +1492,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-macros"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5623fef8f1d49ccb10a542ea2746dea491f16c9c280d4cff0f893d98a59e385a"
+checksum = "0e8e80932450a65b566ea4323d164031d7dcb085e3232b7c4d3f2f5f8f92f227"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -1505,9 +1506,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-testing"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d91be98c4157fdef93430f861ebd5281373f4871461f788e1e701db7ec3c77d"
+checksum = "42839e6888d3dfb157f5a1deb86f120d7dbc4da19a00e3fcd37a7f68d82216a6"
 dependencies = [
  "crossbeam-channel",
  "log",
