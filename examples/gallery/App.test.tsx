@@ -150,6 +150,27 @@ test("opens the warrant cards", async () => {
   expect(app.texts()).toContain("哪天收回最多");
 });
 
+test("a card of about 688 points cuts no figure of the warrant table or the option chain", async () => {
+  // A text that is cut or squeezed is laid out narrower than the same text in a wide window.
+  for (const [entry, figures] of [
+    ["./Warrants.tsx", ["27-06-29", "9.55%", "−16.1 倍", "+31.1%"]],
+    ["./Options.tsx", ["1.49万", "+26.91%", "−0.86", "50.86"]],
+  ] as const) {
+    const app = await open(entry, { width: 1400, height: 900 });
+    const widths = () => figures.map((f) => Math.round(app.layout(`text:${f}`)!.width));
+    const whole = widths();
+    // The gallery's page and frame take 82 points: this leaves a table the 638 it has in a 688-point card.
+    await app.setViewport(720, 900);
+    expect(widths()).toEqual(whole);
+  }
+});
+
+test("a sector's label ends before its cell", async () => {
+  const app = await open("./App.tsx", { width: 720, height: 900 });
+  const label = app.layout("text:Technology · +30.6亿")!;
+  expect(label.x + label.width).toBeLessThanOrEqual(app.layout("label:Technology · +30.6亿 · 变动: 2.85%")!.x);
+});
+
 test("opens the order book ladder and the chip distribution", async () => {
   const app = await open("./App.tsx");
   expect(app.texts()).toContain("价格 (USDT)");

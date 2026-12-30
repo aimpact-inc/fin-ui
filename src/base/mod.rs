@@ -12,6 +12,7 @@ mod as_of;
 mod atoms;
 mod badge;
 mod card;
+mod columns;
 mod cue;
 mod delta;
 mod frozen_table;
@@ -33,6 +34,7 @@ pub use atoms::{
 };
 pub use badge::{Tone, badge};
 pub use card::{card, footnote};
+pub(crate) use columns::{broken_header, figures_width, small_widths, widest};
 pub use cue::info_cue;
 pub use delta::{delta, direction_class};
 pub use frozen_table::{

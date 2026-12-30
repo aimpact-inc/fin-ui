@@ -15,7 +15,7 @@
 
 use nsh_core::prelude::*;
 
-use crate::base::Locale;
+use crate::base::{Locale, widest};
 use crate::cards::labels::labels;
 use crate::cards::spec::{MetricKind, Unit};
 use crate::core::format::{Figure, Measure, NO_VALUE, format_figure};
@@ -81,7 +81,8 @@ pub struct HeatmapProps {
     pub accessibility_label: Prop<Option<SharedString>>,
 }
 
-/// The widest a row label gets, in points; a longer one is cut short.
+/// The widest a row label gets while the cells can use the room, in points; a longer one takes only what they leave,
+/// and is cut short past that.
 const ROW_LABEL_WIDTH: f32 = 96.0;
 /// The widest the spread column gets, in points: a difference in points carries its unit word (`0.0038 个百分点`).
 const SPREAD_WIDTH: f32 = 112.0;
@@ -215,14 +216,6 @@ struct Cell {
     said: String,
     painted: Option<(AdaptiveColor, AdaptiveColor)>,
     ring: &'static str,
-}
-
-/// The width of the widest of `texts` on one line in `font`.
-fn widest<'a>(font: &str, texts: impl IntoIterator<Item = &'a str>) -> f32 {
-    texts
-        .into_iter()
-        .map(|t| measure_text(font, t).0)
-        .fold(0.0, f32::max)
 }
 
 /// A fixed-size box holding one line of text.
@@ -370,8 +363,7 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
         (heading, rows)
     });
 
-    let row_width = (widest(LABEL_FONT, grid.rows().iter().map(String::as_str)) + ROW_LABEL_INSET)
-        .min(ROW_LABEL_WIDTH);
+    let label_width = widest(LABEL_FONT, grid.rows().iter().map(String::as_str)) + ROW_LABEL_INSET;
     let cell_min = (widest(VALUE_FONT, cells.iter().flatten().map(|c| c.shown.as_str()))
         + CELL_INSET)
         .max(widest(LABEL_FONT, grid.columns().iter().map(String::as_str)) + HEADER_INSET)
@@ -383,26 +375,31 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
             .min(SPREAD_WIDTH)
     });
 
-    let row_labels = view()
-        .w(px(row_width))
-        .child(view().h(px(HEADER_HEIGHT)))
-        .children(
-            grid.rows()
-                .iter()
-                .map(|label| {
-                    slot(row_width, ROW_HEIGHT, "pr-2").child(
-                        text(label.clone())
-                            .number_of_lines(1)
-                            .app_class(cls("text-xs font-medium text-muted-foreground")),
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
-
     let columns = grid.columns().to_vec();
-    let available = signal(0.0_f32);
-    let grid_view = dynamic(move || {
-        let available = available.get();
+    let labels = grid.rows().to_vec();
+    let width = signal(0.0_f32);
+    let body = dynamic(move || {
+        let width = width.get();
+        #[allow(clippy::cast_precision_loss)]
+        let full_cells = MAX_CELL_WIDTH.max(cell_min) * columns.len() as f32 + spread_width;
+        let row_width = label_width.min(ROW_LABEL_WIDTH.max(width - full_cells));
+        let available = width - row_width;
+        let row_labels = view()
+            .w(px(row_width))
+            .flex_shrink_0()
+            .child(view().h(px(HEADER_HEIGHT)))
+            .children(
+                labels
+                    .iter()
+                    .map(|label| {
+                        slot(row_width, ROW_HEIGHT, "pr-2").child(
+                            text(label.clone()).number_of_lines(1).app_class(cls(
+                                "min-w-0 shrink text-xs font-medium text-muted-foreground",
+                            )),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            );
         // Cells share the width they are given up to `MAX_CELL_WIDTH`, never narrower than their widest text: a
         // container too narrow for that scrolls sideways, its trailing edge faded to say so.
         let cell_width = if columns.is_empty() || available <= 0.0 {
@@ -482,7 +479,8 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
                 view().flex_row().children(cells).children(spread)
             })
             .collect::<Vec<_>>();
-        view()
+        let grid_view = view()
+            .flex_1()
             .relative()
             .child(
                 scroll()
@@ -498,20 +496,16 @@ pub(crate) fn heat_view(grid: &HeatGrid, look: HeatLook) -> View {
                     .w(px(EDGE_FADE_WIDTH))
                     .pointer_events(PointerEvents::None)
                     .app_class(cls("bg-gradient-to-l from-card to-transparent"))
-            }))
+            }));
+        view().flex_row().child(row_labels).child(grid_view)
     });
 
-    let body = view().flex_row().child(row_labels).child(
-        view()
-            .flex_1()
-            .on_layout(move |b: &Bounds<Points>| available.set(b.size.width.0))
-            .child(grid_view),
-    );
     // Grouped into one element only when the app names it; otherwise each cell keeps its own spoken label.
     view()
         .app_class(cls("gap-2"))
         .accessible(summary.is_some())
         .label(summary.unwrap_or_default())
+        .on_layout(move |b: &Bounds<Points>| width.set(b.size.width.0))
         .child(body)
         .children(scale.map(|s| legend(&s, palette, |v| write(Some(v)))))
 }

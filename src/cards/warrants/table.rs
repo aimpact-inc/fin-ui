@@ -3,15 +3,18 @@
 
 use nsh_core::prelude::*;
 
-use super::labels::warrant_labels;
+use super::labels::{WarrantLabels, warrant_labels};
 use super::spec::{WarrantKind, WarrantRow, WarrantTableSnapshot};
 use super::{kind_chip, kind_name};
-use crate::base::{Locale, PriceConvention, segmented, share_bar};
+use crate::base::{Locale, PriceConvention, figures_width, segmented, share_bar, small_widths};
 use crate::cards::common::cls;
 use crate::cards::data::{percent_text, price_text};
 use crate::cards::options::decimals;
-use crate::cards::portfolio::{Side, figure, head, row, signed_percent, tone};
+use crate::cards::portfolio::{
+    ROW_GAPS, Side, compact_head, figure, fitted_row, head, signed_percent, tone,
+};
 use crate::core::format::NO_VALUE;
+use crate::core::layout::{ColumnFloors, TableFit};
 
 #[derive(Debug, Clone, PartialEq, Props)]
 pub struct WarrantTableProps {
@@ -55,9 +58,159 @@ fn short_date(date: &str) -> String {
 }
 
 const GROWS: [f32; 11] = [1.4, 0.9, 0.8, 0.8, 1.25, 1.4, 0.8, 1.0, 0.8, 0.8, 0.85];
+/// The columns by place: the first two are the code and the kind, and the figures follow from [`FIGURES`] on.
+const FIGURES: usize = 2;
+const OUTSTANDING: usize = 5;
+const LAST: usize = 9;
+
+/// The room between a code and the issuer after it.
+const ISSUER_GAP: f32 = 6.0;
+/// The widest an issuer's name asks for under its code; a longer one takes more lines.
+const ISSUER_MAX: f32 = 72.0;
+/// What a kind's chip adds to its name: `px-1.5` on both sides.
+const CHIP_INSET: f32 = 12.0;
+/// The outstanding bar, and the room before its figure (`w-8`, `gap-1.5`, `w-12`).
+const BAR: f32 = 32.0;
+const BAR_GAP: f32 = 6.0;
+const BAR_FIGURE: f32 = 48.0;
+
+fn headers(w: &WarrantLabels) -> [&'static str; 11] {
+    [
+        w.code_issuer,
+        w.kind,
+        w.strike,
+        w.call_level,
+        w.expiry,
+        w.outstanding,
+        w.premium,
+        w.gearing,
+        w.iv,
+        w.last,
+        w.today,
+    ]
+}
+
+/// A row's figures as written, strike to today's change; a missing one is blank.
+fn figures(r: &WarrantRow, w: &WarrantLabels, locale: Locale) -> [String; 9] {
+    let percent =
+        |v: Option<f64>| v.map_or_else(|| NO_VALUE.to_owned(), |v| percent_text(Some(v), locale));
+    [
+        price_text(r.strike, locale),
+        r.call_level
+            .map_or_else(|| NO_VALUE.to_owned(), |c| price_text(Some(c), locale)),
+        r.expiry
+            .as_ref()
+            .map_or_else(|| NO_VALUE.to_owned(), |d| short_date(d)),
+        percent(r.outstanding_percent),
+        percent(r.premium_percent),
+        r.effective_gearing.map_or_else(
+            || NO_VALUE.to_owned(),
+            |g| (w.times)(&decimals(Some(g), 1, locale)),
+        ),
+        percent(r.iv_percent),
+        price_text(r.last, locale),
+        signed_percent(r.change_percent, locale),
+    ]
+}
+
+/// The least width of each column over every row, so that a filter does not move them.
+fn floors(rows: &[WarrantRow], w: &WarrantLabels, locale: Locale) -> ColumnFloors {
+    let written: Vec<[String; 9]> = rows.iter().map(|r| figures(r, w, locale)).collect();
+    let (one_line, compact) = headers(w)
+        .into_iter()
+        .enumerate()
+        .map(|(i, header)| {
+            let [head, head_compact] = small_widths(header);
+            let (cell, cell_compact) = match i {
+                0 => rows
+                    .iter()
+                    .map(|r| {
+                        let code = figures_width([r.code.as_str()], true);
+                        let [issuer, wrapped] = small_widths(&r.issuer);
+                        (
+                            code + ISSUER_GAP + issuer,
+                            code.max(wrapped.min(ISSUER_MAX)),
+                        )
+                    })
+                    .fold((0.0, 0.0), |a: (f32, f32), b| (a.0.max(b.0), a.1.max(b.1))),
+                1 => {
+                    let chip = rows
+                        .iter()
+                        .filter_map(|r| r.kind)
+                        .map(|k| small_widths(kind_name(k, w))[0] + CHIP_INSET)
+                        .fold(0.0, f32::max);
+                    (chip, chip)
+                }
+                _ => {
+                    let figure =
+                        figures_width(written.iter().map(|f| f[i - FIGURES].as_str()), i == LAST);
+                    if i == OUTSTANDING {
+                        (BAR + BAR_GAP + figure.max(BAR_FIGURE), figure.max(BAR))
+                    } else {
+                        (figure, figure)
+                    }
+                }
+            };
+            (head.max(cell), head_compact.max(cell_compact))
+        })
+        .unzip();
+    ColumnFloors { one_line, compact }
+}
+
+/// A product's code and its issuer, which goes under the code where the table is compact.
+fn who(r: &WarrantRow, fit: TableFit) -> AnyElement {
+    let code = text(r.code.clone())
+        .number_of_lines(1)
+        .app_class(cls("text-sm font-semibold tabular-nums text-foreground"));
+    let issuer = text(r.issuer.clone());
+    if fit == TableFit::Compact {
+        view()
+            .app_class(cls("gap-0.5"))
+            .child(code)
+            .child(issuer.app_class(cls("text-xs text-muted-foreground")))
+    } else {
+        view()
+            .app_class(cls("max-w-full flex-row items-baseline gap-1.5"))
+            .child(code)
+            .child(
+                issuer
+                    .number_of_lines(1)
+                    .app_class(cls("min-w-0 shrink text-xs text-muted-foreground")),
+            )
+    }
+    .into_element()
+}
+
+/// The outstanding share and its bar, which goes under the figure where the table is compact.
+fn outstanding(percent: f64, written: String, fit: TableFit) -> AnyElement {
+    let bar = share_bar(percent, "bg-chart-3", "w-8 shrink-0");
+    if fit == TableFit::Compact {
+        view()
+            .app_class(cls("items-end gap-1"))
+            .child(figure(written, "text-foreground"))
+            .child(bar)
+    } else {
+        view()
+            .app_class(cls("flex-row items-center gap-1.5"))
+            .child(bar)
+            .child(text(written).number_of_lines(1).app_class(cls(
+                "w-12 shrink-0 text-right text-sm tabular-nums text-foreground",
+            )))
+    }
+    .into_element()
+}
+
+const fn side(column: usize) -> Side {
+    if column < FIGURES {
+        Side::Start
+    } else {
+        Side::End
+    }
+}
 
 /// Code and issuer, kind, strike, call level, expiry, outstanding share (with a bar), premium, effective gearing,
-/// implied volatility, last price and today's change, under a kind filter with counts.
+/// implied volatility, last price and today's change, under a kind filter with counts. Where they do not fit on one
+/// line, headers take two, the issuer goes under its code and the bar under its figure.
 #[component]
 pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let filter = signal(ALL);
@@ -80,112 +233,78 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
             segmented(options, filter)
         })
     });
+    let width = signal(0.0_f32);
+    let floors = computed(move || {
+        let locale = props.locale.get();
+        props
+            .snapshot
+            .with(|s| floors(&s.rows, warrant_labels(locale), locale))
+    });
+    let fit = computed(move || {
+        let gaps = ROW_GAPS.map(|gap| gap * (GROWS.len() - 1) as f32);
+        floors.with(|f| f.fit(width.get(), gaps))
+    });
     let table = dynamic(move || {
         let locale = props.locale.get();
+        let fit = fit.get();
+        let floors = floors.with(|f| f.of(fit).to_vec());
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = warrant_labels(locale);
         props.snapshot.with(|s| {
-            let pct = |v: Option<f64>| {
-                v.map_or_else(|| NO_VALUE.to_owned(), |v| percent_text(Some(v), locale))
+            let line = |cells: Vec<AnyElement>, header: bool| {
+                let cells = cells.into_iter().zip(GROWS).enumerate();
+                fitted_row(
+                    cells
+                        .map(|(i, (cell, grow))| (grow, side(i), cell))
+                        .collect(),
+                    header,
+                    fit,
+                    &floors,
+                )
             };
             let blank = || figure("", "text-muted-foreground");
             let uncovered = s.rows.iter().filter(|r| r.kind.is_none()).count();
-            let header = row(
-                [
-                    w.code_issuer,
-                    w.kind,
-                    w.strike,
-                    w.call_level,
-                    w.expiry,
-                    w.outstanding,
-                    w.premium,
-                    w.gearing,
-                    w.iv,
-                    w.last,
-                    w.today,
-                ]
-                .into_iter()
-                .zip(GROWS)
-                .enumerate()
-                .map(|(i, (label, grow))| {
-                    (
-                        grow,
-                        if i < 2 { Side::Start } else { Side::End },
-                        head(label),
-                    )
-                })
-                .collect(),
+            let header = line(
+                headers(w)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, label)| match fit {
+                        TableFit::Compact => compact_head(label, side(i), floors[i]),
+                        _ => head(label),
+                    })
+                    .collect(),
                 true,
             );
             let lines = chosen(&s.rows, filter.get()).into_iter().map(|r| {
-                let who = view()
-                    .app_class(cls("flex-row items-baseline gap-1.5"))
-                    .child(
-                        text(r.code.clone())
-                            .number_of_lines(1)
-                            .app_class(cls("text-sm font-semibold tabular-nums text-foreground")),
-                    )
-                    .child(
-                        text(r.issuer.clone())
-                            .number_of_lines(1)
-                            .app_class(cls("text-xs text-muted-foreground")),
-                    )
-                    .into_element();
                 let kind = r
                     .kind
                     .map_or_else(blank, |k| kind_chip(k, w, convention).into_element());
-                let outstanding = match r.outstanding_percent {
-                    Some(v) => view()
-                        .app_class(cls("flex-row items-center gap-1.5"))
-                        .child(share_bar(v, "bg-chart-3", "w-8 shrink-0"))
-                        .child(
-                            text(percent_text(Some(v), locale))
-                                .number_of_lines(1)
-                                .app_class(cls(
-                                    "w-12 shrink-0 text-right text-sm tabular-nums text-foreground",
-                                )),
-                        )
-                        .into_element(),
-                    None => blank(),
-                };
-                let cells = vec![
-                    who,
-                    kind,
-                    figure(price_text(r.strike, locale), "text-foreground"),
-                    r.call_level.map_or_else(blank, |c| {
-                        figure(price_text(Some(c), locale), "text-foreground")
-                    }),
-                    figure(
-                        r.expiry
-                            .as_ref()
-                            .map_or_else(|| NO_VALUE.to_owned(), |d| short_date(d)),
-                        "text-muted-foreground",
-                    ),
-                    outstanding,
-                    figure(pct(r.premium_percent), "text-foreground"),
-                    figure(
-                        r.effective_gearing.map_or_else(
-                            || NO_VALUE.to_owned(),
-                            |g| (w.times)(&decimals(Some(g), 1, locale)),
-                        ),
-                        "text-foreground",
-                    ),
-                    figure(pct(r.iv_percent), "text-foreground"),
-                    figure(price_text(r.last, locale), "font-semibold text-foreground"),
-                    figure(
-                        signed_percent(r.change_percent, locale),
-                        tone(r.change_percent, convention),
-                    ),
-                ];
-                row(
-                    cells
-                        .into_iter()
-                        .zip(GROWS)
-                        .enumerate()
-                        .map(|(i, (cell, grow))| {
-                            (grow, if i < 2 { Side::Start } else { Side::End }, cell)
-                        })
-                        .collect(),
+                let [
+                    strike,
+                    call_level,
+                    expiry,
+                    share,
+                    premium,
+                    gearing,
+                    iv,
+                    last,
+                    change,
+                ] = figures(r, w, locale);
+                line(
+                    vec![
+                        who(r, fit),
+                        kind,
+                        figure(strike, "text-foreground"),
+                        figure(call_level, "text-foreground"),
+                        figure(expiry, "text-muted-foreground"),
+                        r.outstanding_percent
+                            .map_or_else(blank, |v| outstanding(v, share, fit)),
+                        figure(premium, "text-foreground"),
+                        figure(gearing, "text-foreground"),
+                        figure(iv, "text-foreground"),
+                        figure(last, "font-semibold text-foreground"),
+                        figure(change, tone(r.change_percent, convention)),
+                    ],
                     false,
                 )
                 .into_element()
@@ -202,7 +321,11 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                 .child(text(notes.join(" · ")).app_class(cls("text-xs text-muted-foreground")))
         })
     });
-    view().app_class(cls("gap-3")).child(switch).child(table)
+    view()
+        .app_class(cls("gap-3"))
+        .on_layout(move |b: &Bounds<Points>| width.set(b.size.width.0))
+        .child(switch)
+        .child(table)
 }
 
 #[cfg(test)]
