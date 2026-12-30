@@ -3,7 +3,7 @@ import { expect, open, test } from "nsh/test";
 const desktop = { platform: "macos", width: 900, height: 1300 } as const;
 
 test("the backtest report pages through its trades, newest first", async () => {
-  const app = await open("./Backtest.tsx", desktop);
+  const app = await open("./Backtest.tsx", { ...desktop, locale: "zh-Hans" });
   await app.waitFor("第 1–10 笔，共 14 笔");
   expect(app.texts()).toContain("2026-10-21");
   expect(app.texts()).not.toContain("2026-05-16");
@@ -16,7 +16,7 @@ test("the backtest report pages through its trades, newest first", async () => {
 });
 
 test("pressing a trade picks it, and pressing it again clears it", async () => {
-  const app = await open("./Backtest.tsx", desktop);
+  const app = await open("./Backtest.tsx", { ...desktop, locale: "zh-Hans" });
   await app.waitFor("第 1–10 笔，共 14 笔");
   const trade = "label:多头, 开仓 69.21 2026-09-24, 平仓 72.37 2026-10-08, 收益率 ▲ +4.57%, 盈亏 ▲ +3,792";
   const picked = () => app.accessibility(trade)?.selected;
@@ -28,7 +28,7 @@ test("pressing a trade picks it, and pressing it again clears it", async () => {
 });
 
 test("clearing a trade keeps the reader on its page", async () => {
-  const app = await open("./Backtest.tsx", desktop);
+  const app = await open("./Backtest.tsx", { ...desktop, locale: "zh-Hans" });
   await app.waitFor("第 1–10 笔，共 14 笔");
   await app.press("role:button[较早]");
   await app.waitFor("第 11–14 笔，共 14 笔");
