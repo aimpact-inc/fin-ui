@@ -6,7 +6,9 @@ use nsh_core::prelude::*;
 use super::labels::{OptionLabels, option_labels};
 use super::spec::{OptionChainRow, OptionChainSnapshot, OptionQuote};
 use super::{decimals, expiry_label, iv_text};
-use crate::base::{Locale, PriceConvention, broken_header, figures_width, segmented, small_widths};
+use crate::base::{
+    Locale, PriceConvention, broken_label, columns_pane, figures_width, segmented, small_widths,
+};
 use crate::cards::common::{classes, cls};
 use crate::cards::data::{count_text, price_text};
 use crate::cards::portfolio::{signed_percent, tone};
@@ -39,11 +41,19 @@ const STRIKE: f32 = 0.8;
 /// lines up on, and gives way on the other.
 const INSETS: [f32; 2] = [16.0, 12.0];
 
-/// The columns' least widths under one [`TableFit`], a side's in the order of [`GROWS`]; empty where text is cut.
+/// The heights of a chain that scrolls, in points, which keep the strikes level with their quotes: the sides' titles,
+/// a header of one line and what a second adds, a row, and the underlying's price.
+const TITLE_HEIGHT: f32 = 20.0;
+const HEADER_HEIGHT: f32 = 27.0;
+const HEADER_LINE: f32 = 16.0;
+const ROW_HEIGHT: f32 = 37.0;
+const SPOT_HEIGHT: f32 = 20.0;
+
+/// The columns' least widths under one [`TableFit`], a side's in the order of [`GROWS`].
 #[derive(Debug, Clone, PartialEq, Default)]
 struct Widths {
     calls: Vec<f32>,
-    strike: Option<f32>,
+    strike: f32,
     puts: Vec<f32>,
 }
 
@@ -51,13 +61,10 @@ impl Widths {
     /// `floors` holds the sides that show around the strike: calls, strike, puts.
     fn of(floors: &ColumnFloors, fit: TableFit, sides: usize) -> Self {
         let mut rest = floors.of(fit).iter().copied();
-        if fit == TableFit::Cut {
-            return Self::default();
-        }
         let calls = if sides == PUTS { 0 } else { GROWS.len() };
         Self {
             calls: rest.by_ref().take(calls).collect(),
-            strike: rest.next(),
+            strike: rest.next().unwrap_or_default(),
             puts: rest.collect(),
         }
     }
@@ -69,24 +76,39 @@ struct Plan {
     fit: TableFit,
     sides: usize,
     widths: Widths,
+    /// The room a side has to scroll in; 0 where the whole chain fits.
+    pane: f32,
+}
+
+impl Plan {
+    /// Whether some compact header takes two lines.
+    fn two_line_header(&self, w: &OptionLabels) -> bool {
+        let words = side_words(w);
+        let widths = &self.widths;
+        words
+            .iter()
+            .zip(&widths.calls)
+            .chain(words.iter().zip(&widths.puts))
+            .chain([(&w.strike, &widths.strike)])
+            .any(|(word, floor)| broken_label(word, floor - INSETS[1]).contains('\n'))
+    }
 }
 
 /// A cell of `grow` share, no narrower than `floor`, holding `content`.
-fn cell(content: AnyElement, grow: f32, floor: Option<f32>, class: &'static str) -> AnyElement {
-    let cell = view().flex_grow(grow).basis(px(0.0));
-    match floor {
-        Some(floor) => cell.min_w(px(floor)),
-        None => cell,
-    }
-    .app_class(cls(class))
-    .child(content)
-    .into_element()
+fn cell(content: AnyElement, grow: f32, floor: f32, class: &'static str) -> AnyElement {
+    view()
+        .flex_grow(grow)
+        .basis(px(0.0))
+        .min_w(px(floor))
+        .app_class(cls(class))
+        .child(content)
+        .into_element()
 }
 
 /// A side's cells as one group, so that its title spans exactly them. It starts from their padding, as each cell would
 /// on its own, and grows by their shares.
 fn side_group(cells: Vec<AnyElement>, floors: &[f32], fit: TableFit) -> AnyElement {
-    let inset = INSETS[usize::from(fit == TableFit::Compact)];
+    let inset = INSETS[usize::from(fit.is_compact())];
     view()
         .flex_grow(SIDE)
         .basis(px(inset * GROWS.len() as f32))
@@ -178,13 +200,11 @@ fn side_cells(
     } else {
         &plan.widths.calls
     };
-    let class = match (shaded, plan.fit) {
-        (true, TableFit::Compact) => {
-            "items-end justify-center self-stretch bg-primary/10 py-2 pl-1 pr-2"
-        }
-        (false, TableFit::Compact) => "items-end justify-center self-stretch py-2 pl-1 pr-2",
-        (true, _) => "items-end justify-center self-stretch bg-primary/10 px-2 py-2",
-        (false, _) => "items-end justify-center self-stretch px-2 py-2",
+    let class = match (shaded, plan.fit.is_compact()) {
+        (true, true) => "items-end justify-center self-stretch bg-primary/10 py-2 pl-1 pr-2",
+        (false, true) => "items-end justify-center self-stretch py-2 pl-1 pr-2",
+        (true, false) => "items-end justify-center self-stretch bg-primary/10 px-2 py-2",
+        (false, false) => "items-end justify-center self-stretch px-2 py-2",
     };
     let inks = [
         "text-muted-foreground",
@@ -198,9 +218,7 @@ fn side_cells(
         .zip(inks)
         .zip(GROWS)
         .enumerate()
-        .map(|(i, ((content, ink), grow))| {
-            cell(figure(content, ink), grow, floors.get(i).copied(), class)
-        })
+        .map(|(i, ((content, ink), grow))| cell(figure(content, ink), grow, floors[i], class))
         .collect();
     if puts {
         cells.reverse();
@@ -209,15 +227,11 @@ fn side_cells(
 }
 
 /// A column header, on two lines where the chain is compact and its column, no narrower than `floor`, needs them.
-fn heading(
-    word: &'static str,
-    align: &'static str,
-    floor: Option<f32>,
-    fit: TableFit,
-) -> AnyElement {
-    let (label, lines, align) = match (fit, floor) {
-        (TableFit::Compact, Some(floor)) => (broken_header(word, floor - INSETS[1]), 2, align),
-        _ => (word.into(), 1, ""),
+fn heading(word: &'static str, align: &'static str, floor: f32, fit: TableFit) -> AnyElement {
+    let (label, lines, align) = if fit.is_compact() {
+        (broken_label(word, floor - INSETS[1]), 2, align)
+    } else {
+        (word.into(), 1, "")
     };
     text(label)
         .number_of_lines(lines)
@@ -233,7 +247,7 @@ fn heads(words: &[&'static str; 5], puts: bool, plan: &Plan) -> AnyElement {
     } else {
         &plan.widths.calls
     };
-    let class = if plan.fit == TableFit::Compact {
+    let class = if plan.fit.is_compact() {
         "items-end justify-end pl-1 pr-2"
     } else {
         "items-end px-2"
@@ -243,7 +257,7 @@ fn heads(words: &[&'static str; 5], puts: bool, plan: &Plan) -> AnyElement {
         .zip(GROWS)
         .enumerate()
         .map(|(i, (word, grow))| {
-            let floor = floors.get(i).copied();
+            let floor = floors[i];
             cell(
                 heading(word, "text-right", floor, plan.fit),
                 grow,
@@ -264,7 +278,7 @@ fn strike_cell(content: AnyElement, plan: &Plan) -> AnyElement {
         content,
         STRIKE,
         plan.widths.strike,
-        if plan.fit == TableFit::Compact {
+        if plan.fit.is_compact() {
             "items-center justify-center self-stretch bg-muted px-1.5 py-2"
         } else {
             "items-center justify-center self-stretch bg-muted px-2 py-2"
@@ -305,53 +319,120 @@ fn price_places(rows: &[OptionChainRow]) -> u8 {
         .unwrap_or(2)
 }
 
-fn line(
+/// One line of the chain: what each part that shows holds.
+struct Line {
+    calls: Option<AnyElement>,
+    strike: AnyElement,
+    puts: Option<AnyElement>,
+    class: &'static str,
+    /// Its height where the parts stand in panes of their own.
+    height: f32,
+}
+
+/// The chain as one table, the underlying's price above line `at`.
+fn whole(lines: Vec<Line>, at: usize, spot: String) -> View {
+    let mut lines: Vec<View> = lines
+        .into_iter()
+        .map(|line| {
+            view()
+                .app_class(cls(line.class))
+                .children(line.calls)
+                .child(line.strike)
+                .children(line.puts)
+        })
+        .collect();
+    lines.insert(at, spot_line(spot));
+    view().children(lines)
+}
+
+/// The strikes standing still between the sides, each of which scrolls sideways under its title, the first line, from
+/// the columns next to the strike, or from where the user left them (`moved`, calls then puts). The underlying's price
+/// goes above line `at`, across them all.
+fn split(lines: Vec<Line>, at: usize, spot: String, plan: &Plan, moved: [Signal<f32>; 2]) -> View {
+    let above: f32 = lines[..at].iter().map(|line| line.height).sum();
+    let mut panes = [Vec::new(), Vec::new(), Vec::new()];
+    for line in lines {
+        let parts = [line.calls, Some(line.strike), line.puts];
+        for (pane, part) in panes.iter_mut().zip(parts) {
+            pane.push(
+                view()
+                    .h(px(line.height))
+                    .app_class(cls(line.class))
+                    .children(part),
+            );
+        }
+    }
+    for pane in &mut panes {
+        pane.insert(at, view().h(px(SPOT_HEIGHT)));
+    }
+    let [calls, strikes, puts] = panes;
+    let side = |mut rows: Vec<View>, floors: &[f32], from_end: bool, moved| {
+        let title = rows.remove(0);
+        let width = floors.iter().sum::<f32>().max(plan.pane);
+        view()
+            .flex_1()
+            .child(title)
+            .child(columns_pane(rows, width, plan.pane, from_end, moved))
+    };
+    view()
+        .relative()
+        .child(
+            view()
+                .flex_row()
+                .children(
+                    (plan.sides != PUTS).then(|| side(calls, &plan.widths.calls, true, moved[0])),
+                )
+                .child(
+                    view()
+                        .w(px(plan.widths.strike))
+                        .flex_shrink_0()
+                        .children(strikes),
+                )
+                .children(
+                    (plan.sides != CALLS).then(|| side(puts, &plan.widths.puts, false, moved[1])),
+                ),
+        )
+        .child(
+            view()
+                .absolute()
+                .top(px(above))
+                .left(px(0.0))
+                .right(px(0.0))
+                .pointer_events(PointerEvents::None)
+                .child(spot_line(spot)),
+        )
+}
+
+fn quote_line(
     row: &OptionChainRow,
     spot: f64,
     plan: &Plan,
     places: u8,
     locale: Locale,
     convention: PriceConvention,
-) -> View {
-    let mut cells = Vec::new();
-    if plan.sides != PUTS {
-        cells.push(side_cells(
-            row.call.as_ref(),
-            row.strike < spot,
-            false,
+) -> Line {
+    let side =
+        |quote, shaded, puts| side_cells(quote, shaded, puts, plan, places, locale, convention);
+    Line {
+        calls: (plan.sides != PUTS).then(|| side(row.call.as_ref(), row.strike < spot, false)),
+        strike: strike_cell(
+            figure(
+                price_text(Some(row.strike), locale),
+                "font-semibold text-foreground",
+            ),
             plan,
-            places,
-            locale,
-            convention,
-        ));
-    }
-    cells.push(strike_cell(
-        figure(
-            price_text(Some(row.strike), locale),
-            "font-semibold text-foreground",
         ),
-        plan,
-    ));
-    if plan.sides != CALLS {
-        cells.push(side_cells(
-            row.put.as_ref(),
-            row.strike > spot,
-            true,
-            plan,
-            places,
-            locale,
-            convention,
-        ));
+        puts: (plan.sides != CALLS).then(|| side(row.put.as_ref(), row.strike > spot, true)),
+        class: "flex-row border-b border-border",
+        height: ROW_HEIGHT,
     }
-    view()
-        .app_class(cls("flex-row border-b border-border"))
-        .children(cells)
 }
 
 /// An expiry's calls (left) and puts (right) around their strikes: open interest, implied volatility, Delta, today's
 /// change and last price on each side; in-the-money sides shaded and the underlying's price drawn as a line between
 /// the strikes it falls between. Switches pick the expiry and whether both sides show. Where the columns do not fit on
-/// one line, headers take two and the cells stand closer.
+/// one line, headers take two and the cells stand closer. Where they do not fit then either, each side scrolls sideways
+/// beside the strikes.
 #[component]
 pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let expiry = signal(0usize);
@@ -394,15 +475,24 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
     });
     let plan = computed(move || {
         floors.with(|f| {
-            let fit = f.fit(width.get(), [0.0; 2]);
+            let width = width.get();
+            let fit = f.fit(width, [0.0; 2]);
             let sides = sides.get();
+            let widths = Widths::of(f, fit, sides);
+            let pane = if fit == TableFit::Scroll {
+                (width - widths.strike) / if sides == BOTH { 2.0 } else { 1.0 }
+            } else {
+                0.0
+            };
             Plan {
                 fit,
                 sides,
-                widths: Widths::of(f, fit, sides),
+                widths,
+                pane,
             }
         })
     });
+    let moved = [signal(0.0_f32), signal(0.0_f32)];
     let chain = dynamic(move || {
         let locale = props.locale.get();
         let convention = PriceConvention::resolve(props.convention.get(), locale);
@@ -415,48 +505,50 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
             let plan = plan.get();
             let shown = plan.sides;
             let side_words = side_words(w);
-            let mut header = Vec::new();
-            if shown != PUTS {
-                header.push(heads(&side_words, false, &plan));
-            }
-            header.push(cell(
-                heading(w.strike, "text-center", plan.widths.strike, plan.fit),
-                STRIKE,
-                plan.widths.strike,
-                if plan.fit == TableFit::Compact {
-                    "items-center justify-end px-1.5"
+            let header = Line {
+                calls: (shown != PUTS).then(|| heads(&side_words, false, &plan)),
+                strike: cell(
+                    heading(w.strike, "text-center", plan.widths.strike, plan.fit),
+                    STRIKE,
+                    plan.widths.strike,
+                    if plan.fit.is_compact() {
+                        "items-center justify-end px-1.5"
+                    } else {
+                        "items-center px-2"
+                    },
+                ),
+                puts: (shown != CALLS).then(|| heads(&side_words, true, &plan)),
+                class: "flex-row border-b border-border pb-1.5 pt-1",
+                height: if plan.two_line_header(w) {
+                    HEADER_HEIGHT + HEADER_LINE
                 } else {
-                    "items-center px-2"
+                    HEADER_HEIGHT
                 },
-            ));
-            if shown != CALLS {
-                header.push(heads(&side_words, true, &plan));
-            }
-            let titles = view()
-                .app_class(cls("flex-row"))
-                .children((shown != PUTS).then(|| {
-                    cell(
-                        text(w.calls)
-                            .app_class(cls("text-sm font-semibold text-foreground"))
-                            .into_element(),
-                        SIDE,
-                        Some(plan.widths.calls.iter().sum()),
-                        "items-center",
-                    )
-                }))
-                .child(cell(view().into_element(), STRIKE, plan.widths.strike, ""))
-                .children((shown != CALLS).then(|| {
-                    cell(
-                        text(w.puts)
-                            .app_class(cls("text-sm font-semibold text-foreground"))
-                            .into_element(),
-                        SIDE,
-                        Some(plan.widths.puts.iter().sum()),
-                        "items-center",
-                    )
-                }));
+            };
+            let title = |word: &'static str, floors: &[f32]| {
+                let floor = if plan.fit == TableFit::Scroll {
+                    0.0
+                } else {
+                    floors.iter().sum()
+                };
+                cell(
+                    text(word)
+                        .app_class(cls("text-sm font-semibold text-foreground"))
+                        .into_element(),
+                    SIDE,
+                    floor,
+                    "items-center",
+                )
+            };
+            let titles = Line {
+                calls: (shown != PUTS).then(|| title(w.calls, &plan.widths.calls)),
+                strike: cell(view().into_element(), STRIKE, plan.widths.strike, ""),
+                puts: (shown != CALLS).then(|| title(w.puts, &plan.widths.puts)),
+                class: "flex-row",
+                height: TITLE_HEIGHT,
+            };
             let places = price_places(&chosen.rows);
-            let mut lines: Vec<AnyElement> = Vec::new();
+            let mut lines = vec![titles, header];
             // The price goes above the first strike at or past it, or under the last row when every strike is below
             // it, so it shows whether it falls between strikes, on one, or outside the chain.
             let at = chosen
@@ -464,17 +556,14 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
                 .iter()
                 .position(|r| r.strike >= s.spot)
                 .unwrap_or(chosen.rows.len());
-            for (i, row) in chosen.rows.iter().enumerate() {
-                if i == at {
-                    lines.push(
-                        spot_line((w.spot)(&price_text(Some(s.spot), locale))).into_element(),
-                    );
-                }
-                lines.push(line(row, s.spot, &plan, places, locale, convention).into_element());
-            }
-            if at == chosen.rows.len() {
-                lines.push(spot_line((w.spot)(&price_text(Some(s.spot), locale))).into_element());
-            }
+            let at = lines.len() + at;
+            lines.extend(
+                chosen
+                    .rows
+                    .iter()
+                    .map(|row| quote_line(row, s.spot, &plan, places, locale, convention)),
+            );
+            let spot = (w.spot)(&price_text(Some(s.spot), locale));
             view()
                 .app_class(cls("gap-3"))
                 .child(
@@ -485,16 +574,11 @@ pub fn OptionChain(props: OptionChainProps, _cx: Scope<NoEvent>) -> impl IntoEle
                             text(w.in_the_money).app_class(cls("text-xs text-muted-foreground")),
                         ),
                 )
-                .child(
-                    view()
-                        .child(titles)
-                        .child(
-                            view()
-                                .app_class(cls("flex-row border-b border-border pb-1.5 pt-1"))
-                                .children(header),
-                        )
-                        .children(lines),
-                )
+                .child(if plan.fit == TableFit::Scroll {
+                    split(lines, at, spot, &plan, moved)
+                } else {
+                    whole(lines, at, spot)
+                })
                 .into_element()
         })
     });
