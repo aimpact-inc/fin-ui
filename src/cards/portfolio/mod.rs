@@ -13,10 +13,11 @@ pub mod summary;
 
 use nsh_core::prelude::*;
 
-use crate::base::{Locale, PriceConvention, direction_class};
+use crate::base::{Locale, PriceConvention, broken_header, direction_class};
 use crate::cards::common::{classes, cls};
 use crate::cards::data::percent_text;
 use crate::core::format::{self, Direction, format_number};
+use crate::core::layout::TableFit;
 
 /// One color per part, in order: the five chart tokens, then the muted foreground.
 pub const PARTS: [&str; 6] = [
@@ -42,24 +43,41 @@ pub enum Side {
 
 /// A table line of cells, each `(share of the width, side, content)`, over a thin rule.
 pub fn row(cells: Vec<(f32, Side, AnyElement)>, header: bool) -> View {
+    fitted_row(cells, header, TableFit::Cut, &[])
+}
+
+/// The room between two columns of a [`fitted_row`], in points: `[one line, compact]`.
+pub(crate) const ROW_GAPS: [f32; 2] = [12.0, 8.0];
+
+/// A [`row`] whose columns are never narrower than `floors`, laid out as `fit` says.
+pub(crate) fn fitted_row(
+    cells: Vec<(f32, Side, AnyElement)>,
+    header: bool,
+    fit: TableFit,
+    floors: &[f32],
+) -> View {
     view()
-        .app_class(cls(if header {
-            "flex-row items-center gap-3 border-b border-border pb-1.5"
-        } else {
-            "flex-row items-center gap-3 border-b border-border py-2"
+        .app_class(cls(match (header, fit) {
+            (true, TableFit::Compact) => "flex-row items-end gap-2 border-b border-border pb-1.5",
+            (false, TableFit::Compact) => "flex-row items-center gap-2 border-b border-border py-2",
+            (true, _) => "flex-row items-center gap-3 border-b border-border pb-1.5",
+            (false, _) => "flex-row items-center gap-3 border-b border-border py-2",
         }))
         .children(
             cells
                 .into_iter()
-                .map(|(grow, side, content)| {
-                    view()
-                        .flex_grow(grow)
-                        .basis(px(0.0))
-                        .app_class(cls(match side {
-                            Side::Start => "items-start",
-                            Side::End => "items-end",
-                        }))
-                        .child(content)
+                .enumerate()
+                .map(|(i, (grow, side, content))| {
+                    let cell = view().flex_grow(grow).basis(px(0.0));
+                    match floors.get(i) {
+                        Some(floor) => cell.min_w(px(*floor)),
+                        None => cell,
+                    }
+                    .app_class(cls(match side {
+                        Side::Start => "items-start",
+                        Side::End => "items-end",
+                    }))
+                    .child(content)
                 })
                 .collect::<Vec<_>>(),
         )
@@ -70,6 +88,17 @@ pub fn head(label: impl Into<SharedString>) -> AnyElement {
     text(label.into())
         .number_of_lines(1)
         .app_class(cls("text-xs font-medium text-muted-foreground"))
+        .into_element()
+}
+
+/// The header of a compact table's column no narrower than `floor`, on two lines where it needs them.
+pub(crate) fn compact_head(label: &'static str, side: Side, floor: f32) -> AnyElement {
+    text(broken_header(label, floor))
+        .number_of_lines(2)
+        .app_class(cls(match side {
+            Side::Start => "text-xs font-medium text-muted-foreground",
+            Side::End => "text-right text-xs font-medium text-muted-foreground",
+        }))
         .into_element()
 }
 

@@ -8,6 +8,7 @@
 use std::fmt;
 
 pub mod bonds;
+pub mod columns;
 pub mod derivatives;
 pub mod donut;
 pub mod heatmap;
@@ -25,6 +26,7 @@ pub use bonds::{
     StackedColumn, StackedSegment, bps_band, downsample_indices, dual_axis_bounds, padded_range,
     project_right_to_left, rank_bars, stacked_bar_line_layout,
 };
+pub use columns::{ColumnFloors, TableFit, two_lines};
 pub use derivatives::{
     DrawdownInterval, MarginLevel, MarginThresholds, drawdown_interval, margin_level, period_start,
 };

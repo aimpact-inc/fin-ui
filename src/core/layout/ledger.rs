@@ -16,7 +16,7 @@ pub fn text_em(text: &str) -> f64 {
 }
 
 /// CJK and full-width forms, between which a line may break.
-fn is_wide(c: char) -> bool {
+pub(super) fn is_wide(c: char) -> bool {
     matches!(
         c as u32,
         0x1100..=0x115F
