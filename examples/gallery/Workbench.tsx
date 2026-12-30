@@ -3,10 +3,12 @@ import { Button } from "nsh/base";
 import {
   applyKLineCommand, applyKLineDrawingCommand, applyKLineViewCommand, KLine, KLineToolbar, KLineTradeTape,
   KLineWatchlist, OrderBook, renderKLineSvg, restoreKLineSettings,
-  type KLineDrawing, type KLineDrawingKind, type KLineMarker, type KLineSettings, type KLineTrade,
+  type KLineChartType, type KLineDrawing, type KLineDrawingKind, type KLineMarker, type KLinePriceScale, type KLineSettings,
+  type KLineTrade,
   type KLineWatchItem, type OrderBookSnapshot,
 } from "fin-ui";
 import { FIXTURES } from "./fixtures";
+import { downClass, locale, t, upClass } from "./language";
 import "./palette";
 
 const { subject, currency, bars: BARS } = FIXTURES["w04"]!.snapshot;
@@ -17,9 +19,9 @@ type Bar = { date: string; open: number; high: number; low: number; close: numbe
  * a slow wave so their lines differ.
  */
 const SYMBOLS: { symbol: string; name: string; scale: number; bend: number }[] = [
-  { symbol: subject.code, name: subject.name, scale: 1, bend: 0 },
-  { symbol: "HBPT", name: "Harbour Port Group", scale: 0.62, bend: 0.06 },
-  { symbol: "LHTX", name: "Lighthouse Telecom", scale: 1.8, bend: -0.05 },
+  { symbol: subject.code, name: t(subject.name, "港湾灯塔控股"), scale: 1, bend: 0 },
+  { symbol: "HBPT", name: t("Harbour Port Group", "港湾港口集团"), scale: 0.62, bend: 0.06 },
+  { symbol: "LHTX", name: t("Lighthouse Telecom", "灯塔电讯"), scale: 1.8, bend: -0.05 },
 ];
 const round = (v: number) => Math.round(v * 100) / 100;
 const BARS_BY: Record<string, Bar[]> = Object.fromEntries(SYMBOLS.map(({ symbol, scale, bend }) => [
@@ -80,12 +82,18 @@ const SAVED = JSON.stringify({
 
 /** A dividend, and a risk note the way an exchange's trading halt would come in. */
 const MARKERS: KLineMarker[] = [
-  { date: "2026-09-21", event: "dividend", label: "Div 0.85" },
-  { date: "2026-10-20", risk: true, label: "Halt" },
+  { date: "2026-09-21", event: "dividend", label: t("Div 0.85", "派息 0.85") },
+  { date: "2026-10-20", risk: true, label: t("Halt", "停牌") },
 ];
 
 /** The bars before this date are adjusted for the split on it. */
 const ADJUSTED_TO = "2026-10-13";
+
+/** The chart type and the scale as the status line names them: the settings' own values in English. */
+const TYPE_ZH: Record<KLineChartType, string> = {
+  candle: "蜡烛图", hollowCandle: "空心蜡烛", ohlc: "美国线", line: "折线", area: "面积图", heikinAshi: "平均K线",
+};
+const SCALE_ZH: Record<KLinePriceScale, string> = { linear: "普通坐标", log: "对数坐标", percent: "百分比坐标" };
 
 mount(() => {
   const restored = restoreKLineSettings(JSON.parse(SAVED), PERIODS);
@@ -119,6 +127,15 @@ mount(() => {
   // The volume by price of the bars on screen.
   const byPrice = signal(false);
 
+  const typeName = () => {
+    const type = settings().chartType ?? "candle";
+    return t(type, TYPE_ZH[type]);
+  };
+  const scaleName = () => {
+    const scale = settings().priceScale ?? "linear";
+    return t(scale, SCALE_ZH[scale]);
+  };
+
   const rows = () => {
     const period = settings().period ?? PERIODS[0]!;
     const bars = BARS_BY[symbol()]!;
@@ -133,10 +150,10 @@ mount(() => {
     keep({ ...scaled.settings, indicators: studies.ok ? studies.indicators : scaled.settings.indicators });
     const last = rows()[rows().length - 1]!;
     const drawn = applyKLineDrawingCommand(
-      drawings(), { op: "add", kind: "horizontalLine", points: [{ price: last.close }], text: "Last close" }, rows(),
+      drawings(), { op: "add", kind: "horizontalLine", points: [{ price: last.close }], text: t("Last close", "最新收盘") }, rows(),
     );
     setDrawings(drawn.drawings);
-    agentSaid.set(`agent: area · log · BOLL · ${drawn.id ?? "no line"}`);
+    agentSaid.set(t(`agent: area · log · BOLL · ${drawn.id ?? "no line"}`, `助手：面积图 · 对数坐标 · BOLL · ${drawn.id ?? "未画线"}`));
   };
 
   // The first chart is the workbench's; the others show the other symbols, then the first symbol as a line, all
@@ -156,6 +173,7 @@ mount(() => {
       {layout() > 1 && <Text class="px-2 pt-1 text-xs text-muted-foreground">{symbolOf(i)}</Text>}
       <KLine
         class="flex-1"
+        locale={locale}
         data={rowsOf(i)}
         chartType={i === 3 ? "line" : settings().chartType}
         priceScale={i === 0 && comparing() ? "percent" : settings().priceScale}
@@ -170,9 +188,9 @@ mount(() => {
         volumeProfileClass="fill-chart-3 text-chart-3"
         markers={i === 0 ? MARKERS : []}
         adjustmentCutoff={i === 0 ? ADJUSTED_TO : undefined}
-        accessibilityLabel={i === 0 ? "Workbench chart" : `Chart ${i + 1}`}
-        upClass="fill-price-up stroke-price-up"
-        downClass="fill-price-down stroke-price-down"
+        accessibilityLabel={i === 0 ? t("Workbench chart", "工作台图表") : t(`Chart ${i + 1}`, `图表 ${i + 1}`)}
+        upClass={upClass}
+        downClass={downClass}
         flatClass="fill-muted-foreground stroke-muted-foreground"
         lineClass="fill-chart-1 stroke-chart-1"
         drawings={i === 0 ? drawings() : []}
@@ -216,9 +234,10 @@ mount(() => {
   // What an app's Screenshot does: picture what the reader sees, then save or share the SVG.
   const screenshot = () => {
     const svg = renderKLineSvg(
-      rows(), settings(), drawings(), { from: range()?.from, to: range()?.to, height: 420 }, { locale: "en", width: 900 },
+      rows(), settings(), drawings(), { from: range()?.from, to: range()?.to, height: 420 }, { locale, width: 900 },
     );
-    shot.set(`screenshot ${range()?.from ?? "?"} to ${range()?.to ?? "?"}, ${Math.round(svg.length / 1024)} KB`);
+    const [from, to, size] = [range()?.from ?? "?", range()?.to ?? "?", Math.round(svg.length / 1024)];
+    shot.set(t(`screenshot ${from} to ${to}, ${size} KB`, `截图 ${from} 至 ${to}，${size} KB`));
   };
 
   return (
@@ -230,17 +249,18 @@ mount(() => {
         <Text class="text-sm font-semibold text-foreground">{symbol()} · {currency}</Text>
         <View class="flex-row">
           <Button class="rounded-md px-2 py-1" onPress={() => byPrice.set(!byPrice())}>
-            <Text class="text-xs text-muted-foreground">{byPrice() ? "Hide volume by price" : "Volume by price"}</Text>
+            <Text class="text-xs text-muted-foreground">{byPrice() ? t("Hide volume by price", "隐藏价位成交量") : t("Volume by price", "价位成交量")}</Text>
           </Button>
           <Button class="rounded-md px-2 py-1" onPress={() => comparing.set(!comparing())}>
-            <Text class="text-xs text-muted-foreground">{comparing() ? "Stop comparing" : "Compare"}</Text>
+            <Text class="text-xs text-muted-foreground">{comparing() ? t("Stop comparing", "取消对比") : t("Compare", "对比")}</Text>
           </Button>
           <Button class="rounded-md px-2 py-1" onPress={agentTurn}>
-            <Text class="text-xs text-muted-foreground">Ask agent</Text>
+            <Text class="text-xs text-muted-foreground">{t("Ask agent", "问助手")}</Text>
           </Button>
         </View>
       </View>}
       <KLineToolbar
+        locale={locale}
         periods={PERIODS}
         settings={settings()}
         drawingTool={tool() ?? undefined}
@@ -260,28 +280,32 @@ mount(() => {
       />
       {!fullscreen() && <Text class="px-3 pb-1 text-xs text-muted-foreground">
         {[
-          `${settings().period ?? PERIODS[0]} · ${settings().chartType} · ${settings().priceScale}`,
+          `${settings().period ?? PERIODS[0]} · ${typeName()} · ${scaleName()}`,
           `${(settings().indicators ?? []).map((s) => s.name).join(" ")}`,
-          `${drawings().length} drawings`,
-          dropped() ? `restored without ${dropped()}` : "",
+          t(`${drawings().length} drawings`, `${drawings().length} 条画线`),
+          dropped() ? t(`restored without ${dropped()}`, `恢复时忽略 ${dropped()}`) : "",
           agentSaid(),
           shot(),
-          layout() > 1 ? `${layout()} charts` : "",
-          linkedCross()?.date ? `crosshair ${linkedCross()!.date} on chart ${linkedCross()!.chart + 1}` : "",
+          layout() > 1 ? t(`${layout()} charts`, `${layout()} 图`) : "",
+          linkedCross()?.date ? t(
+            `crosshair ${linkedCross()!.date} on chart ${linkedCross()!.chart + 1}`,
+            `十字线 ${linkedCross()!.date}，图表 ${linkedCross()!.chart + 1}`,
+          ) : "",
         ].filter(Boolean).join(" · ")}
       </Text>}
       <View class="flex-1 flex-row">
         {wide() && !fullscreen() && <KLineWatchlist
           class="w-48 border-r border-border"
+          locale={locale}
           items={WATCH}
           selected={symbol()}
-          accessibilityLabel="Watchlist"
+          accessibilityLabel={t("Watchlist", "自选")}
           onSelect={(e) => symbol.set(e.symbol)}
         />}
         {grid()}
         {wide() && !fullscreen() && <View class="w-56 gap-3 border-l border-border p-2">
-          <OrderBook snapshot={book(symbol())} levels={5} accessibilityLabel="Order book" />
-          <KLineTradeTape class="flex-1" trades={trades(symbol())} rows={12} accessibilityLabel="Trades" />
+          <OrderBook snapshot={book(symbol())} levels={5} locale={locale} accessibilityLabel={t("Order book", "盘口")} />
+          <KLineTradeTape class="flex-1" trades={trades(symbol())} rows={12} locale={locale} accessibilityLabel={t("Trades", "逐笔成交")} />
         </View>}
       </View>
     </View>

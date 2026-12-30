@@ -20,7 +20,7 @@ import { DepthChart } from "fin-ui";
 import type { ChipDistributionSnapshot, KLineMarker } from "fin-ui";
 import { ChipDistribution, OrderBook, countText } from "fin-ui";
 import { FIXTURES } from "./fixtures";
-import { locale, t } from "./language";
+import { downClass, locale, t, upClass } from "./language";
 import { PalettePicker } from "./palette";
 import { BTC_FUNDING, CROSS_VENUE_FUNDING } from "./funding-fixtures";
 
@@ -425,8 +425,8 @@ function App() {
           <KLine
             data={trend.snapshot.bars}
             class="h-80"
-            upClass="fill-price-down stroke-price-down"
-            downClass="fill-price-up stroke-price-up"
+            upClass={upClass}
+            downClass={downClass}
             flatClass="fill-muted-foreground stroke-muted-foreground"
             seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
             gridClass="stroke-border"
@@ -445,8 +445,8 @@ function App() {
             session="continuous"
             panes={PERP_PANES}
             class="h-96"
-            upClass="fill-price-down stroke-price-down"
-            downClass="fill-price-up stroke-price-up"
+            upClass={upClass}
+            downClass={downClass}
             flatClass="fill-muted-foreground stroke-muted-foreground"
             seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
             gridClass="stroke-border"
@@ -501,8 +501,8 @@ function App() {
             liquidations={PERP_LIQUIDATIONS}
             liquidationClass="fill-warning text-warning"
             class="h-80"
-            upClass="fill-price-down stroke-price-down"
-            downClass="fill-price-up stroke-price-up"
+            upClass={upClass}
+            downClass={downClass}
             flatClass="fill-muted-foreground stroke-muted-foreground"
             seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
             gridClass="stroke-border"
@@ -523,8 +523,8 @@ function App() {
             markers={TREND_MARKERS}
             markerClass="fill-chart-3 text-chart-3"
             class="h-80"
-            upClass="fill-price-down stroke-price-down"
-            downClass="fill-price-up stroke-price-up"
+            upClass={upClass}
+            downClass={downClass}
             flatClass="fill-muted-foreground stroke-muted-foreground"
             seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
             gridClass="stroke-border"
@@ -540,8 +540,8 @@ function App() {
             markers={UNLOCK_MARKERS}
             markerClass="fill-chart-4 text-chart-4"
             class="h-80"
-            upClass="fill-price-down stroke-price-down"
-            downClass="fill-price-up stroke-price-up"
+            upClass={upClass}
+            downClass={downClass}
             flatClass="fill-muted-foreground stroke-muted-foreground"
             seriesClasses={["stroke-chart-1", "stroke-chart-3", "stroke-chart-4", "stroke-chart-5"]}
             gridClass="stroke-border"
