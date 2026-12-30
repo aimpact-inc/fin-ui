@@ -56,14 +56,25 @@ pub(crate) fn broken_label(label: &str, width: f32) -> SharedString {
 /// How far columns fade out at an edge of their pane where more of them lie beyond.
 const EDGE_FADE: f32 = 16.0;
 
-/// The pane that scrolls `columns`, wider than itself, sideways from `start` points in. `moved` keeps how far the user
-/// left it from there, so that it stands where it was when the table is made again, such as for a new price.
-pub(crate) fn columns_pane(columns: View, start: f32, moved: Signal<f32>) -> impl IntoElement {
+/// The pane, `pane` points wide, that scrolls `lines` of columns `width` points wide sideways, from its end where
+/// `from_end`. `moved` keeps how far the user left it from there, so that it stands where it was when the table is made
+/// again, such as for a new price.
+pub(crate) fn columns_pane(
+    lines: Vec<View>,
+    width: f32,
+    pane: f32,
+    from_end: bool,
+    moved: Signal<f32>,
+) -> impl IntoElement {
+    let end = (width - pane).max(0.0);
+    let start = if from_end { end } else { 0.0 };
+    // The pane may have been narrower when the user left it, and not every platform keeps an offset within the content.
+    let offset = (start + moved.get_untracked()).clamp(0.0, end);
     scroll()
         .horizontal()
         .flex_1()
         .fading_edge_length(|| FadingEdge::both(px(EDGE_FADE)))
-        .content_offset(point(px(start + moved.get_untracked()), px(0.0)))
+        .content_offset(point(px(offset), px(0.0)))
         .on_scroll_end(move |offset: &Point<Points>| moved.set(offset.x.0 - start))
-        .child(columns)
+        .child(view().w(px(width)).children(lines))
 }

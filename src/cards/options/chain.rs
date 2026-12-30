@@ -369,12 +369,10 @@ fn split(lines: Vec<Line>, at: usize, spot: String, plan: &Plan, moved: [Signal<
     let side = |mut rows: Vec<View>, floors: &[f32], from_end: bool, moved| {
         let title = rows.remove(0);
         let width = floors.iter().sum::<f32>().max(plan.pane);
-        let start = if from_end { width - plan.pane } else { 0.0 };
-        view().flex_1().child(title).child(columns_pane(
-            view().w(px(width)).children(rows),
-            start,
-            moved,
-        ))
+        view()
+            .flex_1()
+            .child(title)
+            .child(columns_pane(rows, width, plan.pane, from_end, moved))
     };
     view()
         .relative()

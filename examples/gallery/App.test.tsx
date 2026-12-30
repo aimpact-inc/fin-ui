@@ -167,9 +167,9 @@ test("a narrow card cuts no figure of the warrant table or the option chain", as
 
 test("on a phone the warrant table and the option chain scroll beside the codes and the strikes", async () => {
   // Of one row each: the figures left to right, one list for each part that scrolls.
-  for (const [entry, fixed, sides] of [
-    ["./Warrants.tsx", "45678", [["45678", "27-06-29", "17.8 倍", "0.236", "+31.1%"]]],
-    ["./Options.tsx", "行权价", [["1.27万", "0.40", "+26.91%", "9.01"], ["19.38", "−5.49%", "−0.60", "6,766"]]],
+  for (const [entry, fixed, other, sides] of [
+    ["./Warrants.tsx", "45678", "牛证 2", [["45678", "27-06-29", "17.8 倍", "0.236", "+31.1%"]]],
+    ["./Options.tsx", "行权价", "只看认沽", [["1.27万", "0.40", "+26.91%", "9.01"], ["19.38", "−5.49%", "−0.60", "6,766"]]],
   ] as const) {
     const app = await open(entry, { width: 375, height: 900 });
     const at = (figure: string) => app.layout(`text:${figure}`)!;
@@ -188,6 +188,9 @@ test("on a phone the warrant table and the option chain scroll beside the codes 
     await app.scroll(`text:${last}`, 1000);
     expect(at(last).clipped).toBe(false);
     expect(at(fixed)).toEqual(still);
+    // It stays in when another filter or side makes the table again.
+    await app.press(other);
+    expect(at(last).clipped).toBe(false);
   }
 });
 

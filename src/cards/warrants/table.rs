@@ -357,19 +357,22 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
             let (codes, figures): (Vec<_>, Vec<_>) = std::iter::once(header).chain(lines).unzip();
             let table = if fit == TableFit::Scroll {
                 let gap = ROW_GAPS[1];
+                let codes_width = fixed_width(&s.rows, floors[0]) + gap;
                 let columns = &floors[1..];
-                let width = columns.iter().sum::<f32>() + gap * (columns.len() - 1) as f32;
+                let content = columns.iter().sum::<f32>() + gap * (columns.len() - 1) as f32;
                 view()
                     .flex_row()
                     .child(
                         view()
-                            .w(px(fixed_width(&s.rows, floors[0]) + gap))
+                            .w(px(codes_width))
                             .flex_shrink_0()
                             .children(codes.into_iter().flatten().collect::<Vec<_>>()),
                     )
                     .child(columns_pane(
-                        view().w(px(width)).children(figures),
-                        0.0,
+                        figures,
+                        content,
+                        width.get_untracked() - codes_width,
+                        false,
                         moved,
                     ))
             } else {
