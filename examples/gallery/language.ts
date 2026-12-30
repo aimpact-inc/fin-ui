@@ -8,3 +8,8 @@ const asked = UrlScheme.url()?.match(/[?&]lang=(en|zh)(?![\w-])/)?.[1];
 export const lang: "en" | "zh" = (asked ?? deviceLocale()).startsWith("zh") ? "zh" : "en";
 export const locale: Locale = lang === "en" ? "en" : "zh-Hans";
 export const t = (en: string, zh: string) => (lang === "en" ? en : zh);
+
+/** A rise and a fall on a chart, in the colors the cards take from the locale: red up in simplified Chinese. */
+export const [upClass, downClass] = lang === "en"
+  ? ["fill-price-up stroke-price-up", "fill-price-down stroke-price-down"]
+  : ["fill-price-down stroke-price-down", "fill-price-up stroke-price-up"];
