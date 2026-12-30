@@ -2,60 +2,87 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Finance components for [Native Shell (NSH)](https://github.com/huacnlee) apps, drawn and driven in Rust on desktop and mobile. fin-ui covers four kinds of finance work:
+Finance components for [Native Shell (NSH)](https://github.com/longbridge/nsh) apps, drawn and driven in Rust on desktop and mobile. fin-ui covers four kinds of finance work:
 
 - **Research**: K-line charts, financial statements, valuation bands, figures formatted the way analysts read them.
 - **Asset management**: allocation, holdings, performance, drawdown and attribution.
-- **Quant**: return statistics, risk metrics, factor exposures, correlation and distribution views.
+- **Quant**: backtest reports, return statistics, risk metrics, factor exposures, correlation and distribution views.
 - **Fixed income**: bond quotes, dealer books, credit heatmaps, maturity walls, yield curves, credit events and a price/YTM calculator built on pure-Rust `core::bonds` math.
 
 `src/core` is plain Rust with no NSH dependency, so every computation is tested with `cargo test`. `base`, `charts` and `cards` are the NSH components built on it.
 
 Component docs with previews are on the [fin-ui page of AiphaBee](https://aiphabee.com/developer/fin-ui), the Hong Kong stock research tool that maintains this library.
 
-## Screenshots
+## Gallery
 
-Light theme, captured from the gallery components with English fixture data.
+The [online gallery](https://aimpact-inc.github.io/nsh-gallery/#fin) runs the components themselves in your browser, compiled to WebAssembly from this
+repository's `main`. The button in its header switches between English and Chinese, and the pages follow your
+system's light or dark theme. The figures are sample data.
 
-### Research
+| Page | What it shows | Source |
+| --- | --- | --- |
+| [Workbench](https://aimpact-inc.github.io/nsh-gallery/#fin/workbench) | K-line chart with indicators, drawings, comparison, watchlist, order book and trades | [`Workbench.tsx`](examples/gallery/Workbench.tsx) |
+| [Research](https://aimpact-inc.github.io/nsh-gallery/#fin/research) | Quote header, intraday chart, valuation band, peers, money flow, dividends and news | [`Research.tsx`](examples/gallery/Research.tsx) |
+| [Portfolio](https://aimpact-inc.github.io/nsh-gallery/#fin/portfolio) | Allocation, holdings, performance, contribution, rebalancing, risk and yield curves | [`Portfolio.tsx`](examples/gallery/Portfolio.tsx) |
+| [Backtest](https://aimpact-inc.github.io/nsh-gallery/#fin/backtest) | A strategy's headline figures, equity, drawdown and closed trades | [`Backtest.tsx`](examples/gallery/Backtest.tsx) |
+| [Options](https://aimpact-inc.github.io/nsh-gallery/#fin/options) | Option chain, Greeks, volatility smile, open interest, gamma exposure and strategy payoff | [`Options.tsx`](examples/gallery/Options.tsx) |
+| [Warrants](https://aimpact-inc.github.io/nsh-gallery/#fin/warrants) | Warrant and CBBC quotes, ranking, payoff, call levels and issuer volatility | [`Warrants.tsx`](examples/gallery/Warrants.tsx) |
+| [Bonds](https://aimpact-inc.github.io/nsh-gallery/#fin/bonds) | Bond quotes, dealer books, price/YTM calculator, curves, credit heatmaps and new issues | [`Bonds.tsx`](examples/gallery/Bonds.tsx) |
+| [Calendar](https://aimpact-inc.github.io/nsh-gallery/#fin/calendar) | Data releases, rate decisions and speeches by day | [`Calendar.tsx`](examples/gallery/Calendar.tsx) |
+| [Tables](https://aimpact-inc.github.io/nsh-gallery/#fin/ledger) | Written tables and headline figures with no card around them | [`Ledger.tsx`](examples/gallery/Ledger.tsx) |
+| [More components](https://aimpact-inc.github.io/nsh-gallery/#fin/all) | The finance catalog's charts and cards, crypto, radar, Sankey and the chart palettes | [`App.tsx`](examples/gallery/App.tsx) |
+
+To run it as a native app, clone this repository and install the `nsh` CLI 0.12:
+
+```sh
+nsh run examples/gallery                 # More components, with the palette picker
+nsh run examples/gallery/Workbench.tsx   # any other page by its file
+```
+
+`KLine.tsx` (a full-window chart with made-up ticks) and `WebSourced.tsx` (figures read on web pages) run only this way.
+The pages are in Chinese on a device set to Chinese and in English on any other. The app theme the components expect,
+shadcn token names plus `price-up` / `price-down`, is in [`nsh.json`](examples/gallery/nsh.json).
+
+### [Research](https://aimpact-inc.github.io/nsh-gallery/#fin/research)
 
 Quote header, intraday chart, net income bridge and P/E band for a single stock.
 
 ![Research: quote header, intraday price and volume, net income waterfall and P/E valuation band](docs/screenshots/research.en.png)
 
-### Asset management
+### [Asset management](https://aimpact-inc.github.io/nsh-gallery/#fin/portfolio)
 
 Portfolio summary, performance against a benchmark, allocation against target and a risk check.
 
 ![Asset management: portfolio summary, performance chart, allocation donut with targets and risk metrics](docs/screenshots/portfolio.en.png)
 
-### Crypto market
-
-Spot and perpetual quotes, funding rate history and cross-venue funding, and order book depth with liquidation bands.
-
-![Crypto market: BTC and PEPE quotes, funding rate bars, funding heat map across venues and depth chart](docs/screenshots/crypto-market.en.png)
-
-### Crypto trading
-
-Open positions, account margin, trading signals, account performance with drawdown, long/short bias and token supply.
-
-![Crypto trading: positions table, margin usage, signal list, account value chart, long/short gauge and ARB supply](docs/screenshots/crypto-trading.en.png)
-
-### Options
+### [Options](https://aimpact-inc.github.io/nsh-gallery/#fin/options)
 
 T-shaped option chain around spot, Greeks and the volatility smile by expiry.
 
 ![Options: option chain with calls and puts around spot, Greeks table and volatility smile](docs/screenshots/options.en.png)
 
-### Warrants and CBBCs
+### [Warrants and CBBCs](https://aimpact-inc.github.io/nsh-gallery/#fin/warrants)
 
 Warrant quote with gearing and break-even, a ranked warrant list, payoff scenarios and where CBBC call levels sit.
 
 ![Warrants and CBBCs: warrant quote card, ranked warrant table, payoff chart and CBBC call level ladder](docs/screenshots/warrants.en.png)
 
+### [Crypto market](https://aimpact-inc.github.io/nsh-gallery/#fin/all)
+
+Spot and perpetual quotes, funding rate history and cross-venue funding, and order book depth with liquidation bands.
+
+![Crypto market: BTC and PEPE quotes, funding rate bars, funding heat map across venues and depth chart](docs/screenshots/crypto-market.en.png)
+
+### [Crypto trading](https://aimpact-inc.github.io/nsh-gallery/#fin/all)
+
+Open positions, account margin, trading signals, account performance with drawdown, long/short bias and token supply.
+
+![Crypto trading: positions table, margin usage, signal list, account value chart, long/short gauge and ARB supply](docs/screenshots/crypto-trading.en.png)
+
 ## Status
 
-The crate is on crates.io. The API may still change before 1.0.
+fin-ui 0.12 is on crates.io and needs NSH 0.12; apps on NSH 0.11 stay on fin-ui 0.11. The API may still change before
+1.0; the [releases](https://github.com/aimpact-inc/fin-ui/releases) list what breaks.
 
 ## Use
 
@@ -178,6 +205,13 @@ preset at runtime. Keep the price direction and narrative colors in a separate t
 pass it to `setTheme(designTheme("soft", domainTokens, brand))`. To restore the app
 manifest use `setTheme(null)`. The catalog stays registered across these changes.
 
+## Component notes
+
+`RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
+exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
+the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
+chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
+
 `GammaExposure` reads an option chain's gamma exposure: how much the delta of its open contracts, in currency, changes
 when the underlying moves 1%, by strike and expiry on a heatmap. It takes the snapshot `OptionChain` takes, with the
 contract's `multiplier` and optional `ratePercent` and `dividendYieldPercent`, and works out the gammas from the implied
@@ -186,11 +220,6 @@ at which the net changes sign. Calls count as positive and puts as negative, the
 calls and are short the puts; open interest does not say who holds what. A cell whose quote lacks an implied volatility,
 an open interest or time to expiry is blank and out of every figure, and a line under the grid counts them. The grid
 shows the 15 strikes nearest the spot; the figures count them all.
-
-`RadarChart` puts several measures of one or more subjects on spokes around a center, such as a portfolio's factor
-exposures against its benchmark: `axes` lists the spokes (at least three, each with an optional `max` at the outer ring,
-the largest value on that spoke by default) and `series` gives each subject's values in axis order. Series take the
-chart colors in turn; screen readers hear each series with its values unless the chart has an `accessibilityLabel`.
 
 `BacktestReport` reads a strategy's backtest top to bottom: headline figures, the account's equity against its starting
 capital over its drawdown, and the closed trades, newest first, ten to a page. The app's engine gives the daily equity
@@ -246,19 +275,10 @@ const colors = chartPalette("starlight");
 setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
 ```
 
-## Gallery
+## K-line chart
 
-See it running in the browser: [online gallery](https://aimpact-inc.github.io/nsh-gallery/#fin).
-
-`examples/gallery` is a small NSH app that shows every component in the app theme the components expect (shadcn token
-names plus `price-up` / `price-down`), with a picker for the chart palettes. Run it with `nsh run examples/gallery`.
-Its pages are in Chinese on a device set to Chinese and in English on any other; in the browser, `?lang=en` or
-`?lang=zh` in the address chooses.
-
-Run `nsh run examples/gallery/Bonds.tsx` for the fixed-income and bonds gallery (bond cards, dual-axis price/yield and
-curve charts, credit spread matrices, interactive calculator and frozen-column quote table).
-
-Run `nsh run examples/gallery/Backtest.tsx` for the backtest report.
+`KLine` is the chart, `KLineToolbar` its toolbar, and the [Workbench](https://aimpact-inc.github.io/nsh-gallery/#fin/workbench) puts them together with a
+watchlist, an order book, trades and an agent.
 
 Run `nsh run examples/gallery/KLine.tsx` for a full-window chart. On iOS and Android, `KLine` shows
 crosshair, zoom and reset controls below the plot or beside it in a wide landscape layout. The controls

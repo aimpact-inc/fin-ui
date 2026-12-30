@@ -2,60 +2,82 @@
 
 [English](README.md) | 简体中文
 
-面向 [Native Shell (NSH)](https://github.com/huacnlee) 应用的金融组件，在桌面和移动端由 Rust 绘制和驱动。fin-ui 覆盖四类金融工作：
+面向 [Native Shell (NSH)](https://github.com/longbridge/nsh) 应用的金融组件，在桌面和移动端由 Rust 绘制和驱动。fin-ui 覆盖四类金融工作：
 
 - **投研**：K 线图、财务报表、估值带，数字按分析师的阅读习惯格式化。
 - **资产管理**：资产配置、持仓、收益、回撤和归因。
-- **量化**：收益统计、风险指标、因子暴露、相关性和分布视图。
+- **量化**：回测报告、收益统计、风险指标、因子暴露、相关性和分布视图。
 - **固定收益**：债券行情、报价簿、信用利差热力图、到期分布、收益率曲线、信用事件，以及基于纯 Rust `core::bonds` 计算的价格/收益率计算器。
 
 `src/core` 是不依赖 NSH 的纯 Rust，所有计算都用 `cargo test` 测试。`base`、`charts` 和 `cards` 是建在它之上的 NSH 组件。
 
 组件文档和预览见 [AiphaBee 的 fin-ui 页](https://aiphabee.com/zh-cn/developer/fin-ui)。AiphaBee 是港股研究工具，由它维护这个库。
 
-## 截图
+## Gallery
 
-浅色主题，用中文 fixture 数据从 gallery 组件截取。
+[在线 Gallery](https://aimpact-inc.github.io/nsh-gallery/#fin) 在浏览器里运行的就是组件本身，由本仓库的 `main` 编译成 WebAssembly。页头的按钮切换中文和英文，页面跟随系统的浅色或深色主题。数字都是示例数据。
 
-### 投研
+| 页面 | 内容 | 源码 |
+| --- | --- | --- |
+| [K 线工作台](https://aimpact-inc.github.io/nsh-gallery/#fin/workbench) | K 线图，带指标、画线、对比、自选、盘口和逐笔成交 | [`Workbench.tsx`](examples/gallery/Workbench.tsx) |
+| [投研](https://aimpact-inc.github.io/nsh-gallery/#fin/research) | 行情头、分时图、估值带、同行对比、资金流向、分红和新闻 | [`Research.tsx`](examples/gallery/Research.tsx) |
+| [资产管理](https://aimpact-inc.github.io/nsh-gallery/#fin/portfolio) | 资产配置、持仓、收益、贡献、再平衡、风险和收益率曲线 | [`Portfolio.tsx`](examples/gallery/Portfolio.tsx) |
+| [回测](https://aimpact-inc.github.io/nsh-gallery/#fin/backtest) | 策略的核心指标、权益、回撤和平仓交易 | [`Backtest.tsx`](examples/gallery/Backtest.tsx) |
+| [期权](https://aimpact-inc.github.io/nsh-gallery/#fin/options) | 期权链、希腊值、波动率微笑、持仓量、Gamma 敞口和策略盈亏 | [`Options.tsx`](examples/gallery/Options.tsx) |
+| [窝轮牛熊证](https://aimpact-inc.github.io/nsh-gallery/#fin/warrants) | 窝轮和牛熊证的行情、排序、回报、收回价分布和发行商波动率 | [`Warrants.tsx`](examples/gallery/Warrants.tsx) |
+| [债券](https://aimpact-inc.github.io/nsh-gallery/#fin/bonds) | 债券行情、报价簿、价格/收益率计算器、曲线、信用热力图和新债 | [`Bonds.tsx`](examples/gallery/Bonds.tsx) |
+| [财经日历](https://aimpact-inc.github.io/nsh-gallery/#fin/calendar) | 按天列出的数据公布、利率决议和讲话 | [`Calendar.tsx`](examples/gallery/Calendar.tsx) |
+| [表格](https://aimpact-inc.github.io/nsh-gallery/#fin/ledger) | 不带卡片的文字表格和重点数字 | [`Ledger.tsx`](examples/gallery/Ledger.tsx) |
+| [更多组件](https://aimpact-inc.github.io/nsh-gallery/#fin/all) | 金融 catalog 的图表和卡片、加密货币、雷达图、桑基图和图表配色 | [`App.tsx`](examples/gallery/App.tsx) |
+
+要作为原生应用运行，克隆本仓库并安装 `nsh` CLI 0.12：
+
+```sh
+nsh run examples/gallery                 # 更多组件，可切换图表配色
+nsh run examples/gallery/Workbench.tsx   # 其他页面用文件名指定
+```
+
+`KLine.tsx`（全屏 K 线图，带模拟行情）和 `WebSourced.tsx`（网页来源的数字）只能这样运行。设备语言是中文时页面显示中文，其他语言显示英文。组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）在 [`nsh.json`](examples/gallery/nsh.json) 里。
+
+### [投研](https://aimpact-inc.github.io/nsh-gallery/#fin/research)
 
 单只股票的行情头、分时图、净利润变动拆解和市盈率估值带。
 
 ![投研：行情头、分时价格与成交量、净利润瀑布图和市盈率估值带](docs/screenshots/research.zh-CN.png)
 
-### 资产管理
+### [资产管理](https://aimpact-inc.github.io/nsh-gallery/#fin/portfolio)
 
 组合概览、相对基准的收益走势、相对目标的资产配置和风险体检。
 
 ![资产管理：组合概览、收益走势图、带目标的资产配置环形图和风险指标](docs/screenshots/portfolio.zh-CN.png)
 
-### 加密行情
-
-现货和永续合约报价、资金费率历史和跨交易所资金费率，以及带强平区间的订单簿深度。
-
-![加密行情：BTC 和 PEPE 报价、资金费率柱状图、跨交易所资金费率热力图和深度图](docs/screenshots/crypto-market.zh-CN.png)
-
-### 加密交易
-
-持仓、账户保证金、交易信号、带回撤的账户表现、多空倾向和代币供应。
-
-![加密交易：持仓表、保证金使用率、信号列表、账户价值曲线、多空仪表和 ARB 供应](docs/screenshots/crypto-trading.zh-CN.png)
-
-### 期权
+### [期权](https://aimpact-inc.github.io/nsh-gallery/#fin/options)
 
 围绕现价的 T 型期权链、希腊值和按到期日的波动率微笑。
 
 ![期权：围绕现价的认购认沽期权链、希腊值表和波动率微笑](docs/screenshots/options.zh-CN.png)
 
-### 窝轮与牛熊证
+### [窝轮与牛熊证](https://aimpact-inc.github.io/nsh-gallery/#fin/warrants)
 
 带杠杆和打和点的窝轮行情、窝轮排序列表、回报情景和牛熊证收回价分布。
 
 ![窝轮与牛熊证：窝轮行情卡、窝轮排序表、回报图和牛熊证收回价阶梯](docs/screenshots/warrants.zh-CN.png)
 
+### [加密行情](https://aimpact-inc.github.io/nsh-gallery/#fin/all)
+
+现货和永续合约报价、资金费率历史和跨交易所资金费率，以及带强平区间的订单簿深度。
+
+![加密行情：BTC 和 PEPE 报价、资金费率柱状图、跨交易所资金费率热力图和深度图](docs/screenshots/crypto-market.zh-CN.png)
+
+### [加密交易](https://aimpact-inc.github.io/nsh-gallery/#fin/all)
+
+持仓、账户保证金、交易信号、带回撤的账户表现、多空倾向和代币供应。
+
+![加密交易：持仓表、保证金使用率、信号列表、账户价值曲线、多空仪表和 ARB 供应](docs/screenshots/crypto-trading.zh-CN.png)
+
 ## 状态
 
-crate 发布在 crates.io。1.0 之前 API 仍可能变化。
+fin-ui 0.12 发布在 crates.io，需要 NSH 0.12；NSH 0.11 的应用继续用 fin-ui 0.11。1.0 之前 API 仍可能变化，不兼容的改动见 [Releases](https://github.com/aimpact-inc/fin-ui/releases)。
 
 ## 使用
 
@@ -119,14 +141,6 @@ surface 的 `renderFallback`。事件链接经 `openLink` 打开，只限 `allow
 
 Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui-spec`，见下文。
 
-`GammaExposure` 显示期权链的 Gamma 敞口：标的每涨跌 1%，未平仓合约的 Delta（按金额计）变化多少，按行权价和到期日排成热力图。它用和 `OptionChain` 相同的 snapshot，另外给出合约乘数 `multiplier`，可选 `ratePercent` 和 `dividendYieldPercent`，Gamma 由隐含波动率算出。网格上方是净敞口、认购与认沽敞口最大的行权价（认购墙、认沽墙），以及净敞口变号的价格。认购计正、认沽计负，这是“做市商持有认购、卖出认沽”的通行假设，持仓量本身并不说明谁持有哪一边。报价缺少隐含波动率、持仓量或剩余时间的格子留空，也不计入任何数字，网格下方会写明有几格。网格只显示离现价最近的 15 个行权价，各项数字则计入全部。
-
-`RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
-
-`BacktestReport` 从上到下展示一次策略回测：核心指标、账户权益（对照初始资金）及其回撤，以及平仓交易（新的在前，每页十笔）。每日权益和交易由应用的回测引擎给出，其余由 fin-ui 计算：净利润、最大回撤和夏普比率（不计无风险利率，按 `periodsPerYear` 年化，股票市场填 252，全天候市场填 365）来自权益曲线，包含未平仓部位；胜率、盈利因子、平均盈利和平均亏损按平仓交易统计。点按一笔交易会通过 `onTradeSelect` 送出它的 `id`，再点一次送出 `null`；应用把它作为 `selected` 传回，曲线就会标出持仓的日子，也可以据此在 `KLine` 上定位到对应的 K 线。
-
-`EconomicCalendar` 按天列出数据公布、利率决议和讲话，每条有重要性、公布值、预测值和前值，可以切换成只看重要的。snapshot 里的 `events` 顺序不限：卡片按 `date` 和 `time` 排序，两者都用卡片上写明的 `timeZone`，没有 `time` 的排在当天最前。`kind` 和 `unit` 决定数字的写法。已公布且有预测值的，会写明与预测相差多少；数字变大是好是坏要看是哪项数据，所以不用涨跌色。
-
 ### 网页来源的数字
 
 第二个 catalog `aimpact-inc/fin-ui/finance-web/v1` 用来画模型在公开网页上读到的数字。它只有一个组件 `WebSourced`，里面是 KPI 条、指标表、报表图或同行对比中的一种，用同一套代码绘制。图上方始终写着“网页来源 · 未核实”、网站、数据日期和读取日期，这个标记不能关闭。图下方可以逐个打开数字，看到网页原文、网页上的项目名、原样的数字（`32.47分 → CNY 0.3247`）和网址。
@@ -137,6 +151,16 @@ Host 端（catalog 定义和领域 adapter）是 npm 上的 `@aimpact-inc/fin-ui
 - 只有 `allowed_origins` / `allowedOrigins` 里的来源可以点开，`*` 表示任何网页；导出时网址一律是纯文字。
 
 `renderWebSourcedSvg` 画出供打印的图，标记、每个数字的网页原文和编号网址都在图里。`webSourcedTables` 给出数据表，每一行数字都带标记；指标表没有图，只有数据表。
+
+## 组件说明
+
+`RadarChart` 把一个或几个对象的多项指标画在围绕中心的辐条上，比如组合与基准的因子暴露对比：`axes` 列出辐条（至少三条，每条可写外圈对应的 `max`，默认取该辐条上的最大值），`series` 按辐条顺序给出每个对象的数值。各序列依次使用图表色；没有 `accessibilityLabel` 时，读屏会逐个读出每个序列和它的数值。
+
+`GammaExposure` 显示期权链的 Gamma 敞口：标的每涨跌 1%，未平仓合约的 Delta（按金额计）变化多少，按行权价和到期日排成热力图。它用和 `OptionChain` 相同的 snapshot，另外给出合约乘数 `multiplier`，可选 `ratePercent` 和 `dividendYieldPercent`，Gamma 由隐含波动率算出。网格上方是净敞口、认购与认沽敞口最大的行权价（认购墙、认沽墙），以及净敞口变号的价格。认购计正、认沽计负，这是“做市商持有认购、卖出认沽”的通行假设，持仓量本身并不说明谁持有哪一边。报价缺少隐含波动率、持仓量或剩余时间的格子留空，也不计入任何数字，网格下方会写明有几格。网格只显示离现价最近的 15 个行权价，各项数字则计入全部。
+
+`BacktestReport` 从上到下展示一次策略回测：核心指标、账户权益（对照初始资金）及其回撤，以及平仓交易（新的在前，每页十笔）。每日权益和交易由应用的回测引擎给出，其余由 fin-ui 计算：净利润、最大回撤和夏普比率（不计无风险利率，按 `periodsPerYear` 年化，股票市场填 252，全天候市场填 365）来自权益曲线，包含未平仓部位；胜率、盈利因子、平均盈利和平均亏损按平仓交易统计。点按一笔交易会通过 `onTradeSelect` 送出它的 `id`，再点一次送出 `null`；应用把它作为 `selected` 传回，曲线就会标出持仓的日子，也可以据此在 `KLine` 上定位到对应的 K 线。
+
+`EconomicCalendar` 按天列出数据公布、利率决议和讲话，每条有重要性、公布值、预测值和前值，可以切换成只看重要的。snapshot 里的 `events` 顺序不限：卡片按 `date` 和 `time` 排序，两者都用卡片上写明的 `timeZone`，没有 `time` 的排在当天最前。`kind` 和 `unit` 决定数字的写法。已公布且有预测值的，会写明与预测相差多少；数字变大是好是坏要看是哪项数据，所以不用涨跌色。
 
 ## Ledger 表格
 
@@ -169,15 +193,9 @@ const colors = chartPalette("starlight");
 setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...dark, ...colors.dark } } });
 ```
 
-## Gallery
+## K 线图
 
-在浏览器里直接看：[在线预览](https://aimpact-inc.github.io/nsh-gallery/#fin)。
-
-`examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件，并可切换图表配色。用 `nsh run examples/gallery` 运行。设备语言是中文时页面显示中文，其他语言显示英文；在浏览器里可以用网址参数 `?lang=en` 或 `?lang=zh` 指定。
-
-运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
-
-运行 `nsh run examples/gallery/Backtest.tsx` 查看回测报告。
+`KLine` 是图表，`KLineToolbar` 是它的工具栏；[K 线工作台](https://aimpact-inc.github.io/nsh-gallery/#fin/workbench)把它们和自选、盘口、逐笔成交、agent 放在一起。
 
 运行 `nsh run examples/gallery/KLine.tsx` 查看全屏 K 线图。在 iOS 和 Android 上，`KLine` 默认显示十字线、放大、缩小和重置按钮。直屏时工具栏在图表下方，宽屏横向布局时移至右侧。容器太小、放不下 48 点触控区时，工具栏会隐藏。传入 `tools={false}` 可关闭工具栏，桌面端传入 `tools` 可开启。`locale` 决定按钮的无障碍名称和提示语言。
 
