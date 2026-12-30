@@ -50,10 +50,10 @@ export function optionFixtures(lang: "en" | "zh") {
     }),
   }));
   return {
-    chain: { asOf, underlying: n("Tencent 0700", "腾讯控股 00700"), currency: "HKD", spot, expiries },
+    chain: { asOf, underlying: n("Yunfan Tech", "云帆科技"), currency: "HKD", spot, expiries },
     contract: {
       asOf,
-      name: n("Tencent 2027-01 420 call", "腾讯 2027-01 420 认购"),
+      name: n("Yunfan Tech 2027-01 420 call", "云帆 2027-01 420 认购"),
       currency: "HKD",
       side: "call" as const,
       strike: 420,
@@ -65,7 +65,7 @@ export function optionFixtures(lang: "en" | "zh") {
     },
     smile: {
       asOf,
-      underlying: n("Tencent 0700", "腾讯控股 00700"),
+      underlying: n("Yunfan Tech", "云帆科技"),
       spot,
       curves: expiries.map((e) => ({
         expiry: e.date,
@@ -77,7 +77,7 @@ export function optionFixtures(lang: "en" | "zh") {
     strategy: {
       asOf,
       name: n("Bull call spread 410/440", "牛市价差 410/440"),
-      underlying: n("Tencent 0700", "腾讯控股 00700"),
+      underlying: n("Yunfan Tech", "云帆科技"),
       currency: "HKD",
       spot,
       days: 50,

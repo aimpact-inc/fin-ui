@@ -1,4 +1,4 @@
-/** Sample warrant and CBBC data for the gallery: Tencent's warrants, and the Hang Seng Index's CBBCs. */
+/** Sample warrant and CBBC data for the gallery: Yunfan Tech's warrants, and the Hang Seng Index's CBBCs. */
 export function warrantFixtures(lang: "en" | "zh") {
   const n = (en: string, zh: string) => (lang === "en" ? en : zh);
   const spot = 418.6;
@@ -10,8 +10,8 @@ export function warrantFixtures(lang: "en" | "zh") {
     quote: {
       asOf: "2026-12-08",
       code: "12345",
-      name: n("TENCENT JP 2701 C A", "腾讯摩通 27年1月 购 A"),
-      issuer: n("JPM", "摩通"),
+      name: n("YUNFAN JP 2701 C A", "云帆远山 27年1月 购 A"),
+      issuer: n("Epsilon", "远山"),
       currency: "HKD",
       kind: "callWarrant" as const,
       price: 0.186,
@@ -25,27 +25,27 @@ export function warrantFixtures(lang: "en" | "zh") {
       premiumPercent: 9.55,
       outstandingPercent: 23.6,
       ivPercent: 32.4,
-      underlyingName: n("Tencent", "腾讯控股"),
+      underlyingName: n("Yunfan Tech", "云帆科技"),
       underlyingPrice: spot,
       underlyingChangePercent: 2.35,
     },
     table: {
       pricingAsOf: "2026-12-08 16:10",
       outstandingAsOf: "2026-12-05",
-      underlying: n("Tencent", "腾讯控股"),
+      underlying: n("Yunfan Tech", "云帆科技"),
       rows: [
-        { code: "12345", issuer: n("JPM", "摩通"), kind: "callWarrant" as const, strike: 440, expiry: "2027-01-26", outstandingPercent: 23.6, premiumPercent: 9.55, effectiveGearing: 8.4, ivPercent: 32.4, last: 0.186, changePercent: 12.7 },
-        { code: "23456", issuer: n("UBS", "瑞银"), kind: "callWarrant" as const, strike: 460, expiry: "2027-03-30", outstandingPercent: 8.1, premiumPercent: 14.2, effectiveGearing: 5.9, ivPercent: 34.1, last: 0.142, changePercent: 9.2 },
-        { code: "34567", issuer: n("SG", "法兴"), kind: "putWarrant" as const, strike: 380, expiry: "2027-02-25", outstandingPercent: 41.2, premiumPercent: 11.5, effectiveGearing: -6.3, ivPercent: 35.0, last: 0.098, changePercent: -11.7 },
-        { code: "45678", issuer: n("JPM", "摩通"), kind: "bullCbbc" as const, strike: 395, callLevel: 400, expiry: "2027-06-29", outstandingPercent: 67.4, premiumPercent: 1.2, effectiveGearing: 17.8, last: 0.236, changePercent: 31.1 },
-        { code: "56789", issuer: n("UBS", "瑞银"), kind: "bearCbbc" as const, strike: 445, callLevel: 440, expiry: "2027-05-27", outstandingPercent: 52.9, premiumPercent: 1.4, effectiveGearing: -16.1, last: 0.264, changePercent: -24.6 },
-        { code: "67890", issuer: n("SG", "法兴"), kind: "bullCbbc" as const, strike: 380, callLevel: 385, expiry: "2027-04-29", outstandingPercent: 88.3, premiumPercent: 0.9, effectiveGearing: 10.6, last: 0.394, changePercent: 18.4 },
-        { code: "78901", issuer: n("GS", "高盛") },
+        { code: "12345", issuer: n("Epsilon", "远山"), kind: "callWarrant" as const, strike: 440, expiry: "2027-01-26", outstandingPercent: 23.6, premiumPercent: 9.55, effectiveGearing: 8.4, ivPercent: 32.4, last: 0.186, changePercent: 12.7 },
+        { code: "23456", issuer: n("Kappa", "晴川"), kind: "callWarrant" as const, strike: 460, expiry: "2027-03-30", outstandingPercent: 8.1, premiumPercent: 14.2, effectiveGearing: 5.9, ivPercent: 34.1, last: 0.142, changePercent: 9.2 },
+        { code: "34567", issuer: n("Omicron", "白鹭"), kind: "putWarrant" as const, strike: 380, expiry: "2027-02-25", outstandingPercent: 41.2, premiumPercent: 11.5, effectiveGearing: -6.3, ivPercent: 35.0, last: 0.098, changePercent: -11.7 },
+        { code: "45678", issuer: n("Epsilon", "远山"), kind: "bullCbbc" as const, strike: 395, callLevel: 400, expiry: "2027-06-29", outstandingPercent: 67.4, premiumPercent: 1.2, effectiveGearing: 17.8, last: 0.236, changePercent: 31.1 },
+        { code: "56789", issuer: n("Kappa", "晴川"), kind: "bearCbbc" as const, strike: 445, callLevel: 440, expiry: "2027-05-27", outstandingPercent: 52.9, premiumPercent: 1.4, effectiveGearing: -16.1, last: 0.264, changePercent: -24.6 },
+        { code: "67890", issuer: n("Omicron", "白鹭"), kind: "bullCbbc" as const, strike: 380, callLevel: 385, expiry: "2027-04-29", outstandingPercent: 88.3, premiumPercent: 0.9, effectiveGearing: 10.6, last: 0.394, changePercent: 18.4 },
+        { code: "78901", issuer: n("Eta", "青禾") },
       ],
     },
     levels: {
       asOf: "2026-12-05",
-      underlying: n("Tencent", "腾讯控股"),
+      underlying: n("Yunfan Tech", "云帆科技"),
       currency: "HKD",
       spot,
       levels: [
@@ -79,14 +79,14 @@ export function warrantFixtures(lang: "en" | "zh") {
     },
     issuerVol: {
       asOf: "2026-12-08",
-      underlying: n("Tencent", "腾讯控股"),
+      underlying: n("Yunfan Tech", "云帆科技"),
       historicalVolPercent: 28.6,
       issuers: [
-        { issuer: n("SG", "法兴"), count: 18, medianPercent: 29.8, lowPercent: 27.1, highPercent: 33.4 },
-        { issuer: n("UBS", "瑞银"), count: 22, medianPercent: 31.2, lowPercent: 28.4, highPercent: 35.0 },
-        { issuer: n("JPM", "摩通"), count: 31, medianPercent: 32.4, lowPercent: 30.0, highPercent: 36.8 },
-        { issuer: n("GS", "高盛"), count: 14, medianPercent: 33.9, lowPercent: 31.2, highPercent: 38.1 },
-        { issuer: n("BOCI", "中银"), count: 9, medianPercent: 35.6, lowPercent: 32.5, highPercent: 41.2 },
+        { issuer: n("Omicron", "白鹭"), count: 18, medianPercent: 29.8, lowPercent: 27.1, highPercent: 33.4 },
+        { issuer: n("Kappa", "晴川"), count: 22, medianPercent: 31.2, lowPercent: 28.4, highPercent: 35.0 },
+        { issuer: n("Epsilon", "远山"), count: 31, medianPercent: 32.4, lowPercent: 30.0, highPercent: 36.8 },
+        { issuer: n("Eta", "青禾"), count: 14, medianPercent: 33.9, lowPercent: 31.2, highPercent: 38.1 },
+        { issuer: n("Beta", "星野"), count: 9, medianPercent: 35.6, lowPercent: 32.5, highPercent: 41.2 },
       ],
     },
     called: {

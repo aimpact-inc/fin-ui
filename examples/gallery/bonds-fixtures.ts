@@ -107,9 +107,9 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
     // -------------------------------------------------------------------------
     quote: {
       asOf,
-      name: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
-      isin: "US88032XAG97",
-      issuer: n("Tencent Holdings Ltd", "腾讯控股有限公司"),
+      name: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
+      isin: "XS0000000001",
+      issuer: n("Yunfan Technology Ltd", "云帆科技有限公司"),
       currency: "USD",
       category: n("IG Corporate", "投资级美元债"),
       status: n("Active", "正常交易"),
@@ -129,11 +129,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     dealerQuotes: {
       asOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
-      isin: "US88032XAG97",
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
+      isin: "XS0000000001",
       sources: [
         {
-          source: n("BVAL Composite", "彭博 BVAL 估值"),
+          source: n("Composite price", "综合估值"),
           bid: { price: 97.52, yieldPercent: 5.13, changeBps: -2.8 },
           mid: { price: 97.625, yieldPercent: 5.08, changeBps: -3.2 },
           ask: { price: 97.73, yieldPercent: 5.03, changeBps: -3.5 },
@@ -145,13 +145,13 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ask: { price: 97.72, yieldPercent: 5.04, changeBps: -3.4 },
         },
         {
-          source: n("JPM Asia Credit Desk", "摩根大通亚洲信用交易台"),
+          source: n("Dealer Epsilon Asia", "示例投行戊亚洲交易台"),
           bid: { price: 97.55, yieldPercent: 5.11, changeBps: -3.1 },
           mid: { price: 97.64, yieldPercent: 5.07, changeBps: -3.4 },
           ask: { price: 97.74, yieldPercent: 5.02, changeBps: -3.8 },
         },
         {
-          source: n("HSBC Fixed Income", "汇丰固收做市"),
+          source: n("Dealer Gamma FI", "示例银行丙做市"),
           bid: { price: 97.49, yieldPercent: 5.14, changeBps: 1.2 },
           mid: { price: 97.605, yieldPercent: 5.09, changeBps: 0.0 },
           ask: { price: 97.72, yieldPercent: 5.04 },
@@ -161,7 +161,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     riskPanel: {
       asOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
       rows: [
         { label: n("Yield to Maturity", "到期收益率 (YTM)"), bid: 5.13, mid: 5.08, ask: 5.03, unit: "%" },
         { label: n("Yield to Worst", "最差收益率 (YTW)"), bid: 5.13, mid: 5.08, ask: 5.03, unit: "%" },
@@ -176,12 +176,12 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     terms: {
       asOf: dateOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
       sections: [
         {
           title: n("Issuance", "发行要素"),
           items: [
-            { label: n("ISIN", "ISIN 编码"), value: "US88032XAG97" },
+            { label: n("ISIN", "ISIN 编码"), value: "XS0000000001" },
             { label: n("Issue Size", "发行规模"), value: n("USD 3,000,000,000", "30 亿美元") },
             { label: n("Issue Date", "发行日期"), value: "2019-04-11" },
             { label: n("Maturity Date", "到期日期"), value: "2029-04-11" },
@@ -203,7 +203,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
         {
           title: n("Credit & Covenants", "信用与条款"),
           items: [
-            { label: n("S&P / Moody's / Fitch", "标普 / 穆迪 / 惠誉"), value: "A+ / A1 / A+" },
+            { label: n("Agency A / B / C", "机构 A / B / C"), value: "A+ / A1 / A+" },
             { label: n("Governing Law", "适用法律"), value: n("New York Law", "纽约法") },
             { label: n("Format", "发行规则"), value: "144A / Reg S" },
             { label: n("Change of Control", "控制权变更"), value: n("Put @ 101%", "101% 回售权") },
@@ -215,31 +215,31 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     quoteBook: {
       asOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
-      issuer: n("Tencent Holdings", "腾讯控股"),
-      isin: "US88032XAG97",
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
+      issuer: n("Yunfan Technology", "云帆科技"),
+      isin: "XS0000000001",
       currency: "USD",
       rating: "A+",
       remainingTerm: n("2.32Y", "2.32年"),
       quantityUnit: n("K", "千美元"),
       previewRows: 2,
       bids: [
-        { offerer: n("JPM Asia", "摩根大通"), price: 97.56, quantity: 3000, yieldPercent: 5.11 },
-        { offerer: n("Citi Credit", "花旗信用"), price: 97.54, quantity: 2000, yieldPercent: 5.12 },
-        { offerer: n("HSBC", "汇丰银行"), price: 97.51, quantity: 5000, yieldPercent: 5.13 },
-        { offerer: n("BOC International", "中银国际"), price: 97.48, quantity: 1500, yieldPercent: 5.15 },
+        { offerer: n("Dealer Epsilon", "示例投行戊"), price: 97.56, quantity: 3000, yieldPercent: 5.11 },
+        { offerer: n("Dealer Iota", "示例投行壬"), price: 97.54, quantity: 2000, yieldPercent: 5.12 },
+        { offerer: n("Dealer Gamma", "示例银行丙"), price: 97.51, quantity: 5000, yieldPercent: 5.13 },
+        { offerer: n("Dealer Beta", "示例证券乙"), price: 97.48, quantity: 1500, yieldPercent: 5.15 },
       ],
       asks: [
-        { offerer: n("Goldman Sachs", "高盛"), price: 97.70, quantity: 2500, yieldPercent: 5.04 },
-        { offerer: n("Morgan Stanley", "摩根士丹利"), price: 97.72, quantity: 4000, yieldPercent: 5.03 },
-        { offerer: n("UBS HK", "瑞银香港"), price: 97.75, quantity: 2000, yieldPercent: 5.02 },
-        { offerer: n("CICC", "中金香港"), price: 97.79, quantity: 1000, yieldPercent: 5.00 },
+        { offerer: n("Dealer Eta", "示例投行庚"), price: 97.70, quantity: 2500, yieldPercent: 5.04 },
+        { offerer: n("Dealer Theta", "示例投行辛"), price: 97.72, quantity: 4000, yieldPercent: 5.03 },
+        { offerer: n("Dealer Kappa", "示例投行癸"), price: 97.75, quantity: 2000, yieldPercent: 5.02 },
+        { offerer: n("Dealer Delta", "示例证券丁"), price: 97.79, quantity: 1000, yieldPercent: 5.00 },
       ],
     },
 
     calculator: {
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
-      isin: "US88032XAG97",
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
+      isin: "XS0000000001",
       currency: "USD",
       couponPercent: 3.975,
       maturityDate: "2029-04-11",
@@ -335,7 +335,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     priceYieldIntraday: {
       asOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
       currency: "USD",
       intraday: true,
       avgPrice: avgIntradayPrice,
@@ -346,7 +346,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
 
     priceYieldHistory: {
       asOf: dateOf,
-      bondName: n("TENCNT 3.975% 04/11/2029", "腾讯 3.975 2029-04-11"),
+      bondName: n("YUNFAN 3.975% 04/11/2029", "云帆 3.975 2029-04-11"),
       currency: "USD",
       intraday: false,
       points: historyPoints,
@@ -377,7 +377,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       stacks: [
         { label: n("IG Corporate", "投资级产业债"), values: [14.2, 16.8, 19.5, 17.4, 21.6, 18.9] },
         { label: n("Financials", "金融债"), values: [11.5, 13.1, 15.8, 14.2, 16.4, 15.1] },
-        { label: n("LGFV / Chengtou", "城投离岸债"), values: [8.4, 7.6, 9.2, 10.5, 8.8, 9.4] },
+        { label: n("LGFV", "城投离岸债"), values: [8.4, 7.6, 9.2, 10.5, 8.8, 9.4] },
       ],
       lineValues: [5.48, 5.36, 5.21, 5.14, 4.98, 5.06],
     },
@@ -389,7 +389,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       yUnit: "%",
       curves: [
         {
-          label: n("Tencent USD Curve", "腾讯美元债曲线"),
+          label: n("Yunfan Tech USD Curve", "云帆美元债曲线"),
           points: [
             { x: 1, xLabel: "1Y", y: 4.82 },
             { x: 2, xLabel: "2Y", y: 5.01 },
@@ -440,24 +440,24 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       xLabel: n("Remaining Tenor (Y)", "剩余期限（年）"),
       yLabel: n("YTM (%)", "到期收益率 (%)"),
       points: [
-        { label: "TENCNT 28", issuer: n("Tencent", "腾讯"), category: n("Tech IG", "科技投资级"), tenorYears: 1.4, yieldPercent: 4.92, price: 98.42, rating: "A+" },
-        { label: "TENCNT 29", issuer: n("Tencent", "腾讯"), category: n("Tech IG", "科技投资级"), tenorYears: 2.3, yieldPercent: 5.08, price: 97.625, rating: "A+" },
-        { label: "BABA 27", issuer: n("Alibaba", "阿里巴巴"), category: n("Tech IG", "科技投资级"), tenorYears: 1.0, yieldPercent: 4.86, price: 98.58, rating: "A+" },
-        { label: "BABA 31", issuer: n("Alibaba", "阿里巴巴"), category: n("Tech IG", "科技投资级"), tenorYears: 4.2, yieldPercent: 5.38, price: 92.14, rating: "A+" },
-        { label: "BIDU 30", issuer: n("Baidu", "百度"), category: n("Tech IG", "科技投资级"), tenorYears: 3.4, yieldPercent: 5.45, price: 94.08, rating: "A-" },
-        { label: "MEITUA 29", issuer: n("Meituan", "美团"), category: n("Tech IG", "科技投资级"), tenorYears: 2.8, yieldPercent: 5.62, price: 97.35, rating: "BBB+" },
+        { label: "YUNFAN 28", issuer: n("Yunfan Tech", "云帆"), category: n("Tech IG", "科技投资级"), tenorYears: 1.4, yieldPercent: 4.92, price: 98.42, rating: "A+" },
+        { label: "YUNFAN 29", issuer: n("Yunfan Tech", "云帆"), category: n("Tech IG", "科技投资级"), tenorYears: 2.3, yieldPercent: 5.08, price: 97.625, rating: "A+" },
+        { label: "QNGSHI 27", issuer: n("Qingshi Commerce", "青石电商"), category: n("Tech IG", "科技投资级"), tenorYears: 1.0, yieldPercent: 4.86, price: 98.58, rating: "A+" },
+        { label: "QNGSHI 31", issuer: n("Qingshi Commerce", "青石电商"), category: n("Tech IG", "科技投资级"), tenorYears: 4.2, yieldPercent: 5.38, price: 92.14, rating: "A+" },
+        { label: "BEICHN 30", issuer: n("Beichen Cloud", "北辰云"), category: n("Tech IG", "科技投资级"), tenorYears: 3.4, yieldPercent: 5.45, price: 94.08, rating: "A-" },
+        { label: "HAILUO 29", issuer: n("Hailuo Local", "海螺生活"), category: n("Tech IG", "科技投资级"), tenorYears: 2.8, yieldPercent: 5.62, price: 97.35, rating: "BBB+" },
 
-        { label: "HSBC 28", issuer: n("HSBC", "汇丰"), category: n("Bank Senior", "银行高级债"), tenorYears: 1.9, yieldPercent: 5.15, price: 100.45, rating: "A-" },
-        { label: "HSBC 33", issuer: n("HSBC", "汇丰"), category: n("Bank Senior", "银行高级债"), tenorYears: 6.7, yieldPercent: 5.84, price: 97.92, rating: "A-" },
-        { label: "BOC 29", issuer: n("Bank of China", "中国银行"), category: n("Bank Senior", "银行高级债"), tenorYears: 2.6, yieldPercent: 4.95, price: 99.18, rating: "A" },
-        { label: "ICBC 31", issuer: n("ICBC", "工商银行"), category: n("Bank Senior", "银行高级债"), tenorYears: 4.8, yieldPercent: 5.21, price: 98.04, rating: "A" },
-        { label: "STANLN 30", issuer: n("Standard Chartered", "渣打"), category: n("Bank Senior", "银行高级债"), tenorYears: 3.6, yieldPercent: 5.58, price: 99.65, rating: "BBB+" },
+        { label: "GAMMA 28", issuer: n("Dealer Gamma", "示例银行丙"), category: n("Bank Senior", "银行高级债"), tenorYears: 1.9, yieldPercent: 5.15, price: 100.45, rating: "A-" },
+        { label: "GAMMA 33", issuer: n("Dealer Gamma", "示例银行丙"), category: n("Bank Senior", "银行高级债"), tenorYears: 6.7, yieldPercent: 5.84, price: 97.92, rating: "A-" },
+        { label: "BETA 29", issuer: n("Dealer Beta", "示例银行乙"), category: n("Bank Senior", "银行高级债"), tenorYears: 2.6, yieldPercent: 4.95, price: 99.18, rating: "A" },
+        { label: "LAMBDA 31", issuer: n("Dealer Lambda", "示例银行寅"), category: n("Bank Senior", "银行高级债"), tenorYears: 4.8, yieldPercent: 5.21, price: 98.04, rating: "A" },
+        { label: "ZETA 30", issuer: n("Dealer Zeta", "示例银行己"), category: n("Bank Senior", "银行高级债"), tenorYears: 3.6, yieldPercent: 5.58, price: 99.65, rating: "BBB+" },
 
-        { label: "SINOPE 29", issuer: n("Sinopec", "中石化"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 2.7, yieldPercent: 4.88, price: 97.10, rating: "A+" },
-        { label: "CNOOC 31", issuer: n("CNOOC", "中海油"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 4.5, yieldPercent: 5.09, price: 96.45, rating: "A+" },
-        { label: "STGRID 33", issuer: n("State Grid", "国家电网"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 6.9, yieldPercent: 5.28, price: 95.30, rating: "A+" },
-        { label: "SHPORT 28", issuer: n("Shanghai Port", "上港集团"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 1.8, yieldPercent: 5.34, price: 98.80, rating: "A" },
-        { label: "CQLGFV 29", issuer: n("Chongqing Urban", "重庆城投"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 2.5, yieldPercent: 6.18, price: 97.90, rating: "BBB" },
+        { label: "EXPETR 29", issuer: n("Example Petro", "示例石化"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 2.7, yieldPercent: 4.88, price: 97.10, rating: "A+" },
+        { label: "EXOIL 31", issuer: n("Example Oil", "示例海油"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 4.5, yieldPercent: 5.09, price: 96.45, rating: "A+" },
+        { label: "EXGRID 33", issuer: n("Example Grid", "示例电网"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 6.9, yieldPercent: 5.28, price: 95.30, rating: "A+" },
+        { label: "DGPORT 28", issuer: n("Donggang Port", "东港集团"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 1.8, yieldPercent: 5.34, price: 98.80, rating: "A" },
+        { label: "SCLGFV 29", issuer: n("Shancheng Urban", "山城城投"), category: n("SOE / LGFV", "央企 / 城投"), tenorYears: 2.5, yieldPercent: 6.18, price: 97.90, rating: "BBB" },
       ],
     },
 
@@ -477,8 +477,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       ],
       rows: [
         {
-          title: "TENCNT 3.975 29",
-          subtitle: "US88032XAG97",
+          title: "YUNFAN 3.975 29",
+          subtitle: "XS0000000001",
           badge: "A+",
           highlighted: true,
           cells: [
@@ -491,8 +491,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ],
         },
         {
-          title: "BABA 3.400 27",
-          subtitle: "US01609WAT99",
+          title: "QNGSHI 3.400 27",
+          subtitle: "XS0000000002",
           badge: "A+",
           cells: [
             { text: "98.580", sortValue: 98.58 },
@@ -504,8 +504,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ],
         },
         {
-          title: "CHINA 4.000 30",
-          subtitle: "USY15025AA74",
+          title: "SOVRGN 4.000 30",
+          subtitle: "XS0000000003",
           badge: "A+",
           cells: [
             { text: "97.940", sortValue: 97.94 },
@@ -517,8 +517,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ],
         },
         {
-          title: "HSBC 5.402 33",
-          subtitle: "US404280DS59",
+          title: "GAMMA 5.402 33",
+          subtitle: "XS0000000004",
           badge: "A-",
           cells: [
             { text: "97.920", sortValue: 97.92 },
@@ -530,8 +530,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ],
         },
         {
-          title: "MEITUA 4.625 29",
-          subtitle: "XS2904728141",
+          title: "HAILUO 4.625 29",
+          subtitle: "XS0000728141",
           badge: "BBB+",
           cells: [
             { text: "97.350", sortValue: 97.35 },
@@ -543,8 +543,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ],
         },
         {
-          title: "VNKRLE 3.975 27",
-          subtitle: "XS1713193586",
+          title: "CHGQIA 3.975 27",
+          subtitle: "XS0000193586",
           badge: "BB-",
           cells: [
             { text: "68.250", sortValue: 68.25, tone: "down" as const },
@@ -562,68 +562,68 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       asOf: dateOf,
       rows: [
         {
-          issuer: n("Meituan", "美团"),
+          issuer: n("Hailuo Local", "海螺生活"),
           sector: n("Internet", "互联网"),
           direction: "upgrade" as const,
           actionLabel: n("Upgrade", "上调评级"),
           currentRating: "A-",
           previousRating: "BBB+",
-          agency: n("S&P", "标普"),
+          agency: n("Agency A", "机构 A"),
           date: "2026-12-15",
           reportTitle: n("Stronger free cash flow and lower leverage", "自由现金流改善与杠杆下行"),
         },
         {
-          issuer: n("China Vanke Co Ltd", "万科企业"),
+          issuer: n("Changqiao Property Ltd", "长桥地产"),
           sector: n("Real Estate", "房地产"),
           direction: "downgrade" as const,
           actionLabel: n("Downgrade", "下调评级"),
           currentRating: "B+",
           previousRating: "BB-",
-          agency: n("Fitch", "惠誉"),
+          agency: n("Agency C", "机构 C"),
           date: "2026-12-14",
           reportTitle: n("Contracted sales pressure ahead of 2027 maturities", "销售承压及2027年集中到期压力"),
         },
         {
-          issuer: n("Nanjing Jiangbei LGFV", "南京江北新区产投"),
+          issuer: n("Linjiang District LGFV", "临江新区产投"),
           sector: n("LGFV", "城投平台"),
           direction: "watch" as const,
           actionLabel: n("Watch Neg", "负面观察"),
           currentRating: "BBB",
           previousRating: "BBB",
-          agency: n("Moody's", "穆迪"),
+          agency: n("Agency B", "机构 B"),
           date: "2026-12-12",
           reportTitle: n("Reviewing refinancing structure of offshore debt", "评估离岸债务再融资安排"),
         },
         {
-          issuer: n("Tencent Holdings Ltd", "腾讯控股"),
+          issuer: n("Yunfan Technology Ltd", "云帆科技"),
           sector: n("Internet", "互联网"),
           direction: "affirm" as const,
           actionLabel: n("Affirm", "维持评级"),
           currentRating: "A+",
           previousRating: "A+",
-          agency: n("S&P", "标普"),
+          agency: n("Agency A", "机构 A"),
           date: "2026-12-10",
           reportTitle: n("Stable outlook backed by net cash position", "净现金头寸支撑稳定展望"),
         },
         {
-          issuer: n("AIA Group Ltd", "友邦保险"),
+          issuer: n("Anlan Insurance Ltd", "安澜保险"),
           sector: n("Insurance", "保险"),
           direction: "upgrade" as const,
           actionLabel: n("Outlook Pos", "展望正面"),
           currentRating: "AA-",
           previousRating: "A+",
-          agency: n("Fitch", "惠誉"),
+          agency: n("Agency C", "机构 C"),
           date: "2026-12-08",
           reportTitle: n("Resilient new business value across ASEAN & HK", "东盟及香港新业务价值稳健增长"),
         },
         {
-          issuer: n("New World Development", "新世界发展"),
+          issuer: n("Xinhe Development", "新禾发展"),
           sector: n("Property HK", "香港地产"),
           direction: "watch" as const,
           actionLabel: n("Watch Dev", "列入观察"),
           currentRating: "BB+",
           previousRating: "BB+",
-          agency: n("Lianhe Global", "联合国际"),
+          agency: n("Agency D", "机构 D"),
           date: "2026-12-06",
           reportTitle: n("Monitoring asset disposal progress and perpetual calls", "关注资产处置与永续债赎回进展"),
         },
@@ -634,9 +634,9 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       asOf: dateOf,
       items: [
         {
-          bondName: "COGARD 6.500% 04/08/2026",
-          isin: "XS2151059142",
-          issuer: n("Country Garden Holdings", "碧桂园控股"),
+          bondName: "LUYUAN 6.500% 04/08/2026",
+          isin: "XS0000059142",
+          issuer: n("Luyuan Homes", "绿原置业"),
           bondType: n("Offshore Senior USD", "离岸高级美元债"),
           industry: n("Real Estate", "房地产"),
           defaultType: n("Missed Principal & Coupon", "本息实质违约"),
@@ -649,9 +649,9 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ),
         },
         {
-          bondName: "SHIMAO 5.200% 01/16/2027",
-          isin: "XS2282210879",
-          issuer: n("Shimao Group Holdings", "世茂集团"),
+          bondName: "SHNHAI 5.200% 01/16/2027",
+          isin: "XS0000210879",
+          issuer: n("Shanhai Estates", "山海地产"),
           bondType: n("Offshore Senior USD", "离岸高级美元债"),
           industry: n("Real Estate", "房地产"),
           defaultType: n("Cross-Default", "交叉违约"),
@@ -664,9 +664,9 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           ),
         },
         {
-          bondName: "SUNAC 7.000% 07/09/2025",
-          isin: "XS2201954060",
-          issuer: n("Sunac China Holdings", "融创中国"),
+          bondName: "CHENXG 7.000% 07/09/2025",
+          isin: "XS0000954060",
+          issuer: n("Chenxing Land", "辰星置地"),
           bondType: n("Offshore Senior USD", "离岸高级美元债"),
           industry: n("Real Estate", "房地产"),
           defaultType: n("Distressed Exchange", "展期置换违约"),
@@ -685,8 +685,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       asOf: dateOf,
       items: [
         {
-          issuer: n("Hong Kong SAR Government", "香港特区政府"),
-          bondName: n("HKGB 4.35% 5Y Green USD", "香港特区 4.35% 5年期绿色美元债"),
+          issuer: n("Sample City Government", "示例市政府"),
+          bondName: n("SMPGB 4.35% 5Y Green USD", "示例市 4.35% 5年期绿色美元债"),
           status: n("Pricing", "定价中"),
           rating: "AA+",
           tenor: "5Y",
@@ -694,11 +694,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           currency: "USD",
           coupon: "IPT T+38bp",
           pricingDate: "2026-12-16",
-          underwriters: ["HSBC", "JPM", "BOC", "Citi"],
+          underwriters: ["Dealer Gamma", "Dealer Epsilon", "Dealer Beta", "Dealer Iota"],
         },
         {
-          issuer: n("Bank of Communications HK", "交通银行香港分行"),
-          bondName: n("BOCOM 3Y FRN SOFR+58bp", "交行香港 3年期浮息美元债"),
+          issuer: n("Example Bank HK", "示例银行香港分行"),
+          bondName: n("EXBNK 3Y FRN SOFR+58bp", "示例银行 3年期浮息美元债"),
           status: n("Bookbuilding", "建簿发行中"),
           rating: "A",
           tenor: "3Y",
@@ -706,11 +706,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           currency: "USD",
           coupon: "SOFR+58bp",
           pricingDate: "2026-12-16",
-          underwriters: ["BoCom Intl", "Standard Chartered", "CICC"],
+          underwriters: ["Example Intl", "Dealer Zeta", "Dealer Delta"],
         },
         {
-          issuer: n("Shenzhen Metro Group", "深圳地铁集团"),
-          bondName: n("SZMTR 2.65% 3Y Dim Sum CNH", "深铁集团 2.65% 3年期点心债"),
+          issuer: n("Binhai Metro Group", "滨海地铁集团"),
+          bondName: n("BNMTR 2.65% 3Y Dim Sum CNH", "滨海地铁 2.65% 3年期点心债"),
           status: n("Priced", "已定价"),
           rating: "A+",
           tenor: "3Y",
@@ -718,11 +718,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           currency: "CNH",
           coupon: "2.65%",
           pricingDate: "2026-12-15",
-          underwriters: ["CNCB Capital", "HSBC", "ICBC Asia"],
+          underwriters: ["Dealer Nu", "Dealer Gamma", "Dealer Lambda"],
         },
         {
-          issuer: n("Wuxi Industry Development", "无锡产业发展集团"),
-          bondName: n("WXID 5.45% 3Y Sustainability USD", "无锡产发 5.45% 3年期可持续美元债"),
+          issuer: n("Taihu Industry Development", "太湖产业发展集团"),
+          bondName: n("THID 5.45% 3Y Sustainability USD", "太湖产发 5.45% 3年期可持续美元债"),
           status: n("Upcoming", "待发行"),
           rating: "BBB+",
           tenor: "3Y",
@@ -730,7 +730,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           currency: "USD",
           coupon: "FPG 5.45%",
           pricingDate: "2026-12-18",
-          underwriters: ["CITIC Securities", "Guotai Junan Intl", "CMB Wing Lung"],
+          underwriters: ["Dealer Alpha", "Dealer Xi", "Dealer Mu"],
         },
       ],
     },
@@ -739,8 +739,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       asOf: dateOf,
       items: [
         {
-          issuer: n("CK Hutchison Holdings", "长江和记实业"),
-          bondName: "CKHH 3.250% 09/29/2027",
+          issuer: n("Harbour Lighthouse Holdings", "港湾灯塔控股"),
+          bondName: "HBLH 3.250% 09/29/2027",
           category: n("Tender Offer", "现金要约回购"),
           offerPrice: 99.15,
           midPrice: 98.42,
@@ -750,8 +750,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           status: n("Active", "进行中"),
         },
         {
-          issuer: n("New World China Land", "新世界中国地产"),
-          bondName: "NWDEVL 4.750% 01/23/2027",
+          issuer: n("Xinhe Land", "新禾地产"),
+          bondName: "XINHE 4.750% 01/23/2027",
           category: n("Exchange Offer", "交换要约"),
           offerPrice: 94.50,
           midPrice: 95.85,
@@ -761,8 +761,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           status: n("Extended", "已延期"),
         },
         {
-          issuer: n("Lenovo Group Ltd", "联想集团"),
-          bondName: "LENOVO 5.875% 04/24/2028",
+          issuer: n("Lanhai Devices Ltd", "蓝海设备"),
+          bondName: "LANHAI 5.875% 04/24/2028",
           category: n("Consent Solicitation", "同意征求"),
           offerPrice: 100.85,
           midPrice: 100.50,
@@ -780,12 +780,12 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
       scoreLabel: n("Share (%)", "份额(%)"),
       volumeUnit: "USD",
       rows: [
-        { rank: 1, name: n("CITIC Securities / CLSA", "中信证券 / 中信里昂"), score: 11.42, dealCount: 168, volume: 18_450_000_000 },
-        { rank: 2, name: n("Bank of China", "中国银行"), score: 10.18, dealCount: 154, volume: 16_420_000_000 },
-        { rank: 3, name: n("HSBC", "汇丰银行"), score: 9.65, dealCount: 132, volume: 15_580_000_000 },
-        { rank: 4, name: n("CICC", "中金公司"), score: 8.24, dealCount: 119, volume: 13_310_000_000 },
-        { rank: 5, name: n("J.P. Morgan", "摩根大通"), score: 7.51, dealCount: 96, volume: 12_120_000_000 },
-        { rank: 6, name: n("Standard Chartered", "渣打银行"), score: 6.88, dealCount: 108, volume: 11_100_000_000 },
+        { rank: 1, name: n("Dealer Alpha", "示例证券甲"), score: 11.42, dealCount: 168, volume: 18_450_000_000 },
+        { rank: 2, name: n("Dealer Beta", "示例银行乙"), score: 10.18, dealCount: 154, volume: 16_420_000_000 },
+        { rank: 3, name: n("Dealer Gamma", "示例银行丙"), score: 9.65, dealCount: 132, volume: 15_580_000_000 },
+        { rank: 4, name: n("Dealer Delta", "示例证券丁"), score: 8.24, dealCount: 119, volume: 13_310_000_000 },
+        { rank: 5, name: n("Dealer Epsilon", "示例投行戊"), score: 7.51, dealCount: 96, volume: 12_120_000_000 },
+        { rank: 6, name: n("Dealer Zeta", "示例银行己"), score: 6.88, dealCount: 108, volume: 11_100_000_000 },
       ],
     },
 
@@ -798,11 +798,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           unit: "%",
           ascending: false,
           items: [
-            { name: "MEITUA 4.625 29", subLabel: "BBB+ · 2.8Y", value: 5.62, secondary: "97.350", isCurrent: false },
-            { name: "BIDU 3.425 30", subLabel: "A- · 3.4Y", value: 5.45, secondary: "94.080", isCurrent: false },
-            { name: "JD 3.375 30", subLabel: "A- · 3.1Y", value: 5.29, secondary: "94.620", isCurrent: false },
-            { name: "TENCNT 3.975 29", subLabel: "A+ · 2.3Y", value: 5.08, secondary: "97.625", isCurrent: true },
-            { name: "BABA 3.400 27", subLabel: "A+ · 1.0Y", value: 4.86, secondary: "98.580", isCurrent: false },
+            { name: "HAILUO 4.625 29", subLabel: "BBB+ · 2.8Y", value: 5.62, secondary: "97.350", isCurrent: false },
+            { name: "BEICHN 3.425 30", subLabel: "A- · 3.4Y", value: 5.45, secondary: "94.080", isCurrent: false },
+            { name: "STARBR 3.375 30", subLabel: "A- · 3.1Y", value: 5.29, secondary: "94.620", isCurrent: false },
+            { name: "YUNFAN 3.975 29", subLabel: "A+ · 2.3Y", value: 5.08, secondary: "97.625", isCurrent: true },
+            { name: "QNGSHI 3.400 27", subLabel: "A+ · 1.0Y", value: 4.86, secondary: "98.580", isCurrent: false },
           ],
         },
         {
@@ -811,11 +811,11 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           unit: "bp",
           ascending: true,
           items: [
-            { name: "BABA 3.400 27", subLabel: "A+ · 1.0Y", value: 64.0, secondary: "4.86%", isCurrent: false },
-            { name: "TENCNT 3.975 29", subLabel: "A+ · 2.3Y", value: 84.5, secondary: "5.08%", isCurrent: true },
-            { name: "JD 3.375 30", subLabel: "A- · 3.1Y", value: 103.0, secondary: "5.29%", isCurrent: false },
-            { name: "BIDU 3.425 30", subLabel: "A- · 3.4Y", value: 118.5, secondary: "5.45%", isCurrent: false },
-            { name: "MEITUA 4.625 29", subLabel: "BBB+ · 2.8Y", value: 136.0, secondary: "5.62%", isCurrent: false },
+            { name: "QNGSHI 3.400 27", subLabel: "A+ · 1.0Y", value: 64.0, secondary: "4.86%", isCurrent: false },
+            { name: "YUNFAN 3.975 29", subLabel: "A+ · 2.3Y", value: 84.5, secondary: "5.08%", isCurrent: true },
+            { name: "STARBR 3.375 30", subLabel: "A- · 3.1Y", value: 103.0, secondary: "5.29%", isCurrent: false },
+            { name: "BEICHN 3.425 30", subLabel: "A- · 3.4Y", value: 118.5, secondary: "5.45%", isCurrent: false },
+            { name: "HAILUO 4.625 29", subLabel: "BBB+ · 2.8Y", value: 136.0, secondary: "5.62%", isCurrent: false },
           ],
         },
       ],
@@ -845,8 +845,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
               id: "nf-01",
               time: "15:28",
               title: n(
-                "HK SAR 5Y Green USD bond tightens guidance to T+30bp as books top $5.8B",
-                "香港特区5年期绿色美元债指引收窄至T+30bp，认购规模突破58亿美元",
+                "Sample City 5Y Green USD bond tightens guidance to T+30bp as books top $5.8B",
+                "示例市5年期绿色美元债指引收窄至T+30bp，认购规模突破58亿美元",
               ),
               summary: n(
                 "Strong sovereign wealth fund and bank treasury participation drove 3.8x oversubscription ahead of final pricing.",
@@ -864,8 +864,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
                 "美国PPI温和回落带动中资科技投资级美元债利差普遍收窄2–4bp",
               ),
               summary: n(
-                "TENCNT 29s and BABA 31s saw steady two-way real-money buying across Hong Kong and Singapore sessions.",
-                "腾讯29年与阿里31年美元债在港新时段持续录得实钱买盘，二级交投活跃。",
+                "YUNFAN 29s and QNGSHI 31s saw steady two-way real-money buying across Hong Kong and Singapore sessions.",
+                "云帆29年与青石31年美元债在港新时段持续录得实钱买盘，二级交投活跃。",
               ),
               source: n("Asia Credit Wire", "亚洲信用电讯"),
               important: false,
@@ -875,7 +875,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
               id: "nf-03",
               time: "11:42",
               title: n(
-                "PBOC net injects CNY 120B via 7-day reverse repos; onshore 10Y CGB steadies at 1.98%",
+                "Central bank injects CNY 120B via 7-day reverse repos; onshore 10Y CGB steadies at 1.98%",
                 "央行开展7天逆回购净投放1200亿元，10年期国债活跃券收益率企稳于1.98%",
               ),
               summary: n(
@@ -884,7 +884,7 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
               ),
               source: n("Macro Rates", "利率宏观"),
               important: true,
-              tags: [n("PBOC", "央行"), "CGB"],
+              tags: [n("Central bank", "央行"), "CGB"],
             },
           ],
         },
@@ -895,8 +895,8 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
               id: "nf-04",
               time: "19:15",
               title: n(
-                "S&P upgrades Meituan to A- with stable outlook citing robust cash generation",
-                "标普上调美团长期发行人评级至 A-，展望稳定",
+                "Agency A upgrades Hailuo Local to A- with stable outlook citing robust cash generation",
+                "评级机构 A 上调海螺生活长期发行人评级至 A-，展望稳定",
               ),
               summary: n(
                 "Core local commerce margins and disciplined overseas investment support net cash build through 2027.",
@@ -904,14 +904,14 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
               ),
               source: n("Rating Watch", "评级动态"),
               important: true,
-              tags: [n("Upgrade", "评级上调"), "S&P"],
+              tags: [n("Upgrade", "评级上调"), "Agency A"],
             },
             {
               id: "nf-05",
               time: "16:20",
               title: n(
-                "Shenzhen Metro prices CNH 3B 3Y Dim Sum bond at 2.65%, 20bp inside initial talk",
-                "深圳地铁30亿元3年期点心债定价2.65%，较初始指引收窄20bp",
+                "Binhai Metro prices CNH 3B 3Y Dim Sum bond at 2.65%, 20bp inside initial talk",
+                "滨海地铁30亿元3年期点心债定价2.65%，较初始指引收窄20bp",
               ),
               source: n("Dim Sum Tracker", "点心债追踪"),
               important: false,
@@ -930,24 +930,24 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           items: [
             {
               time: "15:12",
-              bondName: "VNKRLE 3.975% 11/09/2027",
-              issuer: n("China Vanke", "万科企业"),
+              bondName: "CHGQIA 3.975% 11/09/2027",
+              issuer: n("Changqiao Property", "长桥地产"),
               kind: "fall" as const,
               valuePercent: -4.85,
               price: 68.25,
             },
             {
               time: "14:40",
-              bondName: "NWDEVL 6.150% PERP",
-              issuer: n("New World Development", "新世界发展"),
+              bondName: "XINHE 6.150% PERP",
+              issuer: n("Xinhe Development", "新禾发展"),
               kind: "amplitude" as const,
               valuePercent: 6.40,
               price: 58.75,
             },
             {
               time: "13:18",
-              bondName: "MEITUA 4.625% 10/02/2029",
-              issuer: n("Meituan", "美团"),
+              bondName: "HAILUO 4.625% 10/02/2029",
+              issuer: n("Hailuo Local", "海螺生活"),
               kind: "rise" as const,
               valuePercent: 1.92,
               price: 97.35,
@@ -959,16 +959,16 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
           items: [
             {
               time: "17:04",
-              bondName: "GLPCHI 2.950% 03/29/2026",
-              issuer: n("GLP China", "普洛斯中国"),
+              bondName: "CANGQG 2.950% 03/29/2026",
+              issuer: n("Cangqiong Logistics", "苍穹物流"),
               kind: "rise" as const,
               valuePercent: 2.35,
               price: 93.40,
             },
             {
               time: "15:50",
-              bondName: "ROADKG 5.200% 01/12/2026",
-              issuer: n("Road King Infrastructure", "路劲基建"),
+              bondName: "DATONG 5.200% 01/12/2026",
+              issuer: n("Datong Roadworks", "大通路建"),
               kind: "amplitude" as const,
               valuePercent: 5.15,
               price: 41.20,
@@ -988,9 +988,9 @@ export function bondFixtures(lang: "en" | "zh"): BondFixtures {
         { name: n("DXY", "美元指数"), price: 103.85, change: 0.12, changePercent: 0.12 },
       ],
       alerts: [
-        { bondName: "VNKRLE 3.975 27", kind: "fall" as const, valuePercent: -4.85 },
-        { bondName: "NWDEVL 6.15 PERP", kind: "amplitude" as const, valuePercent: 6.40 },
-        { bondName: "MEITUA 4.625 29", kind: "rise" as const, valuePercent: 1.92 },
+        { bondName: "CHGQIA 3.975 27", kind: "fall" as const, valuePercent: -4.85 },
+        { bondName: "XINHE 6.15 PERP", kind: "amplitude" as const, valuePercent: 6.40 },
+        { bondName: "HAILUO 4.625 29", kind: "rise" as const, valuePercent: 1.92 },
       ],
     },
   };
