@@ -150,17 +150,17 @@ test("opens the warrant cards", async () => {
   expect(app.texts()).toContain("哪天收回最多");
 });
 
-test("a card of about 688 points cuts no figure of the warrant table or the option chain", async () => {
-  // A text that is cut or squeezed is laid out narrower than the same text in a wide window.
-  for (const [entry, figures] of [
-    ["./Warrants.tsx", ["27-06-29", "9.55%", "−16.1 倍", "+31.1%"]],
-    ["./Options.tsx", ["1.49万", "+26.91%", "−0.86", "50.86"]],
+test("a narrow card cuts no figure of the warrant table or the option chain", async () => {
+  // A cut figure is laid out narrower than the same one in a wide window. The test font is narrower than an app's, so
+  // the chain runs out of room later here than on screen.
+  for (const [entry, width, figures] of [
+    ["./Warrants.tsx", 720, ["27-06-29", "9.55%", "−16.1 倍", "+31.1%"]],
+    ["./Options.tsx", 670, ["1.49万", "+26.91%", "−0.86", "50.86"]],
   ] as const) {
     const app = await open(entry, { width: 1400, height: 900 });
     const widths = () => figures.map((f) => Math.round(app.layout(`text:${f}`)!.width));
     const whole = widths();
-    // The gallery's page and frame take 82 points: this leaves a table the 638 it has in a 688-point card.
-    await app.setViewport(720, 900);
+    await app.setViewport(width, 900);
     expect(widths()).toEqual(whole);
   }
 });
