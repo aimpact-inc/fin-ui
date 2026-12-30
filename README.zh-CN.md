@@ -171,6 +171,8 @@ setTheme({ cssVars: { theme, light: { ...light, ...colors.light }, dark: { ...da
 
 ## Gallery
 
+在浏览器里直接看：[在线预览](https://aimpact-inc.github.io/nsh-gallery/#fin)。
+
 `examples/gallery` 是一个小型 NSH 应用，用组件预期的应用主题（shadcn token 名加上 `price-up` / `price-down`）展示每个组件，并可切换图表配色。用 `nsh run examples/gallery` 运行。
 
 运行 `nsh run examples/gallery/Bonds.tsx` 查看固定收益与债券画廊（债券卡片、双轴价/息与曲线图表、信用利差矩阵、交互式债券计算器和首列冻结报价表）。
