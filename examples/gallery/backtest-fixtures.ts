@@ -1,4 +1,5 @@
 import type { BacktestSnapshot, BacktestTrade } from "fin-ui";
+import { t } from "./language";
 
 const CAPITAL = 100_000;
 const DAYS = 180;
@@ -12,11 +13,20 @@ const price = (day: number) => cents(60 + day * 0.09 + 5 * Math.sin(day / 13) + 
 
 /** Entry day, days held, side and what closed it. */
 const PLAN: [number, number, BacktestTrade["side"], string][] = [
-  [3, 9, "long", "均线金叉 → 止盈"], [14, 6, "long", "均线金叉 → 死叉"], [24, 8, "short", "均线死叉 → 止盈"],
-  [35, 5, "short", "均线死叉 → 止损"], [44, 1, "long", "突破 → 止损"], [52, 11, "short", "均线死叉 → 金叉"],
-  [66, 12, "long", "均线金叉 → 止盈"], [81, 7, "long", "均线金叉 → 死叉"], [92, 9, "long", "突破 → 止盈"],
-  [104, 10, "short", "均线死叉 → 金叉"], [118, 8, "long", "突破 → 止损"], [130, 6, "short", "均线死叉 → 止损"],
-  [143, 14, "long", "均线金叉 → 止盈"], [161, 9, "long", "突破 → 死叉"],
+  [3, 9, "long", t("MA golden cross → take profit", "均线金叉 → 止盈")],
+  [14, 6, "long", t("MA golden cross → death cross", "均线金叉 → 死叉")],
+  [24, 8, "short", t("MA death cross → take profit", "均线死叉 → 止盈")],
+  [35, 5, "short", t("MA death cross → stop loss", "均线死叉 → 止损")],
+  [44, 1, "long", t("Breakout → stop loss", "突破 → 止损")],
+  [52, 11, "short", t("MA death cross → golden cross", "均线死叉 → 金叉")],
+  [66, 12, "long", t("MA golden cross → take profit", "均线金叉 → 止盈")],
+  [81, 7, "long", t("MA golden cross → death cross", "均线金叉 → 死叉")],
+  [92, 9, "long", t("Breakout → take profit", "突破 → 止盈")],
+  [104, 10, "short", t("MA death cross → golden cross", "均线死叉 → 金叉")],
+  [118, 8, "long", t("Breakout → stop loss", "突破 → 止损")],
+  [130, 6, "short", t("MA death cross → stop loss", "均线死叉 → 止损")],
+  [143, 14, "long", t("MA golden cross → take profit", "均线金叉 → 止盈")],
+  [161, 9, "long", t("Breakout → death cross", "突破 → 死叉")],
 ];
 const QUANTITY = 1_200;
 

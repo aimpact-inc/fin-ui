@@ -1,12 +1,11 @@
 import { mount, Scroll, Text, View, type JSX } from "nsh";
-import type { Locale } from "fin-ui";
 import { GammaExposure, OpenInterest, OptionChain, OptionGreeks, StrategyPayoff, VolSmile } from "fin-ui";
 import { optionFixtures } from "./options-fixtures";
+import { lang, locale, t } from "./language";
 import "./palette";
 
-/** The option cards and charts. Change `locale` to see the others. */
-const locale = "zh-Hans" as Locale;
-const o = optionFixtures(locale === "en" ? "en" : "zh");
+/** The option cards and charts. */
+const o = optionFixtures(lang);
 
 function Frame(props: { title: string; children?: JSX.Element }) {
   return (
@@ -21,14 +20,14 @@ function Options() {
   return (
     <Scroll class="flex-1 bg-background">
       <View class="gap-4 p-6">
-        <Frame title="期权链"><OptionChain snapshot={o.chain} locale={locale} /></Frame>
-        <Frame title="希腊值"><OptionGreeks snapshot={o.contract} locale={locale} /></Frame>
-        <Frame title="波动率微笑"><VolSmile snapshot={o.smile} locale={locale} /></Frame>
-        <Frame title="持仓量分布"><OpenInterest snapshot={o.chain} locale={locale} /></Frame>
-        <Frame title="Gamma 敞口">
+        <Frame title={t("Option chain", "期权链")}><OptionChain snapshot={o.chain} locale={locale} /></Frame>
+        <Frame title={t("Greeks", "希腊值")}><OptionGreeks snapshot={o.contract} locale={locale} /></Frame>
+        <Frame title={t("Volatility smile", "波动率微笑")}><VolSmile snapshot={o.smile} locale={locale} /></Frame>
+        <Frame title={t("Open interest by strike", "持仓量分布")}><OpenInterest snapshot={o.chain} locale={locale} /></Frame>
+        <Frame title={t("Gamma exposure", "Gamma 敞口")}>
           <GammaExposure snapshot={o.chain} multiplier={100} ratePercent={4} locale={locale} />
         </Frame>
-        <Frame title="策略盈亏"><StrategyPayoff snapshot={o.strategy} locale={locale} /></Frame>
+        <Frame title={t("Strategy payoff", "策略盈亏")}><StrategyPayoff snapshot={o.strategy} locale={locale} /></Frame>
       </View>
     </Scroll>
   );
