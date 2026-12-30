@@ -3,6 +3,7 @@
   "id": "com.aimpact.finui.gallery",
   "version": "0.0.0",
   "build": 1,
+  "web": { "history": true },
   "tailwind": {
     "fontFamily": {
       "serif": "Source Serif 4, Noto Serif SC"
