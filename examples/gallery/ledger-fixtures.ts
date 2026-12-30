@@ -1,6 +1,6 @@
 import type { LedgerColumn, LedgerFigure } from "fin-ui";
 
-/** Written text as a model hands it over after reading the web: units inside the cells, notes of uneven length. */
+/** Written text as a model hands it over after reading the web: units inside the cells, notes of uneven length. The companies are invented. */
 export const FUNDING: LedgerFigure[] = [
   { label: "聯邦資金有效利率（12/22）", value: "4.14%", note: "▲0.5pp 2025-12-22：3.64%" },
   { label: "美國 10 年期公債殖利率（12/24）", value: "5.04%", note: "▲0.85pp 2026-01-02：4.19%" },
@@ -27,12 +27,12 @@ export const COMPANY_COLUMNS: LedgerColumn[] = [
 ];
 
 export const COMPANIES: string[][] = [
-  ["NVIDIA", "截至 10/25 單季", "+$438 億", "長債 $324 億", "應收帳款 $810 億，1 月時為 $385 億"],
-  ["Micron", "截至 12/3 單季", "+$365 億（調整後）", "現金與投資約 $1,190 億", "另收客戶訂金 $137 億"],
-  ["SK hynix *", "第 3 季", "未取得", "淨現金 98.7 兆韓元", "長約涵蓋 2027–28 過半產出"],
-  ["TSMC *", "第 3 季", "+NT$4,766 億", "現金與證券約 NT$4 兆", "2026 capex $600–640 億；2027 未公布"],
-  ["Super Micro *", "FY26（至 6 月）", "營業現金流約 −$68 億", "6 月籌資 $56 億", "單一客戶占營收 44%"],
-  ["Alphabet", "第 3 季", "−$91 億", "長債 $1,251 億，一年前 $216 億", "2027 capex「顯著增加」"],
-  ["Oracle", "截至 11/30 半年", "−$298 億", "借款 $1,349 億；現金 $339 億", "下半財年自由現金流約 −$50 億"],
-  ["CoreWeave", "前 9 個月", "約 −$179 億", "債務本金 $475 億；現金 $41 億", "2027 到期本金 $110 億"],
+  ["Yunfan Chips", "截至 10/25 單季", "+$438 億", "長債 $324 億", "應收帳款 $810 億，1 月時為 $385 億"],
+  ["Lanhai Memory", "截至 12/3 單季", "+$365 億（調整後）", "現金與投資約 $1,190 億", "另收客戶訂金 $137 億"],
+  ["Starbridge *", "第 3 季", "未取得", "淨現金 98.7 兆韓元", "長約涵蓋 2027–28 過半產出"],
+  ["Beichen Foundry *", "第 3 季", "+NT$4,766 億", "現金與證券約 NT$4 兆", "2026 capex $600–640 億；2027 未公布"],
+  ["Qingshi Server *", "FY26（至 6 月）", "營業現金流約 −$68 億", "6 月籌資 $56 億", "單一客戶占營收 44%"],
+  ["Hanhai Search", "第 3 季", "−$91 億", "長債 $1,251 億，一年前 $216 億", "2027 capex「顯著增加」"],
+  ["Yuanhang DB", "截至 11/30 半年", "−$298 億", "借款 $1,349 億；現金 $339 億", "下半財年自由現金流約 −$50 億"],
+  ["Tianji Compute", "前 9 個月", "約 −$179 億", "債務本金 $475 億；現金 $41 億", "2027 到期本金 $110 億"],
 ];
