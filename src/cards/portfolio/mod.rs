@@ -13,7 +13,7 @@ pub mod summary;
 
 use nsh_core::prelude::*;
 
-use crate::base::{Locale, PriceConvention, broken_header, direction_class};
+use crate::base::{Locale, PriceConvention, broken_label, direction_class};
 use crate::cards::common::{classes, cls};
 use crate::cards::data::percent_text;
 use crate::core::format::{self, Direction, format_number};
@@ -43,7 +43,7 @@ pub enum Side {
 
 /// A table line of cells, each `(share of the width, side, content)`, over a thin rule.
 pub fn row(cells: Vec<(f32, Side, AnyElement)>, header: bool) -> View {
-    fitted_row(cells, header, TableFit::Cut, &[])
+    fitted_row(cells, header, TableFit::OneLine, &[])
 }
 
 /// The room between two columns of a [`fitted_row`], in points: `[one line, compact]`.
@@ -57,11 +57,11 @@ pub(crate) fn fitted_row(
     floors: &[f32],
 ) -> View {
     view()
-        .app_class(cls(match (header, fit) {
-            (true, TableFit::Compact) => "flex-row items-end gap-2 border-b border-border pb-1.5",
-            (false, TableFit::Compact) => "flex-row items-center gap-2 border-b border-border py-2",
-            (true, _) => "flex-row items-center gap-3 border-b border-border pb-1.5",
-            (false, _) => "flex-row items-center gap-3 border-b border-border py-2",
+        .app_class(cls(match (header, fit.is_compact()) {
+            (true, true) => "flex-row items-end gap-2 border-b border-border pb-1.5",
+            (false, true) => "flex-row items-center gap-2 border-b border-border py-2",
+            (true, false) => "flex-row items-center gap-3 border-b border-border pb-1.5",
+            (false, false) => "flex-row items-center gap-3 border-b border-border py-2",
         }))
         .children(
             cells
@@ -93,7 +93,7 @@ pub fn head(label: impl Into<SharedString>) -> AnyElement {
 
 /// The header of a compact table's column no narrower than `floor`, on two lines where it needs them.
 pub(crate) fn compact_head(label: &'static str, side: Side, floor: f32) -> AnyElement {
-    text(broken_header(label, floor))
+    text(broken_label(label, floor))
         .number_of_lines(2)
         .app_class(cls(match side {
             Side::Start => "text-xs font-medium text-muted-foreground",

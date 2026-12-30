@@ -34,7 +34,7 @@ pub use atoms::{
 };
 pub use badge::{Tone, badge};
 pub use card::{card, footnote};
-pub(crate) use columns::{broken_header, figures_width, small_widths, widest};
+pub(crate) use columns::{broken_label, columns_pane, figures_width, small_widths, widest};
 pub use cue::info_cue;
 pub use delta::{delta, direction_class};
 pub use frozen_table::{

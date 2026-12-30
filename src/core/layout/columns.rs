@@ -11,11 +11,19 @@ pub enum TableFit {
     OneLine,
     /// Too narrow for that: headers take two lines and the columns stand closer.
     Compact,
-    /// Too narrow for either: the columns share the width by weight alone, and long text is cut.
-    Cut,
+    /// Too narrow for either: compact columns that scroll sideways beside the one that names each row.
+    Scroll,
 }
 
-/// The least width of each column, in points, in the two layouts that cut nothing.
+impl TableFit {
+    /// Whether headers take two lines and the columns stand closer, scrolled or not.
+    #[must_use]
+    pub const fn is_compact(self) -> bool {
+        matches!(self, Self::Compact | Self::Scroll)
+    }
+}
+
+/// The least width of each column, in points, that cuts nothing.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ColumnFloors {
     pub one_line: Vec<f32>,
@@ -33,17 +41,16 @@ impl ColumnFloors {
         } else if needs(&self.compact, gaps[1]) <= width {
             TableFit::Compact
         } else {
-            TableFit::Cut
+            TableFit::Scroll
         }
     }
 
-    /// The least widths under `fit`; none where text is cut.
+    /// The least widths under `fit`.
     #[must_use]
     pub fn of(&self, fit: TableFit) -> &[f32] {
         match fit {
             TableFit::OneLine => &self.one_line,
-            TableFit::Compact => &self.compact,
-            TableFit::Cut => &[],
+            TableFit::Compact | TableFit::Scroll => &self.compact,
         }
     }
 }
@@ -80,7 +87,7 @@ mod tests {
     use crate::core::layout::text_em;
 
     #[test]
-    fn a_table_goes_compact_before_it_cuts() {
+    fn a_table_goes_compact_before_it_scrolls() {
         let floors = ColumnFloors {
             one_line: vec![60.0, 40.0],
             compact: vec![40.0, 30.0],
@@ -90,8 +97,8 @@ mod tests {
         assert_eq!(fit(112.0), TableFit::OneLine);
         assert_eq!(fit(111.0), TableFit::Compact);
         assert_eq!(fit(78.0), TableFit::Compact);
-        assert_eq!(fit(77.0), TableFit::Cut);
-        assert!(floors.of(TableFit::Cut).is_empty());
+        assert_eq!(fit(77.0), TableFit::Scroll);
+        assert_eq!(floors.of(TableFit::Scroll), [40.0, 30.0]);
     }
 
     #[test]

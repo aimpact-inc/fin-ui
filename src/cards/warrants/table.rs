@@ -6,7 +6,10 @@ use nsh_core::prelude::*;
 use super::labels::{WarrantLabels, warrant_labels};
 use super::spec::{WarrantKind, WarrantRow, WarrantTableSnapshot};
 use super::{kind_chip, kind_name};
-use crate::base::{Locale, PriceConvention, figures_width, segmented, share_bar, small_widths};
+use crate::base::{
+    Locale, PriceConvention, broken_label, columns_pane, figures_width, segmented, share_bar,
+    small_widths,
+};
 use crate::cards::common::cls;
 use crate::cards::data::{percent_text, price_text};
 use crate::cards::options::decimals;
@@ -73,6 +76,12 @@ const CHIP_INSET: f32 = 12.0;
 const BAR: f32 = 32.0;
 const BAR_GAP: f32 = 6.0;
 const BAR_FIGURE: f32 = 48.0;
+
+/// The heights of a table that scrolls, in points, which keep the codes level with their figures: the header with its
+/// two lines, a row whose issuer takes one line, and what a second line adds.
+const HEADER_HEIGHT: f32 = 39.0;
+const ROW_HEIGHT: f32 = 55.0;
+const ISSUER_LINE: f32 = 16.0;
 
 fn headers(w: &WarrantLabels) -> [&'static str; 11] {
     [
@@ -157,13 +166,32 @@ fn floors(rows: &[WarrantRow], w: &WarrantLabels, locale: Locale) -> ColumnFloor
     ColumnFloors { one_line, compact }
 }
 
+/// An issuer as it stands beside columns that scroll: whole, on two lines where it is long.
+fn fixed_issuer(r: &WarrantRow) -> SharedString {
+    broken_label(&r.issuer, ISSUER_MAX)
+}
+
+/// The width of the code column beside columns that scroll, no narrower than `floor`.
+fn fixed_width(rows: &[WarrantRow], floor: f32) -> f32 {
+    rows.iter()
+        .map(|r| {
+            let [one, two] = small_widths(&r.issuer);
+            if one > ISSUER_MAX { two } else { one }
+        })
+        .fold(floor, f32::max)
+}
+
 /// A product's code and its issuer, which goes under the code where the table is compact.
 fn who(r: &WarrantRow, fit: TableFit) -> AnyElement {
     let code = text(r.code.clone())
         .number_of_lines(1)
         .app_class(cls("text-sm font-semibold tabular-nums text-foreground"));
-    let issuer = text(r.issuer.clone());
-    if fit == TableFit::Compact {
+    let issuer = text(if fit == TableFit::Scroll {
+        fixed_issuer(r)
+    } else {
+        r.issuer.clone()
+    });
+    if fit.is_compact() {
         view()
             .app_class(cls("gap-0.5"))
             .child(code)
@@ -184,7 +212,7 @@ fn who(r: &WarrantRow, fit: TableFit) -> AnyElement {
 /// The outstanding share and its bar, which goes under the figure where the table is compact.
 fn outstanding(percent: f64, written: String, fit: TableFit) -> AnyElement {
     let bar = share_bar(percent, "bg-chart-3", "w-8 shrink-0");
-    if fit == TableFit::Compact {
+    if fit.is_compact() {
         view()
             .app_class(cls("items-end gap-1"))
             .child(figure(written, "text-foreground"))
@@ -210,7 +238,8 @@ const fn side(column: usize) -> Side {
 
 /// Code and issuer, kind, strike, call level, expiry, outstanding share (with a bar), premium, effective gearing,
 /// implied volatility, last price and today's change, under a kind filter with counts. Where they do not fit on one
-/// line, headers take two, the issuer goes under its code and the bar under its figure.
+/// line, headers take two, the issuer goes under its code and the bar under its figure. Where they do not fit then
+/// either, they scroll sideways beside the codes.
 #[component]
 pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoElement {
     let filter = signal(ALL);
@@ -244,6 +273,7 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
         let gaps = ROW_GAPS.map(|gap| gap * (GROWS.len() - 1) as f32);
         floors.with(|f| f.fit(width.get(), gaps))
     });
+    let moved = signal(0.0_f32);
     let table = dynamic(move || {
         let locale = props.locale.get();
         let fit = fit.get();
@@ -251,16 +281,23 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
         let convention = PriceConvention::resolve(props.convention.get(), locale);
         let w = warrant_labels(locale);
         props.snapshot.with(|s| {
-            let line = |cells: Vec<AnyElement>, header: bool| {
-                let cells = cells.into_iter().zip(GROWS).enumerate();
-                fitted_row(
-                    cells
-                        .map(|(i, (cell, grow))| (grow, side(i), cell))
-                        .collect(),
-                    header,
-                    fit,
-                    &floors,
-                )
+            // A line's code cell, `height` tall, where it stands beside figures that scroll, and the rest of the line.
+            let line = |cells: Vec<AnyElement>, header: bool, height: f32| {
+                let mut cells: Vec<_> = cells
+                    .into_iter()
+                    .zip(GROWS)
+                    .enumerate()
+                    .map(|(i, (cell, grow))| (grow, side(i), cell))
+                    .collect();
+                if fit == TableFit::Scroll {
+                    let figures = cells.split_off(1);
+                    (
+                        Some(fitted_row(cells, header, fit, &[]).h(px(height))),
+                        fitted_row(figures, header, fit, &floors[1..]).h(px(height)),
+                    )
+                } else {
+                    (None, fitted_row(cells, header, fit, &floors))
+                }
             };
             let blank = || figure("", "text-muted-foreground");
             let uncovered = s.rows.iter().filter(|r| r.kind.is_none()).count();
@@ -268,12 +305,16 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                 headers(w)
                     .into_iter()
                     .enumerate()
-                    .map(|(i, label)| match fit {
-                        TableFit::Compact => compact_head(label, side(i), floors[i]),
-                        _ => head(label),
+                    .map(|(i, label)| {
+                        if fit.is_compact() {
+                            compact_head(label, side(i), floors[i])
+                        } else {
+                            head(label)
+                        }
                     })
                     .collect(),
                 true,
+                HEADER_HEIGHT,
             );
             let lines = chosen(&s.rows, filter.get()).into_iter().map(|r| {
                 let kind = r
@@ -306,9 +347,34 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
                         figure(change, tone(r.change_percent, convention)),
                     ],
                     false,
+                    if fixed_issuer(r).contains('\n') {
+                        ROW_HEIGHT + ISSUER_LINE
+                    } else {
+                        ROW_HEIGHT
+                    },
                 )
-                .into_element()
             });
+            let (codes, figures): (Vec<_>, Vec<_>) = std::iter::once(header).chain(lines).unzip();
+            let table = if fit == TableFit::Scroll {
+                let gap = ROW_GAPS[1];
+                let columns = &floors[1..];
+                let width = columns.iter().sum::<f32>() + gap * (columns.len() - 1) as f32;
+                view()
+                    .flex_row()
+                    .child(
+                        view()
+                            .w(px(fixed_width(&s.rows, floors[0]) + gap))
+                            .flex_shrink_0()
+                            .children(codes.into_iter().flatten().collect::<Vec<_>>()),
+                    )
+                    .child(columns_pane(
+                        view().w(px(width)).children(figures),
+                        0.0,
+                        moved,
+                    ))
+            } else {
+                view().children(figures)
+            };
             let mut notes = vec![w.by_gearing.to_owned()];
             if uncovered > 0 {
                 notes.push((w.not_covered)(uncovered));
@@ -317,7 +383,7 @@ pub fn WarrantTable(props: WarrantTableProps, _cx: Scope<NoEvent>) -> impl IntoE
             notes.push((w.outstanding_on)(&s.outstanding_as_of));
             view()
                 .app_class(cls("gap-3"))
-                .child(view().child(header).children(lines.collect::<Vec<_>>()))
+                .child(table)
                 .child(text(notes.join(" · ")).app_class(cls("text-xs text-muted-foreground")))
         })
     });

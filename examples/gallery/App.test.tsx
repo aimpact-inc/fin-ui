@@ -165,6 +165,32 @@ test("a narrow card cuts no figure of the warrant table or the option chain", as
   }
 });
 
+test("on a phone the warrant table and the option chain scroll beside the codes and the strikes", async () => {
+  // Of one row each: the figures left to right, one list for each part that scrolls.
+  for (const [entry, fixed, sides] of [
+    ["./Warrants.tsx", "45678", [["45678", "27-06-29", "17.8 倍", "0.236", "+31.1%"]]],
+    ["./Options.tsx", "行权价", [["1.27万", "0.40", "+26.91%", "9.01"], ["19.38", "−5.49%", "−0.60", "6,766"]]],
+  ] as const) {
+    const app = await open(entry, { width: 375, height: 900 });
+    const at = (figure: string) => app.layout(`text:${figure}`)!;
+    const still = at(fixed);
+    for (const figures of sides) {
+      for (const [i, figure] of figures.slice(1).entries()) {
+        const before = at(figures[i]!);
+        expect(before.x + before.width).toBeLessThanOrEqual(at(figure).x);
+        // Level with its row; a code stands above its issuer, so half a line higher.
+        expect(Math.abs(at(figure).y - at(sides[0][0]).y)).toBeLessThanOrEqual(10);
+      }
+    }
+    // The last column starts out of sight, and comes in while the code or the strike stays.
+    const last = sides.at(-1)!.at(-1)!;
+    expect(at(last).clipped).toBe(true);
+    await app.scroll(`text:${last}`, 1000);
+    expect(at(last).clipped).toBe(false);
+    expect(at(fixed)).toEqual(still);
+  }
+});
+
 test("a sector's label ends before its cell", async () => {
   const app = await open("./App.tsx", { width: 720, height: 900 });
   const label = app.layout("text:Technology · +30.6亿")!;
