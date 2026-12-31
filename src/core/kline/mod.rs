@@ -49,10 +49,10 @@ pub use indicators::{
     compute,
 };
 pub use layout::{
-    Candle, ChartType, ComparedLine, Frame, HistogramBar, IndicatorPane, IndicatorValue, LastPrice,
-    LayoutOptions, Pane, PaneRatios, PaneSeries, Polyline, PositionedDateTick, PriceScale, Readout,
-    Rect, SeriesKind, SeriesPane, SeriesStyle, Sign, Size, SubPaneFamily, ValueTick, VolumeBar,
-    VolumePane, layout, layout_compared, readout,
+    Candle, ChartData, ChartType, ComparedLine, Frame, HistogramBar, IndicatorPane, IndicatorValue,
+    LastPrice, LayoutOptions, Pane, PaneRatios, PaneSeries, Polyline, PositionedDateTick,
+    PriceScale, Readout, Rect, SeriesKind, SeriesPane, SeriesStyle, Sign, Size, SubPaneFamily,
+    ValueTick, VolumeBar, VolumePane, layout, layout_compared, layout_data, readout,
 };
 pub use markers::{Extremes, cutoff_bar, marker_bar, window_extremes};
 pub use profile::{ProfileRow, VolumeProfile, volume_profile};

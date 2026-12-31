@@ -1,4 +1,4 @@
-import { expect, open, test } from "nsh/test";
+import { expect, open, test, type LayoutTreeNode } from "nsh/test";
 
 const status = (app: { texts(): string[] }) => app.texts().find((t) => /^1[DWM] · /.test(t)) ?? "";
 
@@ -162,6 +162,21 @@ test("Workbench compares the other symbols from the first bar on screen", async 
   await app.waitUntil(() => compared().length === 2 && compared()[0] !== latest[0]);
   await app.press("Stop comparing");
   await app.waitUntil(() => compared().length === 0);
+});
+
+test("a chart has a canvas only for what it draws", async () => {
+  const app = await open("./Workbench.tsx", { platform: "macos", width: 900, height: 700 });
+  const canvases = () => {
+    const count = (nodes: LayoutTreeNode[]): number =>
+      nodes.reduce((n, node) => n + (node.type === "canvas" ? 1 : 0) + count(node.children), 0);
+    return count(app.layoutTree());
+  };
+  const before = canvases();
+  // Two other symbols over the price: a line, so a canvas, each.
+  await app.press("role:button[Compare]");
+  expect(canvases()).toBe(before + 2);
+  await app.press("role:button[Stop comparing]");
+  expect(canvases()).toBe(before);
 });
 
 test("Workbench reads in Chinese for a Chinese reader", async () => {

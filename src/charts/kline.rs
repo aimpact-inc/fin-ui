@@ -23,11 +23,11 @@ use crate::core::kline::drawing::{
 };
 use crate::core::kline::editor::{self, Editor, Outcome};
 use crate::core::kline::{
-    self, Action, Bar, Candle, ChartType, DateTickKind, Direction, Fling, Frame, GestureRecognizer,
-    Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios, PaneSeries,
-    Point as CorePoint, PriceScale, Readout, Rect, Scale, SeriesChange, SeriesStyle, Session, Sign,
-    SubPaneFamily, UtcDateTime, Viewport, bars_from_columns, compare_closes, layout_compared,
-    marker_bar, readout, series_from_columns,
+    self, Action, Bar, Candle, ChartData, ChartType, DateTickKind, Direction, Fling, Frame,
+    GestureRecognizer, Indicator, IndicatorName, InputEvent, Key, LayoutOptions, PaneRatios,
+    PaneSeries, Point as CorePoint, Polyline, PriceScale, Readout, Rect, Scale, SeriesChange,
+    SeriesStyle, Session, Sign, SubPaneFamily, UtcDateTime, Viewport, bars_from_columns,
+    compare_closes, layout_data, marker_bar, readout, series_from_columns,
 };
 
 mod marks;
@@ -1022,6 +1022,11 @@ pub(crate) fn kline_view(
             })
         })
     });
+    // Apart from `frame`, so a pan or a zoom computes no indicator again.
+    let chart_data = computed(move || {
+        indicators
+            .with(|indicators| ChartData::new(bars.get(), indicators, series.get(), compares.get()))
+    });
     let viewport = signal(Viewport::default());
     let frame = computed(move || {
         let s = size.get();
@@ -1046,26 +1051,17 @@ pub(crate) fn kline_view(
         };
         let measure = |text: &str| measure_text(LABEL_FONT, text).0;
         let viewport = viewport.get();
-        bars.with(|bars| {
-            indicators.with(|indicators| {
-                series.with(|series| {
-                    compares.with(|compares| {
-                        layout_compared(
-                            bars,
-                            &viewport,
-                            indicators,
-                            series,
-                            compares,
-                            kline::Size {
-                                width: s.width.0,
-                                height: s.height.0,
-                            },
-                            &options,
-                            &measure,
-                        )
-                    })
-                })
-            })
+        chart_data.with(|data| {
+            layout_data(
+                data,
+                &viewport,
+                kline::Size {
+                    width: s.width.0,
+                    height: s.height.0,
+                },
+                &options,
+                &measure,
+            )
         })
     });
     let ctx = Ctx {
@@ -1369,7 +1365,7 @@ pub(crate) fn kline_view(
             })
         })
         .on_layout(move |b: &Bounds<Points>| ctx.resize(size, b.size))
-        .child(layer(props.grid_class, frame, paint_grid))
+        .child(layer(props.grid_class, frame, |_| true, paint_grid))
         .child(liquidation_layer(
             props.liquidations,
             props.liquidation_class,
@@ -1380,32 +1376,55 @@ pub(crate) fn kline_view(
             props.volume_profile_class,
             frame,
         ))
-        .child(layer(props.up_class, frame, |p, f| {
-            paint_direction(p, f, Some(Direction::Up))
-        }))
-        .child(layer(props.down_class, frame, |p, f| {
-            paint_direction(p, f, Some(Direction::Down))
-        }))
-        .child(layer(props.flat_class, frame, |p, f| {
+        .child(layer(
+            props.up_class,
+            frame,
+            |_| true,
+            |p, f| paint_direction(p, f, Some(Direction::Up)),
+        ))
+        .child(layer(
+            props.down_class,
+            frame,
+            |_| true,
+            |p, f| paint_direction(p, f, Some(Direction::Down)),
+        ))
+        .child(layer(props.flat_class, frame, has_flat, |p, f| {
             paint_direction(p, f, None)
         }))
-        .child(layer(props.line_class, frame, paint_price_line))
+        .child(layer(
+            props.line_class,
+            frame,
+            |f| f.chart_type.is_line(),
+            paint_price_line,
+        ))
         .children(
             (0..SERIES_SLOTS)
-                .map(|i| layer(series_class(i), frame, move |p, f| paint_series(p, f, i)))
+                .map(|i| {
+                    layer(
+                        series_class(i),
+                        frame,
+                        move |f| has_series(f, i),
+                        move |p, f| paint_series(p, f, i),
+                    )
+                })
                 .collect::<Vec<_>>(),
         )
         .children(
             (0..COMPARE_SLOTS)
                 .map(|i| {
                     let class = move || props.compare_classes.with(|c| c.get(i).cloned());
-                    layer(class, frame, move |p, f| match f.compares.get(i) {
-                        Some(line) => stroke_segments(
-                            p.line_width(px(1.5)),
-                            line.segments.iter().map(Vec::as_slice),
-                        ),
-                        None => p,
-                    })
+                    layer(
+                        class,
+                        frame,
+                        move |f| i < f.compares.len(),
+                        move |p, f| match f.compares.get(i) {
+                            Some(line) => stroke_segments(
+                                p.line_width(px(1.5)),
+                                line.segments.iter().map(Vec::as_slice),
+                            ),
+                            None => p,
+                        },
+                    )
                 })
                 .collect::<Vec<_>>(),
         )
@@ -1933,41 +1952,59 @@ fn schedule_deadline(input: &Shared, ctx: Ctx) {
     }));
 }
 
-/// A canvas in a view with `class`, drawing `draw` of the frame.
-fn layer<C>(
+/// A canvas over the chart in a view with `class`, there only while `shown`: each is a bitmap of the chart's size that the
+/// platform keeps and composites on every frame, blank or not, and a chart has many more layers than it uses.
+fn sheet<C>(
     class: C,
-    frame: Memo<Frame>,
-    draw: impl Fn(Painter, &Frame) -> Painter + 'static,
+    shown: impl Fn() -> bool + 'static,
+    draw: impl Fn() -> Painter + 'static,
 ) -> impl IntoElement
 where
     C: IntoReactive<Option<SharedString>> + 'static,
 {
+    let draw = Rc::new(draw);
     view()
         .absolute()
         .inset_0()
         .pointer_events(PointerEvents::None)
         .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new()
-                    .fill_style_from_view(SvgPaint::CurrentColor)
-                    .stroke_style_from_view(SvgPaint::CurrentColor)
-                    .line_width(px(1.0));
-                frame.with(|f| {
-                    // A partially visible bar can have its center beyond the plot after a pan or zoom.
-                    let plot = Bounds::new(
-                        Point::default(),
-                        Size {
-                            width: px(f.main.rect.width),
-                            height: px(f.date_axis_rect.y),
-                        },
-                    );
-                    draw(p.begin_path().rect(plot).clip(), f)
-                })
+        .child(when(computed(shown), move || {
+            let draw = draw.clone();
+            canvas(move || draw()).absolute().inset_0()
+        }))
+}
+
+/// A [`sheet`] drawing `draw` of the frame, clipped to the plot, while the frame has what it draws (`shown`).
+fn layer<C>(
+    class: C,
+    frame: Memo<Frame>,
+    shown: impl Fn(&Frame) -> bool + 'static,
+    draw: impl Fn(Painter, &Frame) -> Painter + 'static,
+) -> impl IntoElement
+where
+    C: IntoReactive<Option<SharedString>> + 'static,
+{
+    sheet(
+        class,
+        move || frame.with(&shown),
+        move || {
+            let p = Painter::new()
+                .fill_style_from_view(SvgPaint::CurrentColor)
+                .stroke_style_from_view(SvgPaint::CurrentColor)
+                .line_width(px(1.0));
+            frame.with(|f| {
+                // A partially visible bar can have its center beyond the plot after a pan or zoom.
+                let plot = Bounds::new(
+                    Point::default(),
+                    Size {
+                        width: px(f.main.rect.width),
+                        height: px(f.date_axis_rect.y),
+                    },
+                );
+                draw(p.begin_path().rect(plot).clip(), f)
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The radius of a selected drawing's handles.
@@ -2017,27 +2054,28 @@ fn zone_layer(
     frame: Memo<Frame>,
     gains: bool,
 ) -> impl IntoElement {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
-                let p = in_price_pane(p, frame);
-                sketches.with(|all| {
-                    all.iter()
-                        .flat_map(|g| &g.shapes)
-                        .fold(p, |p, shape| match shape {
-                            Shape::Zone { points, gain } if *gain == gains => faint_fill(p, points),
-                            _ => p,
-                        })
-                })
+    sheet(
+        class,
+        move || {
+            sketches.with(|all| {
+                all.iter()
+                    .flat_map(|g| &g.shapes)
+                    .any(|shape| matches!(shape, Shape::Zone { gain, .. } if *gain == gains))
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+        move || {
+            let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+            let p = in_price_pane(p, frame);
+            sketches.with(|all| {
+                all.iter()
+                    .flat_map(|g| &g.shapes)
+                    .fold(p, |p, shape| match shape {
+                        Shape::Zone { points, gain } if *gain == gains => faint_fill(p, points),
+                        _ => p,
+                    })
+            })
+        },
+    )
 }
 
 /// The drawings of color `slot`: their lines, and their fills drawn faint, clipped to the price pane.
@@ -2051,53 +2089,48 @@ fn drawing_layer<C>(
 where
     C: IntoReactive<Option<SharedString>> + 'static,
 {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new()
-                    .fill_style_from_view(SvgPaint::CurrentColor)
-                    .stroke_style_from_view(SvgPaint::CurrentColor)
-                    .line_width(px(1.25));
-                let p = in_price_pane(p, frame);
-                let selected = selected.get();
-                sketches.with(|all| {
-                    let mine = || all.iter().filter(|g| g.color == slot);
-                    let p = mine()
-                        .flat_map(|g| &g.shapes)
-                        .fold(p, |p, shape| match shape {
-                            Shape::Fill { points } => faint_fill(p, points),
-                            Shape::Line { from, to, dashed } => p
-                                .line_dash(if *dashed { &DASH[..] } else { &[] })
-                                .begin_path()
-                                .move_to(px(from.x), px(from.y))
-                                .line_to(px(to.x), px(to.y))
-                                .stroke(),
-                            Shape::Label { .. } | Shape::Zone { .. } => p,
-                        });
-                    // The selected drawing's points, where a drag moves them.
-                    mine()
-                        .filter(|g| selected.as_deref() == Some(g.id.as_str()))
-                        .flat_map(|g| &g.handles)
-                        .fold(p.line_dash(&[]), |p, h| {
-                            p.begin_path()
-                                .arc(
-                                    px(h.x),
-                                    px(h.y),
-                                    px(HANDLE),
-                                    Radians(0.0),
-                                    Radians(std::f32::consts::TAU),
-                                )
-                                .fill()
-                        })
-                })
+    sheet(
+        class,
+        move || sketches.with(|all| all.iter().any(|g| g.color == slot)),
+        move || {
+            let p = Painter::new()
+                .fill_style_from_view(SvgPaint::CurrentColor)
+                .stroke_style_from_view(SvgPaint::CurrentColor)
+                .line_width(px(1.25));
+            let p = in_price_pane(p, frame);
+            let selected = selected.get();
+            sketches.with(|all| {
+                let mine = || all.iter().filter(|g| g.color == slot);
+                let p = mine()
+                    .flat_map(|g| &g.shapes)
+                    .fold(p, |p, shape| match shape {
+                        Shape::Fill { points } => faint_fill(p, points),
+                        Shape::Line { from, to, dashed } => p
+                            .line_dash(if *dashed { &DASH[..] } else { &[] })
+                            .begin_path()
+                            .move_to(px(from.x), px(from.y))
+                            .line_to(px(to.x), px(to.y))
+                            .stroke(),
+                        Shape::Label { .. } | Shape::Zone { .. } => p,
+                    });
+                // The selected drawing's points, where a drag moves them.
+                mine()
+                    .filter(|g| selected.as_deref() == Some(g.id.as_str()))
+                    .flat_map(|g| &g.handles)
+                    .fold(p.line_dash(&[]), |p, h| {
+                        p.begin_path()
+                            .arc(
+                                px(h.x),
+                                px(h.y),
+                                px(HANDLE),
+                                Radians(0.0),
+                                Radians(std::f32::consts::TAU),
+                            )
+                            .fill()
+                    })
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The drawings' labels: notes, levels and ranges, in their colors' classes.
@@ -2174,33 +2207,28 @@ fn liquidation_layer(
     class: Prop<Option<SharedString>>,
     frame: Memo<Frame>,
 ) -> impl IntoElement {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
-                levels.with(|levels| {
-                    let Some(levels) = levels else { return p };
-                    frame.with(|f| {
-                        let (left, right) = (f.main.rect.x, f.size.width - f.right_axis_width);
-                        pane_bands(f, levels).into_iter().fold(p, |p, b| {
-                            // 10% to 35% opacity by the band's share of the largest estimate.
-                            p.global_alpha(0.1 + 0.25 * b.weight as f32).fill_rect(
-                                px(left),
-                                px(b.top),
-                                px(right - left),
-                                px((b.bottom - b.top).max(1.0)),
-                            )
-                        })
+    sheet(
+        class,
+        move || levels.with(Option::is_some),
+        move || {
+            let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+            levels.with(|levels| {
+                let Some(levels) = levels else { return p };
+                frame.with(|f| {
+                    let (left, right) = (f.main.rect.x, f.size.width - f.right_axis_width);
+                    pane_bands(f, levels).into_iter().fold(p, |p, b| {
+                        // 10% to 35% opacity by the band's share of the largest estimate.
+                        p.global_alpha(0.1 + 0.25 * b.weight as f32).fill_rect(
+                            px(left),
+                            px(b.top),
+                            px(right - left),
+                            px((b.bottom - b.top).max(1.0)),
+                        )
                     })
                 })
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The bands' estimated sizes at the price pane's left, over the candles, in `class`.
@@ -2328,6 +2356,13 @@ fn paint_direction(p: Painter, f: &Frame, which: Option<Direction>) -> Painter {
         })
 }
 
+/// Whether [`paint_direction`] may draw a flat or close-only session.
+fn has_flat(f: &Frame) -> bool {
+    let flat = |d: Option<Direction>| d.is_none_or(|d| d == Direction::Flat);
+    f.candles.iter().any(|c| flat(c.direction))
+        || (f.volume.iter()).any(|v| v.bars.iter().any(|b| flat(b.direction)))
+}
+
 fn paint_candle(p: Painter, c: &Candle) -> Painter {
     let p = match c.wick {
         Some((top, bottom)) => p
@@ -2431,11 +2466,9 @@ fn paint_price_line(p: Painter, f: &Frame) -> Painter {
     stroke_segments(p.line_width(px(1.5)), std::iter::once(points.as_slice()))
 }
 
-/// The lines of slot `i`: the overlay's line `i`, each indicator pane's line `i`, the volume's average `i` and the
-/// `i`th line pane's line. The close line, when shown, is slot 0's.
-fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
-    let lines = f
-        .overlays
+/// The studies' lines of slot `i`: the overlay's line `i`, each indicator pane's line `i` and the volume's average `i`.
+fn study_lines(f: &Frame, i: usize) -> impl Iterator<Item = &Polyline> {
+    f.overlays
         .get(i)
         .into_iter()
         .chain(
@@ -2443,18 +2476,32 @@ fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
                 .iter()
                 .filter_map(move |pane| pane.lines.get(i)),
         )
-        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)));
-    let (dots, lines): (Vec<_>, Vec<_>) = lines.partition(|line| line.kind.is_dots());
-    let lines = lines.into_iter().map(|line| &line.segments);
-    let line_panes = f
-        .series
+        .chain(f.volume.iter().filter_map(move |v| v.overlays.get(i)))
+}
+
+/// The line panes' lines of slot `i`: the `i`th one's, then every [`SERIES_SLOTS`]th after it.
+fn pane_lines(f: &Frame, i: usize) -> impl Iterator<Item = &Vec<Vec<CorePoint>>> {
+    f.series
         .iter()
         .filter(|pane| pane.style == SeriesStyle::Line)
         .skip(i)
         .step_by(SERIES_SLOTS)
-        .map(|pane| &pane.line);
+        .map(|pane| &pane.line)
+}
+
+/// Whether [`paint_series`] draws anything in slot `i`.
+fn has_series(f: &Frame, i: usize) -> bool {
+    study_lines(f, i).next().is_some()
+        || pane_lines(f, i).next().is_some()
+        || (i == 0 && f.close_line.is_some())
+}
+
+/// The lines of slot `i`: the studies' and the line panes'. The close line, when shown, is slot 0's.
+fn paint_series(p: Painter, f: &Frame, i: usize) -> Painter {
+    let (dots, lines): (Vec<_>, Vec<_>) = study_lines(f, i).partition(|line| line.kind.is_dots());
+    let lines = lines.into_iter().map(|line| &line.segments);
     let p = lines
-        .chain(line_panes)
+        .chain(pane_lines(f, i))
         .fold(p.line_width(px(1.25)), |p, segments| {
             stroke_segments(p, segments.iter().map(Vec::as_slice))
         });
@@ -2496,38 +2543,33 @@ fn crosshair_layer(
     frame: Memo<Frame>,
     position: Memo<Option<CorePoint>>,
 ) -> impl IntoElement {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new()
-                    .stroke_style_from_view(SvgPaint::CurrentColor)
-                    .line_width(px(1.0))
-                    .line_dash(&[px(4.0), px(3.0)]);
-                let Some(at) = position.get() else {
-                    return p;
-                };
-                let x = at.x.round() + 0.5;
-                frame.with(|f| {
-                    let bottom = f.date_axis_rect.y;
-                    let right = f.size.width - f.right_axis_width;
-                    let y = at.y.clamp(0.0, bottom).round() + 0.5;
-                    p.begin_path()
-                        .move_to(px(x), px(0.0))
-                        .line_to(px(x), px(bottom))
-                        .stroke()
-                        .begin_path()
-                        .move_to(px(0.0), px(y))
-                        .line_to(px(right), px(y))
-                        .stroke()
-                })
+    sheet(
+        class,
+        move || position.with(Option::is_some),
+        move || {
+            let p = Painter::new()
+                .stroke_style_from_view(SvgPaint::CurrentColor)
+                .line_width(px(1.0))
+                .line_dash(&[px(4.0), px(3.0)]);
+            let Some(at) = position.get() else {
+                return p;
+            };
+            let x = at.x.round() + 0.5;
+            frame.with(|f| {
+                let bottom = f.date_axis_rect.y;
+                let right = f.size.width - f.right_axis_width;
+                let y = at.y.clamp(0.0, bottom).round() + 0.5;
+                p.begin_path()
+                    .move_to(px(x), px(0.0))
+                    .line_to(px(x), px(bottom))
+                    .stroke()
+                    .begin_path()
+                    .move_to(px(0.0), px(y))
+                    .line_to(px(right), px(y))
+                    .stroke()
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// One text label placed at `x`, `y` in points.
@@ -3132,46 +3174,41 @@ where
     C: IntoReactive<Option<SharedString>> + 'static,
 {
     let r = MARKER_RADIUS;
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
-                placed.with(|placed| {
-                    placed
-                        .iter()
-                        .filter(|m| m.glyph == glyph)
-                        .fold(p, |p, m| match glyph {
-                            Glyph::Event => p
-                                .begin_path()
-                                .arc(px(m.x), px(m.y), px(r), 0.0, std::f32::consts::TAU)
-                                .fill(),
-                            Glyph::Long => p
-                                .begin_path()
-                                .move_to(px(m.x), px(m.y - r - 0.5))
-                                .line_to(px(m.x + r + 0.5), px(m.y + r))
-                                .line_to(px(m.x - r - 0.5), px(m.y + r))
-                                .close_path()
-                                .fill(),
-                            Glyph::Short => p
-                                .begin_path()
-                                .move_to(px(m.x), px(m.y + r + 0.5))
-                                .line_to(px(m.x + r + 0.5), px(m.y - r))
-                                .line_to(px(m.x - r - 0.5), px(m.y - r))
-                                .close_path()
-                                .fill(),
-                            Glyph::Risk => {
-                                p.fill_rect(px(m.x - r), px(m.y - r), px(r * 2.0), px(r * 2.0))
-                            }
-                        })
-                })
+    sheet(
+        class,
+        move || placed.with(|all| all.iter().any(|m| m.glyph == glyph)),
+        move || {
+            let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+            placed.with(|placed| {
+                placed
+                    .iter()
+                    .filter(|m| m.glyph == glyph)
+                    .fold(p, |p, m| match glyph {
+                        Glyph::Event => p
+                            .begin_path()
+                            .arc(px(m.x), px(m.y), px(r), 0.0, std::f32::consts::TAU)
+                            .fill(),
+                        Glyph::Long => p
+                            .begin_path()
+                            .move_to(px(m.x), px(m.y - r - 0.5))
+                            .line_to(px(m.x + r + 0.5), px(m.y + r))
+                            .line_to(px(m.x - r - 0.5), px(m.y + r))
+                            .close_path()
+                            .fill(),
+                        Glyph::Short => p
+                            .begin_path()
+                            .move_to(px(m.x), px(m.y + r + 0.5))
+                            .line_to(px(m.x + r + 0.5), px(m.y - r))
+                            .line_to(px(m.x - r - 0.5), px(m.y - r))
+                            .close_path()
+                            .fill(),
+                        Glyph::Risk => {
+                            p.fill_rect(px(m.x - r), px(m.y - r), px(r * 2.0), px(r * 2.0))
+                        }
+                    })
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The markers' labels, boxed in `tag_class` like the crosshair's tags: an event's in `event_class`'s text color, a

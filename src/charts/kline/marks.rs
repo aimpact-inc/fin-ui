@@ -3,7 +3,8 @@
 use nsh_core::{SvgPaint, prelude::*};
 
 use super::{
-    Ctx, DASH, Frame, KLineSession, LEGEND_LINE, Label, Locale, TAG_PAD, WIDE_CHART, text_width,
+    Ctx, DASH, Frame, KLineSession, LEGEND_LINE, Label, Locale, TAG_PAD, WIDE_CHART, sheet,
+    text_width,
 };
 use crate::core::kline::axis::Session;
 use crate::core::kline::bars::Bar;
@@ -109,44 +110,39 @@ pub(super) fn extreme_layer<C>(
 where
     C: IntoReactive<Option<SharedString>> + 'static,
 {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new()
-                    .stroke_style_from_view(SvgPaint::CurrentColor)
-                    .line_width(px(1.0));
-                frame.with(|f| {
-                    let (left, right) = (f.main.rect.x, f.main.rect.right());
-                    placed.with(|placed| {
-                        placed.iter().fold(p, |p, m| {
-                            let y = m.tip_y.round() + 0.5;
-                            let p = if m.across {
-                                p.line_dash(&DASH)
-                                    .begin_path()
-                                    .move_to(px(left), px(y))
-                                    .line_to(px(right), px(y))
-                                    .stroke()
-                            } else {
-                                p
-                            };
-                            // A short tick from the tip toward its label.
-                            let toward = if m.label.x >= m.tip_x { 1.0 } else { -1.0 };
-                            p.line_dash(&[])
+    sheet(
+        class,
+        move || placed.with(|all| !all.is_empty()),
+        move || {
+            let p = Painter::new()
+                .stroke_style_from_view(SvgPaint::CurrentColor)
+                .line_width(px(1.0));
+            frame.with(|f| {
+                let (left, right) = (f.main.rect.x, f.main.rect.right());
+                placed.with(|placed| {
+                    placed.iter().fold(p, |p, m| {
+                        let y = m.tip_y.round() + 0.5;
+                        let p = if m.across {
+                            p.line_dash(&DASH)
                                 .begin_path()
-                                .move_to(px(m.tip_x), px(y))
-                                .line_to(px(m.tip_x + toward * TIP_GAP), px(y))
+                                .move_to(px(left), px(y))
+                                .line_to(px(right), px(y))
                                 .stroke()
-                        })
+                        } else {
+                            p
+                        };
+                        // A short tick from the tip toward its label.
+                        let toward = if m.label.x >= m.tip_x { 1.0 } else { -1.0 };
+                        p.line_dash(&[])
+                            .begin_path()
+                            .move_to(px(m.tip_x), px(y))
+                            .line_to(px(m.tip_x + toward * TIP_GAP), px(y))
+                            .stroke()
                     })
                 })
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// Where the adjustment cutoff falls: the x between the last adjusted bar and the first unadjusted one, with its
@@ -206,31 +202,26 @@ pub(super) fn cutoff_layer<C>(
 where
     C: IntoReactive<Option<SharedString>> + 'static,
 {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new()
-                    .stroke_style_from_view(SvgPaint::CurrentColor)
-                    .line_width(px(1.0))
-                    .line_dash(&DASH);
-                let Some(c) = placed.get() else {
-                    return p;
-                };
-                let x = c.x.round() + 0.5;
-                frame.with(|f| {
-                    p.begin_path()
-                        .move_to(px(x), px(f.main.rect.y))
-                        .line_to(px(x), px(f.main.rect.bottom()))
-                        .stroke()
-                })
+    sheet(
+        class,
+        move || placed.with(Option::is_some),
+        move || {
+            let p = Painter::new()
+                .stroke_style_from_view(SvgPaint::CurrentColor)
+                .line_width(px(1.0))
+                .line_dash(&DASH);
+            let Some(c) = placed.get() else {
+                return p;
+            };
+            let x = c.x.round() + 0.5;
+            frame.with(|f| {
+                p.begin_path()
+                    .move_to(px(x), px(f.main.rect.y))
+                    .line_to(px(x), px(f.main.rect.bottom()))
+                    .stroke()
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The extremes' and the cutoff's labels, boxed in `tag_class` like the crosshair's tags, in `class`'s text color.
