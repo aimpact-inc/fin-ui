@@ -6,8 +6,7 @@
 //! ticks, and per-bar readouts. Every pane shares the one viewport, so they pan, zoom and read the crosshair together.
 
 use std::ops::Range;
-
-use std::borrow::Cow;
+use std::sync::{Arc, OnceLock};
 
 use super::{
     Bar, Direction, Point,
@@ -555,18 +554,14 @@ pub struct Frame {
     pub last_price: Option<LastPrice>,
     /// Non-overlapping date ticks across `visible`: trading-day or clock boundaries, by [`LayoutOptions::session`].
     pub date_ticks: Vec<PositionedDateTick>,
-    /// Bar snapshot retained so [`readout`] can serve tooltips and screen readers directly from `Frame`.
-    bars_snapshot: Vec<Bar>,
-    /// All active indicator series retained for [`readout`].
-    series_snapshot: Vec<(SeriesKind, Vec<Option<f64>>)>,
-    /// The extra series' values retained for [`readout`].
-    extra_snapshot: Vec<Vec<Option<f64>>>,
+    /// What was laid out, shared so [`readout`] can serve tooltips and screen readers directly from `Frame`.
+    data: ChartData,
 }
 
 impl Frame {
     /// Returns the total number of bars in the underlying series.
     pub fn bar_count(&self) -> usize {
-        self.bars_snapshot.len()
+        self.data.0.bars.len()
     }
 
     /// Builds a [`Readout`] for `bar_index`, or `None` if `bar_index` is out of bounds.
@@ -588,15 +583,15 @@ impl Frame {
 impl Frame {
     /// The date of bar `index` as the source wrote it; `None` past the bars.
     pub fn date(&self, index: usize) -> Option<&str> {
-        self.bars_snapshot.get(index).map(|bar| bar.date.as_str())
+        self.data.0.bars.get(index).map(|bar| bar.date.as_str())
     }
 }
 
 /// Returns `None` if `bar_index >= frame.bar_count()`.
 pub fn readout(frame: &Frame, bar_index: usize) -> Option<Readout> {
-    let bar = frame.bars_snapshot.get(bar_index)?;
+    let bar = frame.data.0.bars.get(bar_index)?;
     let (change, change_pct) = if bar_index > 0 {
-        let prev_close = frame.bars_snapshot[bar_index - 1].close;
+        let prev_close = frame.data.0.bars[bar_index - 1].close;
         let diff = bar.close - prev_close;
         let pct = if prev_close != 0.0 {
             Some((diff / prev_close) * 100.0)
@@ -608,7 +603,9 @@ pub fn readout(frame: &Frame, bar_index: usize) -> Option<Readout> {
         (None, None)
     };
     let indicators = frame
-        .series_snapshot
+        .data
+        .0
+        .all_series
         .iter()
         .map(|(kind, values)| IndicatorValue {
             kind: *kind,
@@ -629,14 +626,17 @@ pub fn readout(frame: &Frame, bar_index: usize) -> Option<Readout> {
         change_pct,
         indicators,
         series: frame
-            .extra_snapshot
+            .data
+            .0
+            .extra
             .iter()
-            .map(|values| values.get(bar_index).copied().flatten())
+            .map(|series| series.values.get(bar_index).copied().flatten())
             .collect(),
     })
 }
 
 /// One indicator sub-pane's series.
+#[derive(Debug)]
 struct SubGroup {
     family: SubPaneFamily,
     lines: Vec<(SeriesKind, Vec<Option<f64>>)>,
@@ -645,15 +645,35 @@ struct SubGroup {
     sign_by_trend: bool,
 }
 
-/// Every series the panes draw: the indicators computed from the bars, and the extra series as given.
-struct ComputedIndicators<'a> {
+/// What a chart draws whatever its viewport and size: the bars, the indicators computed over all of them, and the extra
+/// and compared series. Computing it costs time in proportion to the whole history, so a chart makes it once per change
+/// of data or indicators and lays it out ([`layout_data`]) on every pan and zoom. A clone shares it.
+#[derive(Debug, Clone)]
+pub struct ChartData(Arc<Computed>);
+
+#[derive(Debug)]
+struct Computed {
+    bars: Vec<Bar>,
+    /// The Heikin-Ashi bars, once a chart of that type asks for them.
+    heikin_ashi: OnceLock<Vec<Bar>>,
     main_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
     volume_overlays: Vec<(SeriesKind, Vec<Option<f64>>)>,
     subs: Vec<SubGroup>,
     all_series: Vec<(SeriesKind, Vec<Option<f64>>)>,
-    extra: &'a [PaneSeries],
+    extra: Vec<PaneSeries>,
     /// The compared instruments' closes, one per bar.
-    compares: &'a [Vec<Option<f64>>],
+    compares: Vec<Vec<Option<f64>>>,
+}
+
+impl PartialEq for ChartData {
+    fn eq(&self, other: &Self) -> bool {
+        let (a, b) = (&*self.0, &*other.0);
+        Arc::ptr_eq(&self.0, &other.0)
+            || (a.bars == b.bars
+                && a.all_series == b.all_series
+                && a.extra == b.extra
+                && a.compares == b.compares)
+    }
 }
 
 struct PaneBands {
@@ -679,16 +699,8 @@ pub fn layout(
     options: &LayoutOptions,
     measure: &dyn Fn(&str) -> f32,
 ) -> Frame {
-    layout_compared(
-        bars,
-        viewport,
-        indicators,
-        series,
-        &[],
-        size,
-        options,
-        measure,
-    )
+    let data = ChartData::new(bars.to_vec(), indicators, series.to_vec(), Vec::new());
+    layout_data(&data, viewport, size, options, measure)
 }
 
 /// [`layout`] with other instruments' lines over the price pane: `compares` holds each one's closes, one per bar, as
@@ -701,6 +713,24 @@ pub fn layout_compared(
     indicators: &[Indicator],
     series: &[PaneSeries],
     compares: &[Vec<Option<f64>>],
+    size: Size,
+    options: &LayoutOptions,
+    measure: &dyn Fn(&str) -> f32,
+) -> Frame {
+    let data = ChartData::new(
+        bars.to_vec(),
+        indicators,
+        series.to_vec(),
+        compares.to_vec(),
+    );
+    layout_data(&data, viewport, size, options, measure)
+}
+
+/// [`layout_compared`] of data computed before: what a pan, a zoom or a resize runs. It computes no indicator and copies
+/// no bar.
+pub fn layout_data(
+    data: &ChartData,
+    viewport: &Viewport,
     size: Size,
     options: &LayoutOptions,
     measure: &dyn Fn(&str) -> f32,
@@ -736,17 +766,20 @@ pub fn layout_compared(
             series: Vec::new(),
             last_price: None,
             date_ticks: Vec::new(),
-            bars_snapshot: bars.to_vec(),
-            series_snapshot: Vec::new(),
-            extra_snapshot: Vec::new(),
+            data: data.clone(),
         };
     }
 
-    let computed = compute_all_indicators(bars, indicators, series, compares);
+    let computed = &*data.0;
+    let (bars, series, compares) = (
+        computed.bars.as_slice(),
+        computed.extra.as_slice(),
+        computed.compares.as_slice(),
+    );
     // The bars the candles draw: Heikin-Ashi ones for that chart type, else the sessions themselves.
-    let shape: Cow<[Bar]> = match options.chart_type {
-        ChartType::HeikinAshi => Cow::Owned(heikin_ashi(bars)),
-        _ => Cow::Borrowed(bars),
+    let shape = match options.chart_type {
+        ChartType::HeikinAshi => computed.heikin_ashi.get_or_init(|| heikin_ashi(bars)),
+        _ => bars,
     };
     let has_volume = options.show_volume || !computed.volume_overlays.is_empty();
 
@@ -764,17 +797,17 @@ pub fn layout_compared(
     // Two-pass right-axis width convergence:
     // Pass 1 estimates ticks over `size.width`; Pass 2 re-evaluates visible range and ticks on `plot_width`.
     let mut right_axis_width = estimate_right_axis_width(
-        bars, &shape, viewport, size.width, &computed, &bands, options, measure,
+        bars, shape, viewport, size.width, computed, &bands, options, measure,
     )
     .min(size.width);
 
     let plot_width_pass2 = (size.width - right_axis_width).max(0.0);
     let refined_axis = estimate_right_axis_width(
         bars,
-        &shape,
+        shape,
         viewport,
         plot_width_pass2,
-        &computed,
+        computed,
         &bands,
         options,
         measure,
@@ -795,7 +828,7 @@ pub fn layout_compared(
     };
     let main_scale = build_main_scale(
         bars,
-        &shape,
+        shape,
         &visible,
         &computed.main_overlays,
         compares,
@@ -1111,18 +1144,29 @@ pub fn layout_compared(
         series: series_panes,
         last_price,
         date_ticks,
-        bars_snapshot: bars.to_vec(),
-        series_snapshot: computed.all_series,
-        extra_snapshot: series.iter().map(|s| s.values.clone()).collect(),
+        data: data.clone(),
     }
 }
 
-fn compute_all_indicators<'a>(
-    bars: &[Bar],
+impl ChartData {
+    /// Computes `indicators` over all of `bars`. `extra` and `compares` hold one value per bar, as [`layout_compared`]
+    /// takes them.
+    pub fn new(
+        bars: Vec<Bar>,
+        indicators: &[Indicator],
+        extra: Vec<PaneSeries>,
+        compares: Vec<Vec<Option<f64>>>,
+    ) -> Self {
+        Self(Arc::new(compute_all(bars, indicators, extra, compares)))
+    }
+}
+
+fn compute_all(
+    bars: Vec<Bar>,
     indicators: &[Indicator],
-    extra: &'a [PaneSeries],
-    compares: &'a [Vec<Option<f64>>],
-) -> ComputedIndicators<'a> {
+    extra: Vec<PaneSeries>,
+    compares: Vec<Vec<Option<f64>>>,
+) -> Computed {
     let mut main_overlays = Vec::new();
     let mut volume_overlays = Vec::new();
     let mut subs: Vec<SubGroup> = Vec::new();
@@ -1131,21 +1175,21 @@ fn compute_all_indicators<'a>(
     for &ind in indicators {
         match ind {
             Indicator::Ma(p) => {
-                if let IndicatorOutput::Line(vals) = compute(bars, ind) {
+                if let IndicatorOutput::Line(vals) = compute(&bars, ind) {
                     let kind = SeriesKind::Ma(p);
                     all_series.push((kind, vals.clone()));
                     main_overlays.push((kind, vals));
                 }
             }
             Indicator::Ema(p) => {
-                if let IndicatorOutput::Line(vals) = compute(bars, ind) {
+                if let IndicatorOutput::Line(vals) = compute(&bars, ind) {
                     let kind = SeriesKind::Ema(p);
                     all_series.push((kind, vals.clone()));
                     main_overlays.push((kind, vals));
                 }
             }
             Indicator::Boll { .. } => {
-                if let IndicatorOutput::Boll(out) = compute(bars, ind) {
+                if let IndicatorOutput::Boll(out) = compute(&bars, ind) {
                     for (kind, vals) in [
                         (SeriesKind::BollUpper, out.upper),
                         (SeriesKind::BollMid, out.middle),
@@ -1157,14 +1201,14 @@ fn compute_all_indicators<'a>(
                 }
             }
             Indicator::VolMa(p) => {
-                if let IndicatorOutput::Line(vals) = compute(bars, ind) {
+                if let IndicatorOutput::Line(vals) = compute(&bars, ind) {
                     let kind = SeriesKind::VolMa(p);
                     all_series.push((kind, vals.clone()));
                     volume_overlays.push((kind, vals));
                 }
             }
             Indicator::Study(spec) if spec.name().is_main_overlay() => {
-                if let IndicatorOutput::Study(lines) = compute(bars, ind) {
+                if let IndicatorOutput::Study(lines) = compute(&bars, ind) {
                     for (i, vals) in lines.into_iter().enumerate() {
                         let kind = study_kind(spec, i);
                         all_series.push((kind, vals.clone()));
@@ -1194,7 +1238,7 @@ fn compute_all_indicators<'a>(
                     }
                 };
                 let group = &mut subs[k];
-                match compute(bars, ind) {
+                match compute(&bars, ind) {
                     IndicatorOutput::Macd(out) => {
                         all_series.push((SeriesKind::MacdDif, out.dif.clone()));
                         all_series.push((SeriesKind::MacdDea, out.dea.clone()));
@@ -1241,7 +1285,9 @@ fn compute_all_indicators<'a>(
         }
     }
 
-    ComputedIndicators {
+    Computed {
+        bars,
+        heikin_ashi: OnceLock::new(),
         extra,
         compares,
         main_overlays,
@@ -1317,7 +1363,7 @@ fn estimate_right_axis_width(
     shape: &[Bar],
     viewport: &Viewport,
     probe_width: f32,
-    computed: &ComputedIndicators,
+    computed: &Computed,
     bands: &PaneBands,
     options: &LayoutOptions,
     measure: &dyn Fn(&str) -> f32,
@@ -1334,7 +1380,7 @@ fn estimate_right_axis_width(
         shape,
         &visible,
         &computed.main_overlays,
-        computed.compares,
+        &computed.compares,
         options.price_scale,
         below(bands.main.0, options.main_legend_height, bands.main.1),
         bands.main.1,

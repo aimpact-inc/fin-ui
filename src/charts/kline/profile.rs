@@ -2,7 +2,7 @@
 
 use nsh_core::{SvgPaint, prelude::*};
 
-use super::{LEGEND_LINE, TAG_PAD, text_width};
+use super::{LEGEND_LINE, TAG_PAD, sheet, text_width};
 use crate::core::kline::drawing::format_price;
 use crate::core::kline::{Bar, Frame, VolumeProfile, volume_profile};
 
@@ -39,49 +39,44 @@ pub(super) fn profile_layer(
     class: Prop<Option<SharedString>>,
     frame: Memo<Frame>,
 ) -> impl IntoElement {
-    view()
-        .absolute()
-        .inset_0()
-        .pointer_events(PointerEvents::None)
-        .app_class(class)
-        .child(
-            canvas(move || {
-                let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
-                profile.with(|profile| {
-                    let Some(profile) = profile else { return p };
-                    frame.with(|f| {
-                        let (pane, scale) = (f.main.rect, f.main.scale);
-                        let most = profile.rows[profile.control].volume;
-                        profile
-                            .rows
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, row)| row.volume > 0.0)
-                            .fold(p, |p, (i, row)| {
-                                let top = scale.value_to_y(row.high);
-                                let height = scale.value_to_y(row.low) - top;
-                                let width = pane.width * REACH * (row.volume / most) as f32;
-                                let alpha = if i == profile.control {
-                                    CONTROL
-                                } else if profile.value_area.contains(&i) {
-                                    INSIDE
-                                } else {
-                                    OUTSIDE
-                                };
-                                // A gap of a point keeps the rows apart.
-                                p.global_alpha(alpha).fill_rect(
-                                    px(pane.right() - width),
-                                    px(top + 0.5),
-                                    px(width),
-                                    px((height - 1.0).max(1.0)),
-                                )
-                            })
-                    })
+    sheet(
+        class,
+        move || profile.with(Option::is_some),
+        move || {
+            let p = Painter::new().fill_style_from_view(SvgPaint::CurrentColor);
+            profile.with(|profile| {
+                let Some(profile) = profile else { return p };
+                frame.with(|f| {
+                    let (pane, scale) = (f.main.rect, f.main.scale);
+                    let most = profile.rows[profile.control].volume;
+                    profile
+                        .rows
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, row)| row.volume > 0.0)
+                        .fold(p, |p, (i, row)| {
+                            let top = scale.value_to_y(row.high);
+                            let height = scale.value_to_y(row.low) - top;
+                            let width = pane.width * REACH * (row.volume / most) as f32;
+                            let alpha = if i == profile.control {
+                                CONTROL
+                            } else if profile.value_area.contains(&i) {
+                                INSIDE
+                            } else {
+                                OUTSIDE
+                            };
+                            // A gap of a point keeps the rows apart.
+                            p.global_alpha(alpha).fill_rect(
+                                px(pane.right() - width),
+                                px(top + 0.5),
+                                px(width),
+                                px((height - 1.0).max(1.0)),
+                            )
+                        })
                 })
             })
-            .absolute()
-            .inset_0(),
-        )
+        },
+    )
 }
 
 /// The point of control's price at the end of its bar, boxed in `tag_class`, in `class`'s text color.
